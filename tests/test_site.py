@@ -43,14 +43,14 @@ class PricingConsistency(unittest.TestCase):
         # No "value ฿225"/strike-through prices, no "X questions + Y free" headline.
         for gone in ("worthPay", "dict.worth(", "<s>", "bonusFree", "bestGet", "฿225", "225"):
             self.assertNotIn(gone, JS, gone)
-        self.assertIn("`จ่าย ${pkg.price} บาท ได้ ${pkg.questions} ข้อ (โบนัส ${pkg.bonus} ข้อ) เฉลี่ยข้อละ", JS)
-        self.assertIn("`${b} + โบนัส ${x} = รวม ${q} ข้อ`", JS)
+        self.assertIn("`จ่าย ${pkg.price} บาท ได้ ${pkg.questions} เครดิต (โบนัส ${pkg.bonus} เครดิต) เฉลี่ยเครดิตละ", JS)
+        self.assertIn("`${b} + โบนัส ${x} = รวม ${q} เครดิต`", JS)
         self.assertIn('promoEnds: "โปรถึง 15 ธ.ค. 2026"', JS)
         self.assertIn('data-i18n="promoEnds"', HTML)
         # Rendered badge text uses the live package totals, never a made-up original price.
         p = next(x for x in billing.current_packages() if x["price"] == 150)
-        badge = f"จ่าย {p['price']} บาท ได้ {p['questions']} ข้อ (โบนัส {p['bonus']} ข้อ) เฉลี่ยข้อละ {p['perQuestion'].replace('.00', '')} บาท"
-        self.assertEqual(badge, f"จ่าย 150 บาท ได้ {p['questions']} ข้อ (โบนัส {p['bonus']} ข้อ) เฉลี่ยข้อละ {p['perQuestion'].replace('.00', '')} บาท")
+        badge = f"จ่าย {p['price']} บาท ได้ {p['questions']} เครดิต (โบนัส {p['bonus']} เครดิต) เฉลี่ยเครดิตละ {p['perQuestion'].replace('.00', '')} บาท"
+        self.assertEqual(badge, f"จ่าย 150 บาท ได้ {p['questions']} เครดิต (โบนัส {p['bonus']} เครดิต) เฉลี่ยเครดิตละ {p['perQuestion'].replace('.00', '')} บาท")
 
 
 class PageLayout(unittest.TestCase):
@@ -143,7 +143,7 @@ class PayStepsWording(unittest.TestCase):
         self.assertNotIn("copy-code", js)
         self.assertNotIn("payStep3", js)
         self.assertNotIn("line-btn\" href=\"https://line.me/ti/p/~ivymoonask\" target=\"_blank\" rel=\"noopener\">${escapeHtml(dict.payLine)}", body)
-        for text in ("สแกน QR ด้วยแอปธนาคาร แล้วโอน", "อัปโหลดสลิปด้านล่าง ระบบตรวจและเติมคำถามให้ทันที",
+        for text in ("สแกน QR ด้วยแอปธนาคาร แล้วโอน", "อัปโหลดสลิปด้านล่าง ระบบตรวจและเติมเครดิตให้ทันที",
                      "กำลังตรวจสอบเพิ่มเติม เครดิตจะเข้าอัตโนมัติเมื่อผ่าน", 'payLine: "มีปัญหา? ติดต่อ LINE"',
                      "กรุณาแนบสลิปภายใน 30 นาที มิฉะนั้นออเดอร์จะถูกยกเลิกอัตโนมัติ",
                      "Please upload your slip within 30 minutes, or the order will be cancelled automatically.",
