@@ -359,7 +359,7 @@ _CHRISTMAS_CARDS = [
      "Even through winter, you're still standing. Your strength never went anywhere.",
      'แม้ผ่านฤดูหนาว เธอก็ยังยืนอยู่ได้ ความเข้มแข็งของเธอไม่เคยหายไปไหน',
      0),
-    ("oracle-xmas-15", "christmas", 'Door Wreath', 'พวงหรีดประตู',
+    ("oracle-xmas-15", "christmas", 'Door Wreath', 'พวงมาลัยต้อนรับ',
      'A cycle is coming full circle. What ends now opens the way for something new.',
      'วงจรหนึ่งกำลังจะครบ สิ่งที่จบลงจะเปิดทางให้สิ่งใหม่เข้ามา',
      'A cycle is coming full circle. What ends now opens the way for something new.',
