@@ -4,6 +4,10 @@
 Full cards: 480px wide WebP (RGBA, quality tuned ~30–50 KB).
 Thumbs: ~300px tall, 5–12 KB, for the /oracle index.
 Card back: same frame language as the deck, used by the face-down pick UI.
+
+Default: the 37-card Feeling Time deck from /workspace/deck/cards-web (oracle-NN, card-back).
+`--xmas DIR`: the 30-card Christmas deck from finished cards in DIR (xmas-01..30.png and
+xmas-card-back.png) -> oracle-xmas-NN.webp / -thumb.webp and card-back-xmas(-thumb).webp.
 """
 from __future__ import annotations
 
@@ -183,5 +187,42 @@ def main() -> int:
     return 0
 
 
+def write_card(src: Path, stem: str, full_sizes: list[int], thumb_sizes: list[int]) -> None:
+    """Full 480px-wide and ~300px-tall thumb WebPs for one finished card image."""
+    with Image.open(src) as im:
+        im = im.convert("RGBA")
+        w0, h0 = im.size
+        full = im.resize((FULL_W, max(1, round(h0 * FULL_W / w0))), Image.Resampling.LANCZOS)
+        tw = max(1, round(w0 * THUMB_H / h0))
+        thumb = im.resize((tw, THUMB_H), Image.Resampling.LANCZOS)
+    data, q = tune(full, FULL_TARGET, qmin=62, qmax=84)
+    (DEST / f"{stem}.webp").write_bytes(data)
+    tdata, tq = tune(thumb, THUMB_TARGET, qmin=40, qmax=80, floor=THUMB_FLOOR)
+    (DEST / f"{stem}-thumb.webp").write_bytes(tdata)
+    full_sizes.append(len(data))
+    thumb_sizes.append(len(tdata))
+    print(f"{stem}: full {full.size} q={q} {len(data):5d}B  thumb {thumb.size} q={tq} {len(tdata):5d}B")
+
+
+def main_xmas(src_dir: Path) -> int:
+    DEST.mkdir(parents=True, exist_ok=True)
+    srcs = [src_dir / f"xmas-{n:02d}.png" for n in range(1, 31)]
+    back = src_dir / "xmas-card-back.png"
+    missing = [str(p) for p in srcs + [back] if not p.is_file()]
+    if missing:
+        print("missing source cards: " + ", ".join(missing), file=sys.stderr)
+        return 1
+    full_sizes: list[int] = []
+    thumb_sizes: list[int] = []
+    for n, src in enumerate(srcs, 1):
+        write_card(src, f"oracle-xmas-{n:02d}", full_sizes, thumb_sizes)
+    write_card(back, "card-back-xmas", [], [])
+    print(f"\n30 full  total={sum(full_sizes)} max={max(full_sizes)}")
+    print(f"30 thumbs total={sum(thumb_sizes)} max={max(thumb_sizes)}")
+    return 0
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--xmas":
+        sys.exit(main_xmas(Path(sys.argv[2])))
     sys.exit(main())

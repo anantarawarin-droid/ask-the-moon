@@ -1,4 +1,4 @@
-"""37-card Ask the Moon oracle: catalog, draw, credits, pages, and assets."""
+"""Ask the Moon oracle (active theme: 30-card Christmas; Feeling Time kept aside): catalog, draw, credits, pages, assets."""
 
 from __future__ import annotations
 
@@ -26,13 +26,42 @@ BASE = {"name": "น้ำเพชร", "birthDate": "2006-07-07", "topic": "lo
 
 
 class Catalog(unittest.TestCase):
-    def test_exactly_37_unique_cards_in_three_categories(self):
-        self.assertEqual(len(oracle.DECK), 37)
-        self.assertEqual(len({c["id"] for c in oracle.DECK}), 37)
-        self.assertEqual([c["id"] for c in oracle.DECK], [f"oracle-{i:02d}" for i in range(1, 38)])
+    def test_active_theme_is_30_christmas_cards_in_one_category(self):
+        self.assertEqual(oracle.THEME, "christmas")
+        self.assertEqual(len(oracle.DECK), 30)
+        self.assertEqual(len({c["id"] for c in oracle.DECK}), 30)
+        self.assertEqual([c["id"] for c in oracle.DECK], [f"oracle-xmas-{i:02d}" for i in range(1, 31)])
+        self.assertEqual([c["number"] for c in oracle.DECK], list(range(1, 31)))
         counts = {cat: len(cards) for cat, cards in oracle.BY_CATEGORY.items()}
-        self.assertEqual(counts, {"time": 8, "emotion": 19, "words": 10})
+        self.assertEqual(counts, {"christmas": 30})
+        self.assertEqual(oracle.POSITIONS, [{"id": "christmas", "nameEn": "Christmas", "nameTh": "คริสต์มาส"}])
+        first, last = oracle.DECK[0], oracle.DECK[-1]
+        self.assertEqual((first["nameEn"], first["nameTh"]), ("Star on the Treetop", "ดาวบนยอดต้นสน"))
+        self.assertEqual((last["nameEn"], last["nameTh"]), ("Christmas Morning", "รุ่งเช้าวันคริสต์มาส"))
+        self.assertEqual(oracle.BY_ID["oracle-xmas-05"]["meaningTh"],
+                         "โอกาสอยู่ตรงหน้าแล้ว แต่เธอต้องกล้าลงมือแกะมันเอง")
+        scores = {c["score"] for c in oracle.DECK}
+        self.assertTrue(scores <= {2, 1, 0, -0.5})
+        self.assertGreater(len(scores), 2)
         for card in oracle.DECK:
+            self.assertTrue(card["nameEn"] and card["nameTh"] and card["meaningEn"] and card["meaningTh"])
+            self.assertEqual(card["textEn"], card["meaningEn"])
+            self.assertEqual(card["textTh"], card["meaningTh"])
+
+    def test_feeling_time_deck_is_kept_aside_and_restorable(self):
+        kept = oracle.THEMES["feeling-time"]
+        self.assertEqual(len(kept["cards"]), 37)
+        self.assertEqual([c["id"] for c in kept["cards"]], [f"oracle-{i:02d}" for i in range(1, 38)])
+        counts = {}
+        for c in kept["cards"]:
+            counts[c["category"]] = counts.get(c["category"], 0) + 1
+        self.assertEqual(counts, {"time": 8, "emotion": 19, "words": 10})
+        self.assertEqual(kept["back"], "card-back")
+        for card in kept["cards"]:
+            self.assertTrue((ROOT / "static" / "oracle" / f"{card['id']}.webp").is_file())
+            self.assertTrue((ROOT / "static" / "oracle" / f"{card['id']}-thumb.webp").is_file())
+        self.assertFalse({c["id"] for c in kept["cards"]} & {c["id"] for c in oracle.DECK})
+        for card in kept["cards"]:
             self.assertTrue(card["nameEn"] and card["nameTh"])
             self.assertTrue(card["meaningEn"] and card["meaningTh"])
             self.assertTrue(card["textEn"] and card["textTh"])
@@ -68,7 +97,9 @@ class Catalog(unittest.TestCase):
             self.assertEqual(oracle.image_path(card["id"]), f"/oracle/{card['id']}.webp?v={oracle.IMAGE_VERSION}")
             self.assertEqual(oracle.thumb_path(card["id"]), f"/oracle/{card['id']}-thumb.webp?v={oracle.THUMB_VERSION}")
         self.assertLess(sum(sizes), 2_000_000)
-        for name in ("card-back.webp", "card-back-thumb.webp"):
+        self.assertEqual(oracle.back_path(), f"/oracle/card-back-xmas.webp?v={oracle.BACK_VERSION}")
+        self.assertEqual(oracle.back_thumb_path(), f"/oracle/card-back-xmas-thumb.webp?v={oracle.BACK_VERSION}")
+        for name in ("card-back-xmas.webp", "card-back-xmas-thumb.webp", "card-back.webp", "card-back-thumb.webp"):
             path = static / name
             self.assertTrue(path.is_file(), path)
             self.assertLess(path.stat().st_size, 40 * 1024)
@@ -103,10 +134,10 @@ class Catalog(unittest.TestCase):
         self.assertGreaterEqual(len(leans), 2)
 
     def test_not_yet_time_blocks_a_clear_yes(self):
-        time_c = oracle.BY_ID["oracle-08"]  # Not Yet Time
-        feel = oracle.BY_ID["oracle-26"]    # Happiness (+2)
-        words = oracle.BY_ID["oracle-20"]   # Love to Give is emotion; use a positive words card
-        words = oracle.BY_ID["oracle-30"]
+        # Feeling Time rule, kept for when that theme is restored.
+        time_c = oracle.ALL_BY_ID["oracle-08"]  # Not Yet Time
+        feel = oracle.ALL_BY_ID["oracle-26"]    # Happiness (+2)
+        words = oracle.ALL_BY_ID["oracle-30"]
         cards = [
             {**oracle.public_card(time_c), "position": "time"},
             {**oracle.public_card(feel), "position": "emotion"},
@@ -123,12 +154,50 @@ class Catalog(unittest.TestCase):
     def test_category_labels_are_short_thai(self):
         self.assertEqual(oracle.HEADING_TH, "ไพ่ออราเคิล 3 ใบ")
         self.assertEqual(oracle.HEADING_EN, "3 oracle cards")
-        self.assertEqual(oracle.CATEGORIES["time"]["th"], "เวลา")
-        self.assertEqual(oracle.CATEGORIES["emotion"]["th"], "อารมณ์")
-        self.assertEqual(oracle.CATEGORIES["words"]["th"], "คำพูด")
-        self.assertEqual(oracle.CATEGORIES["time"]["en"], "Time")
-        self.assertEqual(oracle.CATEGORIES["emotion"]["en"], "Emotion")
-        self.assertEqual(oracle.CATEGORIES["words"]["en"], "Words")
+        self.assertEqual(oracle.CATEGORIES, {"christmas": {"en": "Christmas", "th": "คริสต์มาส"}})
+        ft = oracle.FEELING_TIME_CATEGORIES
+        self.assertEqual(ft["time"]["th"], "เวลา")
+        self.assertEqual(ft["emotion"]["th"], "อารมณ์")
+        self.assertEqual(ft["words"]["th"], "คำพูด")
+        self.assertEqual(ft["time"]["en"], "Time")
+        self.assertEqual(ft["emotion"]["en"], "Emotion")
+        self.assertEqual(ft["words"]["en"], "Words")
+
+    def test_christmas_prompt_has_no_feeling_time_rules(self):
+        for n in (1, 2, 3):
+            system, user = app.build_oracle_prompt("น้ำเพชร", "", "เขาจะกลับมาไหม", "th", oracle.draw(n))
+            self.assertIn("30-card Christmas oracle", system)
+            self.assertIn("English titles only", system)
+            self.assertNotIn("37-card", system)
+            for phrase in ("Time / Emotion / Words", "Not Yet Time", "Time Will Tell",
+                           "เวลา / อารมณ์ / คำพูด", "Christmas / คริสต์มาส"):
+                self.assertNotIn(phrase, user)
+                self.assertNotIn(phrase, system)
+
+    def test_christmas_reading_omits_the_repeated_category_label(self):
+        cards = [oracle._drawn(c) for c in oracle.DECK[:3]]
+        th = oracle.fallback_reading("น้ำเพชร", "เขาจะกลับมาไหม", "", "", cards, "th")
+        en = oracle.fallback_reading("Nam", "Will he come back?", "", "", cards, "en")
+        for text in (th, en):
+            self.assertNotIn("(คริสต์มาส)", text)
+            self.assertNotIn("(Christmas)", text)
+        self.assertIn(f"«{cards[0]['nameTh']}» —", th)
+        self.assertIn(f"“{cards[0]['nameEn']}” —", en)
+        # Feeling Time still names the category after the card, so it can be restored unchanged.
+        ft = [oracle._drawn(oracle.ALL_BY_ID["oracle-01"]),
+              oracle._drawn(oracle.ALL_BY_ID["oracle-09"]),
+              oracle._drawn(oracle.ALL_BY_ID["oracle-29"])]
+        ft_th = oracle.fallback_reading("น้ำเพชร", "เขาจะกลับมาไหม", "", "", ft, "th")
+        ft_en = oracle.fallback_reading("Nam", "Will he come back?", "", "", ft, "en")
+        self.assertIn("(เวลา)", ft_th)
+        self.assertIn("(Time)", ft_en)
+        line = oracle.prompt_lines(ft)
+        self.assertIn("Time / เวลา", line)
+
+    def test_reading_view_hides_christmas_category_kicker(self):
+        js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('const pos = (c.category === "christmas")', js)
+        self.assertIn('${pos ? `<span class="tcard-pos">${escapeHtml(pos)}</span>` : ""}', js)
 
 
 class Reading(unittest.TestCase):
@@ -267,6 +336,7 @@ class Http(unittest.TestCase):
         self.assertIn("text/html", headers.get("Content-Type", ""))
         self.assertIn("Page not found", html)
         self.assertNotIn("ไพ่ออราเคิลถามจันทร์ 37 ใบ", html)
+        self.assertNotIn("ไพ่ออราเคิลคริสต์มาส", html)
         for card in oracle.DECK:
             self.assertNotIn(card["nameTh"], html)
             self.assertNotIn(f'id="{card["id"]}"', html)
@@ -275,7 +345,8 @@ class Http(unittest.TestCase):
         self.assertIn("CeGm1Qc04OUh2c-3fS746cp97VAdIWcOUM2xhsbnaEk", (ROOT / "static" / "index.html").read_text(encoding="utf-8"))
 
     def test_assets_are_immutable(self):
-        for path in (oracle.image_path("oracle-01"), oracle.thumb_path("oracle-01"), oracle.back_path()):
+        cid = oracle.DECK[0]["id"]
+        for path in (oracle.image_path(cid), oracle.thumb_path(cid), oracle.back_path(), "/oracle/card-back.webp?v=1"):
             status, body, headers = self.req("GET", path, raw=True)
             self.assertEqual(status, 200, path)
             self.assertEqual(headers.get("Cache-Control"), "public, max-age=31536000, immutable")
@@ -348,18 +419,27 @@ class Http(unittest.TestCase):
         self.assertNotIn('href="/oracle"', html)
         self.assertNotIn('href="/oracle#', js)
         self.assertIn('cardBack: "/oracle/card-back.webp?v=1"', js)
+        self.assertIn('oracleBack: "/oracle/card-back-xmas.webp?v=2"', js)
+        self.assertIn("state.oracleBack = data.back;", js)
         for phrase in ("จั่วหนึ่งใบต่อชุด", "หมวดละ 1 ใบ", "อย่างละใบ", "one from each group", "one card from each"):
             self.assertNotIn(phrase, html)
             self.assertNotIn(phrase, js)
         self.assertIn("เลือกได้ 1–3 ใบจากทั้งสำรับ", html)
         self.assertIn("lets you choose 1–3 cards from the whole deck", js)
         self.assertIn('id="oracle-theme"', html)
-        self.assertIn("ธีม Feeling Time · ถึง 15 ธ.ค. นี้", html)
-        self.assertIn("ไพ่ออราเคิลธีม “Feeling Time” · ถึง 15 ธันวาคมนี้เท่านั้น", html)
-        self.assertIn('deckOracleSub: "ธีม Feeling Time · ถึง 15 ธ.ค. นี้"', js)
-        self.assertIn('oracleTheme: "ไพ่ออราเคิลธีม “Feeling Time” · ถึง 15 ธันวาคมนี้เท่านั้น"', js)
-        self.assertIn('deckOracleSub: "Feeling Time · Until Dec 15"', js)
-        self.assertIn('oracleTheme: "“Feeling Time” theme · Until Dec 15 only"', js)
+        self.assertIn('<small data-i18n="deckOracleSub">ธีมคริสต์มาส</small>', html)
+        self.assertIn('data-i18n="oracleTheme">ไพ่ออราเคิลคริสต์มาส 30 ใบ</p>', html)
+        self.assertIn('deckOracleSub: "ธีมคริสต์มาส"', js)
+        self.assertIn('oracleTheme: "ไพ่ออราเคิลคริสต์มาส 30 ใบ"', js)
+        self.assertIn('deckOracleSub: "Christmas theme"', js)
+        self.assertIn('oracleTheme: "Christmas oracle · 30 cards"', js)
+        self.assertIn('deckOracle: "ไพ่ออราเคิล 30 ใบ"', js)
+        self.assertIn('deckOracle: "Oracle · 30 cards"', js)
+        self.assertIn('faqQOracle: "What is the 30-card oracle?"', js)
+        for blob in (html, js):
+            self.assertNotIn("Feeling Time", blob)
+            self.assertNotIn("37 ใบ", blob)
+            self.assertNotIn("37-card", blob)
         self.assertIn("theme.hidden = state.deckKind !== \"oracle\"", js)
         css = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
         grid = css[css.index(".choice-grid"):css.index(".deck-btn {")]

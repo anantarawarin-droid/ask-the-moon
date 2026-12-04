@@ -78,12 +78,19 @@ class VerdictScale(unittest.TestCase):
             self.assertEqual(oracle.verdict_scaled(cards), oracle.verdict(cards))
 
     def test_one_strong_oracle_card_can_be_a_yes(self):
-        card = oracle._drawn(oracle.BY_ID["oracle-26"])  # Happiness +2
+        card = oracle._drawn(oracle.ALL_BY_ID["oracle-26"])  # Feeling Time: Happiness +2
         self.assertEqual(oracle.verdict_scaled([card]), "yes")
         self.assertEqual(oracle.verdict([card]), "likely")
+        star = oracle._drawn(oracle.BY_ID["oracle-xmas-01"])  # Christmas: Star on the Treetop +2
+        self.assertEqual(oracle.verdict_scaled([star]), "yes")
+        self.assertEqual(oracle.verdict([star]), "likely")
+
+    def test_gentle_christmas_card_alone_is_never_a_hard_no(self):
+        for card in oracle.DECK:
+            self.assertNotEqual(oracle.verdict_scaled([oracle._drawn(card)]), "no", card["id"])
 
     def test_lone_not_yet_time_stays_not_yet(self):
-        card = oracle._drawn(oracle.BY_ID["oracle-08"])
+        card = oracle._drawn(oracle.ALL_BY_ID["oracle-08"])  # kept-aside Feeling Time card
         self.assertEqual(oracle.verdict_scaled([card]), "not_yet")
         self.assertEqual(oracle.verdict([card]), "not_yet")
 

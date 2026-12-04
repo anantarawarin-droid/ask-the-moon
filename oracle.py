@@ -1,10 +1,12 @@
-"""The 37-card Ask the Moon oracle deck (ไพ่ออราเคิลถามจันทร์).
+"""Ask the Moon oracle decks (ไพ่ออราเคิลถามจันทร์), one active theme at a time.
 
-Background color marks the category:
+Active theme: "christmas" — 30 cards, one category (Christmas). Card faces carry English titles only;
+Thai names and the meanings are shown on the site in the reading.
+Kept aside (restorable by setting THEME = "feeling-time"): the 37-card "Feeling Time" deck,
+whose background color marks the category:
   black-blue = Time (8 cards), brown = Emotion (19 cards), green = Words (10 cards).
-English titles are printed on the cards; Thai names and meanings are shown on the site.
-A reading draws 1, 2 or 3 distinct cards at random from the full 37-card deck (categories may
-repeat). The default is 3. Cards are not reversed. The server always draws; the pick UI never chooses identities.
+A reading draws 1, 2 or 3 distinct cards at random from the active deck. The default is 3.
+Cards are not reversed. The server always draws; the pick UI never chooses identities.
 """
 
 from __future__ import annotations
@@ -25,27 +27,21 @@ def heading_en(count: int = DRAW_COUNT) -> str:
 
 HEADING_TH = heading_th(DRAW_COUNT)
 HEADING_EN = heading_en(DRAW_COUNT)
-IMAGE_VERSION = "1"
-THUMB_VERSION = "1"
-BACK_VERSION = "1"
+IMAGE_VERSION = "2"
+THUMB_VERSION = "2"
+BACK_VERSION = "2"
 
-CATEGORIES = {
+FEELING_TIME_CATEGORIES = {
     "time": {"en": "Time", "th": "เวลา"},
     "emotion": {"en": "Emotion", "th": "อารมณ์"},
     "words": {"en": "Words", "th": "คำพูด"},
 }
 
-# Category metadata only — draws are not one-per-category.
-POSITIONS = [
-    {"id": "time", "nameEn": "Time", "nameTh": "เวลา"},
-    {"id": "emotion", "nameEn": "Emotion", "nameTh": "อารมณ์"},
-    {"id": "words", "nameEn": "Words", "nameTh": "คำพูด"},
-]
 
 # id, category, English name, Thai name, short EN, short TH, long EN, long TH, lean score
 # Scores feed a yes/no lean: Time is usually 0 (timing only); "Not Yet Time" pulls toward not-yet.
 # Emotion and Words carry the emotional / advisory weight.
-_CARDS = [
+_FEELING_TIME_CARDS = [
     ("oracle-01", "time", "Within a Day", "ภายในหนึ่งวัน",
      "This comes to a head within a day — watch for a sign or a move very soon.",
      "เรื่องนี้ใกล้แล้ว อาจมีสัญญาณหรือความเคลื่อนไหวภายในหนึ่งวัน",
@@ -271,12 +267,203 @@ _CARDS = [
 ]
 
 
+CHRISTMAS_CATEGORIES = {
+    "christmas": {"en": "Christmas", "th": "คริสต์มาส"},
+}
+# Christmas theme (Dec 2026). Names and meanings are the approved text, verbatim.
+# The one meaning is used for both the short and the long field. Lean score from the message tone:
+# +2 clear good news, +1 warm/forward, 0 advice or patience, -0.5 rest / fragile / not as it is now
+# (gentle, so a single Christmas card never reads as a hard "no").
+_CHRISTMAS_CARDS = [
+    ("oracle-xmas-01", "christmas", 'Star on the Treetop', 'ดาวบนยอดต้นสน',
+     "What you've set your heart on is about to bear fruit. Don't give up when you're this close to the top.",
+     'สิ่งที่เธอตั้งใจไว้กำลังจะเห็นผล อย่าเพิ่งถอดใจตอนใกล้ถึงยอด',
+     "What you've set your heart on is about to bear fruit. Don't give up when you're this close to the top.",
+     'สิ่งที่เธอตั้งใจไว้กำลังจะเห็นผล อย่าเพิ่งถอดใจตอนใกล้ถึงยอด',
+     2),
+    ("oracle-xmas-02", "christmas", 'Stocking by the Fireplace', 'ถุงเท้าแขวนข้างเตาผิง',
+     "A gift is coming from somewhere you didn't expect. Open your heart and receive it.",
+     'ของขวัญจะมาจากที่ที่เธอไม่ได้คาดไว้ เปิดใจรับไว้ได้เลย',
+     "A gift is coming from somewhere you didn't expect. Open your heart and receive it.",
+     'ของขวัญจะมาจากที่ที่เธอไม่ได้คาดไว้ เปิดใจรับไว้ได้เลย',
+     0),
+    ("oracle-xmas-03", "christmas", 'First Snowflake', 'เกล็ดหิมะแรก',
+     "A new beginning, small as it seems, is arriving. No two snowflakes are alike, and your path doesn't have to look like anyone else's.",
+     'การเริ่มต้นใหม่ที่ดูเล็กน้อยกำลังมาถึง ไม่มีเกล็ดหิมะไหนซ้ำกัน และไม่มีทางไหนของเธอที่ต้องเหมือนใคร',
+     "A new beginning, small as it seems, is arriving. No two snowflakes are alike, and your path doesn't have to look like anyone else's.",
+     'การเริ่มต้นใหม่ที่ดูเล็กน้อยกำลังมาถึง ไม่มีเกล็ดหิมะไหนซ้ำกัน และไม่มีทางไหนของเธอที่ต้องเหมือนใคร',
+     0),
+    ("oracle-xmas-04", "christmas", 'Silver Bell', 'ระฆังเงิน',
+     'Good news is on its way. Listen closely, because the answer may be hidden in the words of someone close to you.',
+     'ข่าวดีกำลังเดินทางมา ตั้งใจฟังให้ดี คำตอบอาจซ่อนอยู่ในคำพูดของคนใกล้ตัว',
+     'Good news is on its way. Listen closely, because the answer may be hidden in the words of someone close to you.',
+     'ข่าวดีกำลังเดินทางมา ตั้งใจฟังให้ดี คำตอบอาจซ่อนอยู่ในคำพูดของคนใกล้ตัว',
+     2),
+    ("oracle-xmas-05", "christmas", 'Unopened Gift', 'กล่องของขวัญที่ยังไม่แกะ',
+     'The opportunity is right in front of you, but you have to be brave enough to unwrap it yourself.',
+     'โอกาสอยู่ตรงหน้าแล้ว แต่เธอต้องกล้าลงมือแกะมันเอง',
+     'The opportunity is right in front of you, but you have to be brave enough to unwrap it yourself.',
+     'โอกาสอยู่ตรงหน้าแล้ว แต่เธอต้องกล้าลงมือแกะมันเอง',
+     0),
+    ("oracle-xmas-06", "christmas", 'Candle in the Window', 'เทียนในหน้าต่าง',
+     'Someone is waiting for you. The small light you keep burning will guide the right person back to you.',
+     'มีคนกำลังรอเธออยู่ แสงเล็กๆ ที่เธอจุดไว้ จะพาคนที่ใช่กลับมาหา',
+     'Someone is waiting for you. The small light you keep burning will guide the right person back to you.',
+     'มีคนกำลังรอเธออยู่ แสงเล็กๆ ที่เธอจุดไว้ จะพาคนที่ใช่กลับมาหา',
+     1),
+    ("oracle-xmas-07", "christmas", 'Reindeer', 'กวางเรนเดียร์',
+     "It's time to set out, whether on a real journey or a step forward inside your heart.",
+     'ถึงเวลาออกเดินทาง ไม่ว่าจะเป็นการเดินทางจริงหรือการก้าวไปข้างหน้าในใจ',
+     "It's time to set out, whether on a real journey or a step forward inside your heart.",
+     'ถึงเวลาออกเดินทาง ไม่ว่าจะเป็นการเดินทางจริงหรือการก้าวไปข้างหน้าในใจ',
+     1),
+    ("oracle-xmas-08", "christmas", "Rudolph's Red Nose", 'รูดอล์ฟจมูกแดง',
+     "The thing that makes you different is what will light the way for others. Don't hide it.",
+     'สิ่งที่ทำให้เธอแตกต่าง คือสิ่งที่จะนำทางคนอื่น อย่าซ่อนมัน',
+     "The thing that makes you different is what will light the way for others. Don't hide it.",
+     'สิ่งที่ทำให้เธอแตกต่าง คือสิ่งที่จะนำทางคนอื่น อย่าซ่อนมัน',
+     0),
+    ("oracle-xmas-09", "christmas", 'Mistletoe', 'ช่อมิสเซิลโท',
+     "Love is drawing near. The person you're thinking of may be thinking of you too.",
+     'ความรักกำลังเข้ามาใกล้ คนที่เธอคิดถึงอาจคิดถึงเธออยู่เหมือนกัน',
+     "Love is drawing near. The person you're thinking of may be thinking of you too.",
+     'ความรักกำลังเข้ามาใกล้ คนที่เธอคิดถึงอาจคิดถึงเธออยู่เหมือนกัน',
+     2),
+    ("oracle-xmas-10", "christmas", 'Hot Cocoa', 'โกโก้ร้อน',
+     "Your heart is asking for rest. Give yourself some warmth, because you don't have to rush all the time.",
+     'ช่วงนี้ใจอยากพัก ให้เวลาตัวเองได้อบอุ่นบ้าง ไม่ต้องรีบตลอดเวลา',
+     "Your heart is asking for rest. Give yourself some warmth, because you don't have to rush all the time.",
+     'ช่วงนี้ใจอยากพัก ให้เวลาตัวเองได้อบอุ่นบ้าง ไม่ต้องรีบตลอดเวลา',
+     -0.5),
+    ("oracle-xmas-11", "christmas", 'Gingerbread Cookie', 'คุกกี้ขิง',
+     "Joy comes from making things with your own hands. What you're shaping will turn out sweeter than you think.",
+     'ความสุขเกิดจากการลงมือทำด้วยมือตัวเอง สิ่งที่เธอปั้นอยู่จะออกมาน่ารักกว่าที่คิด',
+     "Joy comes from making things with your own hands. What you're shaping will turn out sweeter than you think.",
+     'ความสุขเกิดจากการลงมือทำด้วยมือตัวเอง สิ่งที่เธอปั้นอยู่จะออกมาน่ารักกว่าที่คิด',
+     1),
+    ("oracle-xmas-12", "christmas", 'Gingerbread House', 'บ้านขนมปังขิง',
+     "What you're building takes patience. Add one piece at a time and it will stand strong.",
+     'สิ่งที่กำลังสร้างต้องใช้ความอดทน ค่อยๆ ต่อเติมทีละชิ้น แล้วมันจะมั่นคง',
+     "What you're building takes patience. Add one piece at a time and it will stand strong.",
+     'สิ่งที่กำลังสร้างต้องใช้ความอดทน ค่อยๆ ต่อเติมทีละชิ้น แล้วมันจะมั่นคง',
+     0),
+    ("oracle-xmas-13", "christmas", 'Twinkling Lights', 'ไฟประดับระยิบระยับ',
+     "You're shining right now. The people around you see your energy more clearly than you realize.",
+     'ช่วงนี้เธอเปล่งประกาย คนรอบตัวมองเห็นพลังของเธอชัดกว่าที่เธอรู้ตัว',
+     "You're shining right now. The people around you see your energy more clearly than you realize.",
+     'ช่วงนี้เธอเปล่งประกาย คนรอบตัวมองเห็นพลังของเธอชัดกว่าที่เธอรู้ตัว',
+     1),
+    ("oracle-xmas-14", "christmas", 'Evergreen Tree', 'ต้นสนเขียวตลอดปี',
+     "Even through winter, you're still standing. Your strength never went anywhere.",
+     'แม้ผ่านฤดูหนาว เธอก็ยังยืนอยู่ได้ ความเข้มแข็งของเธอไม่เคยหายไปไหน',
+     "Even through winter, you're still standing. Your strength never went anywhere.",
+     'แม้ผ่านฤดูหนาว เธอก็ยังยืนอยู่ได้ ความเข้มแข็งของเธอไม่เคยหายไปไหน',
+     0),
+    ("oracle-xmas-15", "christmas", 'Door Wreath', 'พวงหรีดประตู',
+     'A cycle is coming full circle. What ends now opens the way for something new.',
+     'วงจรหนึ่งกำลังจะครบ สิ่งที่จบลงจะเปิดทางให้สิ่งใหม่เข้ามา',
+     'A cycle is coming full circle. What ends now opens the way for something new.',
+     'วงจรหนึ่งกำลังจะครบ สิ่งที่จบลงจะเปิดทางให้สิ่งใหม่เข้ามา',
+     -0.5),
+    ("oracle-xmas-16", "christmas", 'Santa Claus', 'ซานตาคลอส',
+     "The kindness you've given is coming back to you, in a bigger form than before.",
+     'ความใจดีที่เธอให้ไป กำลังจะวนกลับมาหาเธอในรูปแบบที่ใหญ่กว่าเดิม',
+     "The kindness you've given is coming back to you, in a bigger form than before.",
+     'ความใจดีที่เธอให้ไป กำลังจะวนกลับมาหาเธอในรูปแบบที่ใหญ่กว่าเดิม',
+     2),
+    ("oracle-xmas-17", "christmas", "Santa's List", 'รายชื่อของซานต้า',
+     "It's time to reflect. Write down what you've done well and what you're ready to let go.",
+     'ถึงเวลาทบทวนตัวเอง เขียนลงไปว่าอะไรทำได้ดีแล้ว และอยากปล่อยอะไรไป',
+     "It's time to reflect. Write down what you've done well and what you're ready to let go.",
+     'ถึงเวลาทบทวนตัวเอง เขียนลงไปว่าอะไรทำได้ดีแล้ว และอยากปล่อยอะไรไป',
+     0),
+    ("oracle-xmas-18", "christmas", 'Sleigh', 'เลื่อนหิมะ',
+     "Everything is flowing smoothly. Let luck carry you, and don't force the direction.",
+     'ทุกอย่างกำลังไหลลื่น ปล่อยให้โชคพาไป ไม่ต้องฝืนบังคับทิศทาง',
+     "Everything is flowing smoothly. Let luck carry you, and don't force the direction.",
+     'ทุกอย่างกำลังไหลลื่น ปล่อยให้โชคพาไป ไม่ต้องฝืนบังคับทิศทาง',
+     2),
+    ("oracle-xmas-19", "christmas", 'Snowman', 'มนุษย์หิมะ',
+     "Even what's built for a season has value. Enjoy this moment before the season changes.",
+     'สิ่งที่สร้างไว้แบบชั่วคราวก็มีค่า จงสนุกกับช่วงเวลานี้ก่อนที่ฤดูจะเปลี่ยน',
+     "Even what's built for a season has value. Enjoy this moment before the season changes.",
+     'สิ่งที่สร้างไว้แบบชั่วคราวก็มีค่า จงสนุกกับช่วงเวลานี้ก่อนที่ฤดูจะเปลี่ยน',
+     -0.5),
+    ("oracle-xmas-20", "christmas", 'Snow Globe', 'ลูกแก้วหิมะ',
+     "You're seeing the world from inside. Try shaking up your old thoughts, and a new picture will appear.",
+     'เธอกำลังมองโลกจากข้างใน ลองเขย่าความคิดเดิมดูบ้าง แล้วจะเห็นภาพใหม่',
+     "You're seeing the world from inside. Try shaking up your old thoughts, and a new picture will appear.",
+     'เธอกำลังมองโลกจากข้างใน ลองเขย่าความคิดเดิมดูบ้าง แล้วจะเห็นภาพใหม่',
+     -0.5),
+    ("oracle-xmas-21", "christmas", 'Warm Hearth', 'เตาผิงอุ่น',
+     'Home and family are where you recharge. Go back to the people who bring you peace.',
+     'บ้านและครอบครัวคือที่ชาร์จพลัง กลับไปหาคนที่ทำให้ใจสงบ',
+     'Home and family are where you recharge. Go back to the people who bring you peace.',
+     'บ้านและครอบครัวคือที่ชาร์จพลัง กลับไปหาคนที่ทำให้ใจสงบ',
+     0),
+    ("oracle-xmas-22", "christmas", 'Red Ribbon', 'โบว์แดง',
+     'Something is being tied together. A relationship or a plan is about to fall beautifully into place.',
+     'มีบางอย่างกำลังผูกเข้าด้วยกัน ความสัมพันธ์หรือแผนงานจะลงตัวสวยงาม',
+     'Something is being tied together. A relationship or a plan is about to fall beautifully into place.',
+     'มีบางอย่างกำลังผูกเข้าด้วยกัน ความสัมพันธ์หรือแผนงานจะลงตัวสวยงาม',
+     2),
+    ("oracle-xmas-23", "christmas", 'Little Elf', 'เอลฟ์ตัวน้อย',
+     "Your hard work isn't wasted. Even if no one sees it yet, the work behind the scenes will take you far.",
+     'ความขยันของเธอไม่สูญเปล่า แม้ตอนนี้ยังไม่มีใครเห็น งานเบื้องหลังจะพาไปไกล',
+     "Your hard work isn't wasted. Even if no one sees it yet, the work behind the scenes will take you far.",
+     'ความขยันของเธอไม่สูญเปล่า แม้ตอนนี้ยังไม่มีใครเห็น งานเบื้องหลังจะพาไปไกล',
+     0),
+    ("oracle-xmas-24", "christmas", 'Angel on the Tree', 'นางฟ้าบนยอดต้นไม้',
+     "Someone is watching over you, whether it's the people around you or a force you can't see.",
+     'มีคนคอยปกป้องเธออยู่ ไม่ว่าจะเป็นคนรอบตัวหรือพลังที่มองไม่เห็น',
+     "Someone is watching over you, whether it's the people around you or a force you can't see.",
+     'มีคนคอยปกป้องเธออยู่ ไม่ว่าจะเป็นคนรอบตัวหรือพลังที่มองไม่เห็น',
+     1),
+    ("oracle-xmas-25", "christmas", 'Christmas Carol', 'เพลงคริสต์มาส',
+     "Let your voice be heard. What you want to say will reach the listener's heart at the right moment.",
+     'ส่งเสียงของเธอออกไป สิ่งที่อยากพูดจะไปถึงใจคนฟังในจังหวะที่ดี',
+     "Let your voice be heard. What you want to say will reach the listener's heart at the right moment.",
+     'ส่งเสียงของเธอออกไป สิ่งที่อยากพูดจะไปถึงใจคนฟังในจังหวะที่ดี',
+     0),
+    ("oracle-xmas-26", "christmas", 'Silent Night', 'คืนแห่งความเงียบ',
+     "The answer you're searching for will come when your mind is still. Pause and listen to yourself for a while.",
+     'คำตอบที่ตามหาจะมาตอนที่ใจสงบ ลองหยุดฟังเสียงตัวเองสักครู่',
+     "The answer you're searching for will come when your mind is still. Pause and listen to yourself for a while.",
+     'คำตอบที่ตามหาจะมาตอนที่ใจสงบ ลองหยุดฟังเสียงตัวเองสักครู่',
+     -0.5),
+    ("oracle-xmas-27", "christmas", 'Guiding Star', 'ดาวนำทาง',
+     'Your direction is clearer now. Follow what feels right, even if the road still looks long.',
+     'ทิศทางชัดเจนขึ้นแล้ว เดินตามสิ่งที่ใจรู้สึกว่าใช่ แม้ทางยังดูไกล',
+     'Your direction is clearer now. Follow what feels right, even if the road still looks long.',
+     'ทิศทางชัดเจนขึ้นแล้ว เดินตามสิ่งที่ใจรู้สึกว่าใช่ แม้ทางยังดูไกล',
+     1),
+    ("oracle-xmas-28", "christmas", 'Glass Ornament', 'ลูกบอลประดับแก้ว',
+     'Beautiful things are often fragile. Care for what matters most with gentleness.',
+     'สิ่งที่สวยงามมักเปราะบาง ดูแลสิ่งสำคัญด้วยความอ่อนโยน',
+     'Beautiful things are often fragile. Care for what matters most with gentleness.',
+     'สิ่งที่สวยงามมักเปราะบาง ดูแลสิ่งสำคัญด้วยความอ่อนโยน',
+     -0.5),
+    ("oracle-xmas-29", "christmas", 'Christmas Eve Wish', 'คำอธิษฐานคืนคริสต์มาส',
+     "The wish you've kept in your heart is being heard. Dare to ask a little more clearly.",
+     'คำขอที่เธอเก็บไว้ในใจกำลังถูกได้ยิน กล้าขอให้ชัดเจนอีกนิด',
+     "The wish you've kept in your heart is being heard. Dare to ask a little more clearly.",
+     'คำขอที่เธอเก็บไว้ในใจกำลังถูกได้ยิน กล้าขอให้ชัดเจนอีกนิด',
+     0),
+    ("oracle-xmas-30", "christmas", 'Christmas Morning', 'รุ่งเช้าวันคริสต์มาส',
+     "New hope is beginning. The good things you've been waiting for are almost here.",
+     'ความหวังใหม่กำลังเริ่มต้น สิ่งดีๆ ที่รอคอยใกล้จะมาถึงแล้ว',
+     "New hope is beginning. The good things you've been waiting for are almost here.",
+     'ความหวังใหม่กำลังเริ่มต้น สิ่งดีๆ ที่รอคอยใกล้จะมาถึงแล้ว',
+     2),
+]
+
+
 _RNG = secrets.SystemRandom()
 
 
-def _build() -> list[dict[str, Any]]:
+def _build(cards: list[tuple]) -> list[dict[str, Any]]:
     out = []
-    for cid, cat, en, th, short_en, short_th, long_en, long_th, score in _CARDS:
+    for cid, cat, en, th, short_en, short_th, long_en, long_th, score in cards:
         out.append({
             "id": cid,
             "category": cat,
@@ -287,12 +474,48 @@ def _build() -> list[dict[str, Any]]:
             "textEn": long_en,
             "textTh": long_th,
             "score": score,
-            "number": int(cid.split("-")[1]),
+            "number": int(cid.rsplit("-", 1)[1]),
         })
     return out
 
 
-DECK: list[dict[str, Any]] = _build()
+# Each theme keeps its own cards, categories, card back and colors, so an old theme can be restored
+# by changing THEME. Image files: /oracle/<card id>.webp (+ -thumb.webp); ids are unique across themes.
+THEMES: dict[str, dict[str, Any]] = {
+    "feeling-time": {
+        "nameEn": "Feeling Time",
+        "nameTh": "Feeling Time",
+        "categories": FEELING_TIME_CATEGORIES,
+        "cards": _build(_FEELING_TIME_CARDS),
+        "back": "card-back",
+        "colors": [
+            {"en": "Midnight blue", "th": "น้ำเงินกรมท่า", "hex": "#14244a", "cat": "time"},
+            {"en": "Warm brown", "th": "น้ำตาลอุ่น", "hex": "#6b3f24", "cat": "emotion"},
+            {"en": "Deep green", "th": "เขียวเข้ม", "hex": "#174a32", "cat": "words"},
+        ],
+    },
+    "christmas": {
+        "nameEn": "Christmas",
+        "nameTh": "คริสต์มาส",
+        "categories": CHRISTMAS_CATEGORIES,
+        "cards": _build(_CHRISTMAS_CARDS),
+        "back": "card-back-xmas",
+        "colors": [
+            {"en": "Christmas red", "th": "แดงคริสต์มาส", "hex": "#9e1b22", "cat": "christmas"},
+            {"en": "Pine green", "th": "เขียวสน", "hex": "#1f3a33", "cat": "christmas"},
+        ],
+    },
+}
+THEME = "christmas"
+ACTIVE = THEMES[THEME]
+
+CATEGORIES: dict[str, dict[str, str]] = ACTIVE["categories"]
+# Category metadata only — draws are not one-per-category.
+POSITIONS = [{"id": k, "nameEn": v["en"], "nameTh": v["th"]} for k, v in CATEGORIES.items()]
+DECK: list[dict[str, Any]] = ACTIVE["cards"]
+# Every theme's cards and categories, so a card from a kept-aside theme still scores and labels correctly.
+ALL_CATEGORIES = {k: v for t in THEMES.values() for k, v in t["categories"].items()}
+ALL_BY_ID = {c["id"]: c for t in THEMES.values() for c in t["cards"]}
 BY_ID = {c["id"]: c for c in DECK}
 BY_CATEGORY: dict[str, list[dict[str, Any]]] = {
     cat: [c for c in DECK if c["category"] == cat] for cat in CATEGORIES
@@ -308,11 +531,11 @@ def thumb_path(card_id: str) -> str:
 
 
 def back_path() -> str:
-    return f"/oracle/card-back.webp?v={BACK_VERSION}"
+    return f"/oracle/{ACTIVE['back']}.webp?v={BACK_VERSION}"
 
 
 def back_thumb_path() -> str:
-    return f"/oracle/card-back-thumb.webp?v={BACK_VERSION}"
+    return f"/oracle/{ACTIVE['back']}-thumb.webp?v={BACK_VERSION}"
 
 
 def public_card(card: dict[str, Any], *, thumb: bool = False) -> dict[str, Any]:
@@ -322,8 +545,8 @@ def public_card(card: dict[str, Any], *, thumb: bool = False) -> dict[str, Any]:
         "nameEn": card["nameEn"],
         "nameTh": card["nameTh"],
         "category": card["category"],
-        "categoryEn": CATEGORIES[card["category"]]["en"],
-        "categoryTh": CATEGORIES[card["category"]]["th"],
+        "categoryEn": ALL_CATEGORIES[card["category"]]["en"],
+        "categoryTh": ALL_CATEGORIES[card["category"]]["th"],
         "meaningEn": card["meaningEn"],
         "meaningTh": card["meaningTh"],
         "image": thumb_path(card["id"]) if thumb else image_path(card["id"]),
@@ -334,7 +557,7 @@ def public_card(card: dict[str, Any], *, thumb: bool = False) -> dict[str, Any]:
 def _drawn(card: dict[str, Any]) -> dict[str, Any]:
     """Attach the card's own category as its display label (not a fixed seat)."""
     out = public_card(card, thumb=False)
-    cat = CATEGORIES[card["category"]]
+    cat = ALL_CATEGORIES[card["category"]]
     out["position"] = card["category"]
     out["positionEn"] = cat["en"]
     out["positionTh"] = cat["th"]
@@ -342,7 +565,7 @@ def _drawn(card: dict[str, Any]) -> dict[str, Any]:
 
 
 def draw(count: int = DRAW_COUNT) -> list[dict[str, Any]]:
-    """Distinct cards from the full 37-card deck, without replacement.
+    """Distinct cards from the full active deck, without replacement.
 
     Categories may repeat. OS randomness; no reversals; the client cannot choose identities.
     Default is 3 cards; the API also allows 1 or 2.
@@ -364,11 +587,22 @@ def catalog() -> list[dict[str, Any]]:
     return out
 
 
+def _show_category_label(card: dict[str, Any] | None = None) -> bool:
+    """Category labels are useful for Feeling Time (Time / Emotion / Words).
+    A one-category theme such as Christmas would only repeat the theme name."""
+    if card is not None:
+        return card.get("category") != "christmas"
+    return THEME != "christmas"
+
+
 def prompt_lines(cards: list[dict[str, Any]]) -> str:
     lines = []
     for i, c in enumerate(cards, 1):
-        cat = f"{c.get('categoryEn', '')} / {c.get('categoryTh', '')}".strip(" /")
-        prefix = f"{i}. {cat}: " if cat else f"{i}. "
+        if _show_category_label(c):
+            cat = f"{c.get('categoryEn', '')} / {c.get('categoryTh', '')}".strip(" /")
+            prefix = f"{i}. {cat}: " if cat else f"{i}. "
+        else:
+            prefix = f"{i}. "
         lines.append(
             f"- {prefix}{c['nameEn']} — {c['nameTh']}. "
             f"Meaning: {c['meaningEn']} / {c['meaningTh']}"
@@ -377,7 +611,7 @@ def prompt_lines(cards: list[dict[str, Any]]) -> str:
 
 
 def card_score(card: dict[str, Any]) -> float:
-    raw = BY_ID.get(card["id"], {})
+    raw = ALL_BY_ID.get(card["id"], {})
     return float(raw.get("score", 0))
 
 
@@ -453,7 +687,11 @@ def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
             p1 = f"{name}ค่ะ {lead} สำหรับคำถามที่ว่า «{q}»"
         else:
             p1 = f"{name}ค่ะ {lead} ในภาพรวมตอนนี้"
-        bits = [f"«{c['nameTh']}» ({c['categoryTh']}) — {c['meaningTh']}" for c in cards]
+        bits = [
+            (f"«{c['nameTh']}» — {c['meaningTh']}" if not _show_category_label(c)
+             else f"«{c['nameTh']}» ({c['categoryTh']}) — {c['meaningTh']}")
+            for c in cards
+        ]
         p2 = th_ref + " " + " ".join(bits)
         p3 = (
             f"คำแนะนำที่ใช้ได้เลย: ถือ{th_adv}ไปลงมือ "
@@ -467,7 +705,11 @@ def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
             p1 += "."
     else:
         p1 = f"{name}, {lead} About your life right now."
-    bits = [f"“{c['nameEn']}” ({c['categoryEn']}) — {c['meaningEn']}" for c in cards]
+    bits = [
+        (f"“{c['nameEn']}” — {c['meaningEn']}" if not _show_category_label(c)
+         else f"“{c['nameEn']}” ({c['categoryEn']}) — {c['meaningEn']}")
+        for c in cards
+    ]
     p2 = en_ref + " " + " ".join(bits)
     p3 = (
         f"Advice you can use now: act on {en_adv}, "
@@ -486,11 +728,7 @@ def premium_from_cards(cards: list[dict[str, Any]], lang: str) -> dict[str, Any]
     word_c = first_of("words") or cards[-1]
     scored = sorted(cards, key=lambda c: card_score(c))
     low, high = scored[0], scored[-1]
-    colors = [
-        {"en": "Midnight blue", "th": "น้ำเงินกรมท่า", "hex": "#14244a", "cat": "time"},
-        {"en": "Warm brown", "th": "น้ำตาลอุ่น", "hex": "#6b3f24", "cat": "emotion"},
-        {"en": "Deep green", "th": "เขียวเข้ม", "hex": "#174a32", "cat": "words"},
-    ]
+    colors = ACTIVE["colors"]
     present = {c["category"] for c in cards}
     return {
         "forecast": (f"{time_c['nameTh']} — {time_c['meaningTh']}" if th

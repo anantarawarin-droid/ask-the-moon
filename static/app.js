@@ -15,8 +15,8 @@ const I18N = {
     faqA2: "บนเว็บนี้ไพ่ยิปซีกับไพ่ทาโรต์หมายถึงสำรับเดียวกันทั้ง 78 ใบ (Rider-Waite-Smith) คนไทยมักเรียกว่าไพ่ยิปซี",
     faqQ3: "เปิดไพ่กี่ใบ?",
     faqA3: "โหมดหลักเลือกได้ 1, 2 หรือ 3 ใบ (ค่าเริ่มต้น 3 ใบ) ถ้ามีไพ่ทาโรต์อยู่แล้วจากสำรับที่บ้าน เลือกบนเว็บได้ 1–5 ใบ",
-    faqQOracle: "ไพ่ออราเคิล 37 ใบคืออะไร?",
-    faqAOracle: "เป็นสำรับของถามจันทร์เอง 37 ใบ แบ่งเป็นชุดเวลา อารมณ์ และคำพูด ชื่อบนไพ่เป็นภาษาอังกฤษ ความหมายอธิบายในคำทำนายหลังจั่วไพ่ แต่ละคำถามเลือกได้ 1–3 ใบจากทั้งสำรับ ใช้เครดิตเหมือนการถามไพ่ทาโรต์",
+    faqQOracle: "ไพ่ออราเคิล 30 ใบคืออะไร?",
+    faqAOracle: "เป็นสำรับของถามจันทร์เอง 30 ใบ ธีมคริสต์มาส ชื่อบนไพ่เป็นภาษาอังกฤษ ชื่อไทยและความหมายอยู่ในคำทำนายหลังจั่วไพ่ แต่ละคำถามเลือกได้ 1–3 ใบจากทั้งสำรับ ใช้เครดิตเหมือนการถามไพ่ทาโรต์",
     faqQ4: "คำตอบจากไพ่ใช้ตัดสินใจเรื่องสำคัญได้ไหม?",
     faqA4: "คำตอบจากไพ่มีไว้เป็นแนวทาง เพื่อความบันเทิง ไม่ใช่คำแนะนำทางการแพทย์ กฎหมาย หรือการเงิน การตัดสินใจสุดท้ายเป็นของคุณ",
     faqQ5: "จ่ายเงินอย่างไร?",
@@ -236,9 +236,9 @@ const I18N = {
     deckLabel: "สำรับไพ่",
     deckTarot: "ไพ่ทาโรต์",
     deckTarotSub: "สำรับ 78 ใบ",
-    deckOracle: "ไพ่ออราเคิล 37 ใบ",
-    deckOracleSub: "ธีม Feeling Time · ถึง 15 ธ.ค. นี้",
-    oracleTheme: "ไพ่ออราเคิลธีม “Feeling Time” · ถึง 15 ธันวาคมนี้เท่านั้น",
+    deckOracle: "ไพ่ออราเคิล 30 ใบ",
+    deckOracleSub: "ธีมคริสต์มาส",
+    oracleTheme: "ไพ่ออราเคิลคริสต์มาส 30 ใบ",
     modeLabel: "วิธีเปิดไพ่",
     modeDraw: "เลือกไพ่",
     modeDrawSub: "แตะเลือก 3 ใบ",
@@ -302,8 +302,8 @@ const I18N = {
     faqA2: "On this site they mean the same 78-card Rider-Waite-Smith deck. In Thai people often call it ไพ่ยิปซี.",
     faqQ3: "How many cards are drawn?",
     faqA3: "The main mode lets you choose 1, 2 or 3 cards (3 is the default). If you already drew tarot at home, you can enter 1–5 of those cards here.",
-    faqQOracle: "What is the 37-card oracle?",
-    faqAOracle: "It is Ask the Moon’s own 37-card oracle: Time, Emotion, and Words. English titles are on the cards; a short name sits under them in the reading, and the meaning is explained in the reading itself. Each question lets you choose 1–3 cards from the whole deck and uses the same question credits as tarot.",
+    faqQOracle: "What is the 30-card oracle?",
+    faqAOracle: "It is Ask the Moon’s own 30-card Christmas oracle. English titles are on the cards; the Thai name and meaning are in the reading. Each question lets you choose 1–3 cards from the whole deck and uses the same question credits as tarot.",
     faqQ4: "Can I use a reading to make important decisions?",
     faqA4: "Readings are for guidance and entertainment only. They are not medical, legal, or financial advice. The final decision is yours.",
     faqQ5: "How does payment work?",
@@ -523,9 +523,9 @@ const I18N = {
     deckLabel: "Which deck",
     deckTarot: "Tarot",
     deckTarotSub: "78-card deck",
-    deckOracle: "Oracle · 37 cards",
-    deckOracleSub: "Feeling Time · Until Dec 15",
-    oracleTheme: "“Feeling Time” theme · Until Dec 15 only",
+    deckOracle: "Oracle · 30 cards",
+    deckOracleSub: "Christmas theme",
+    oracleTheme: "Christmas oracle · 30 cards",
     modeLabel: "How to draw",
     modeDraw: "Pick cards",
     modeDrawSub: "Tap 3 cards",
@@ -642,8 +642,13 @@ const state = {
   pickOrder: [], // visual permutation of the table slots
   pickTilts: [],
   cardCount: 3, // 1, 2 or 3 (tarot also 12 = deep reading); default matches the previous fixed draw
-  cardBack: "/oracle/card-back.webp?v=1",
+  cardBack: "/oracle/card-back.webp?v=1", // tarot keeps the shared navy back
+  oracleBack: "/oracle/card-back-xmas.webp?v=2", // active oracle theme (Christmas); /api/oracle confirms it
 };
+
+function backFor(oracleDeck) {
+  return oracleDeck ? state.oracleBack : state.cardBack;
+}
 
 function api(path, options = {}) {
   const headers = { "X-Visitor-Id": state.visitor, ...(options.headers || {}) };
@@ -791,9 +796,11 @@ function renderTarot(tarot) {
         : slug
         ? `<a class="tcard-link" href="/tarot/${escapeHtml(slug)}" target="_blank" rel="noopener">${escapeHtml(name)}</a>`
         : escapeHtml(name);
-      const pos = th ? (c.positionTh || c.categoryTh || "") : (c.positionEn || c.categoryEn || "");
+      const pos = (c.category === "christmas")
+        ? ""
+        : (th ? (c.positionTh || c.categoryTh || "") : (c.positionEn || c.categoryEn || ""));
       const art = isDeep ? String(c.image || "").replace(/(\/tarot\/[^/?]+)\.webp/, "$1-thumb.webp") : c.image;
-      const back = `<span class="tcard-face tcard-back" aria-hidden="true"><img src="${escapeHtml(state.cardBack)}" alt="" /></span>`;
+      const back = `<span class="tcard-face tcard-back" aria-hidden="true"><img src="${escapeHtml(backFor(oracleCard || isOracle))}" alt="" /></span>`;
       const caption = isDeep ? "" : `
         <figcaption>
           ${pos ? `<span class="tcard-pos">${escapeHtml(pos)}</span>` : ""}
@@ -889,7 +896,7 @@ function setMode(mode) {
   }
 }
 
-// Three homepage choices: tarot auto-pick, physical tarot, or the Feeling Time oracle.
+// Three homepage choices: tarot auto-pick, physical tarot, or the oracle (active theme: Christmas).
 function setChoice(choice) {
   if (choice === "own") {
     setMode("own");
@@ -979,7 +986,7 @@ function renderPick() {
     const tilt = state.pickTilts[i] || 0;
     const label = on ? dict.pickCount(pos + 1, need) : dict.pickTitle(need);
     return `<button type="button" class="pick-card${on ? " is-on" : ""}" data-slot="${slot}" style="--tilt:${tilt}deg" aria-pressed="${on}" aria-label="${escapeHtml(label)}">
-      <img src="${escapeHtml(state.cardBack)}" alt="" width="480" height="654" decoding="async" />
+      <img src="${escapeHtml(backFor(state.deckKind === "oracle"))}" alt="" width="480" height="654" decoding="async" />
       ${on ? `<span class="pick-badge">${pos + 1}</span>` : ""}
     </button>`;
   }).join("");
@@ -989,7 +996,7 @@ function setupPick() {
   setDeck(preferredDeck());
   api("/api/oracle").then(({ response, data }) => {
     if (response.ok && data && data.back) {
-      state.cardBack = data.back;
+      state.oracleBack = data.back;
       renderPick();
     }
   }).catch(() => { /* keep the built-in back path */ });
