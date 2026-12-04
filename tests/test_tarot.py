@@ -83,12 +83,27 @@ class Reading(unittest.TestCase):
                 self.assertEqual(len(cards), 3)
                 self.assertEqual(data["tarot"]["headingTh"], "ให้ไพ่เล่าเรื่องราว")
                 self.assertEqual(data["tarot"]["headingEn"], "Let the cards tell the story")
+                reading = data["reading"]
+                if lang == "th":
+                    self.assertNotIn("ไพ่ที่ออก", reading)
+                else:
+                    self.assertNotIn("The cards:", reading)
                 for c in cards:
-                    name = c["nameTh"].split(" (")[0] if lang == "th" else c["nameEn"]
-                    self.assertIn(name, data["reading"])
-                    self.assertIn(c["meaningTh" if lang == "th" else "meaningEn"], data["reading"])
+                    meaning = c["meaningTh" if lang == "th" else "meaningEn"]
+                    self.assertIn(meaning, reading)
+                    short = c["nameTh"].split(" (")[0] if lang == "th" else c["nameEn"]
+                    # A meaning may share a word with its title (e.g. พลังภายใน). The reading
+                    # must not cite the card: no "ไพ่พลัง" label and no "The Tower:" listing.
+                    if lang == "th":
+                        self.assertNotIn(f"ไพ่{short}", reading)
+                        self.assertNotIn(f"{short}:", reading)
+                        self.assertNotIn(f"«{short}»", reading)
+                    else:
+                        self.assertNotIn(f"{c['nameEn']}:", reading)
+                        self.assertNotIn(f"{c['nameEn']} reversed", reading)
+                        self.assertNotIn(f"“{c['nameEn']}”", reading)
                 for w in POSITION_WORDS:
-                    self.assertNotIn(w, data["reading"].lower())
+                    self.assertNotIn(w, reading.lower())
 
     def test_prompt_has_cards_as_one_story(self):
         seen = {}
@@ -115,6 +130,10 @@ class Reading(unittest.TestCase):
             self.assertIn(c["nameTh"], prompt)
             self.assertIn(c["meaningTh"], prompt)
         self.assertIn("ONE flowing story", prompt)
+        self.assertIn(app.UNNAMED_RULE_EN, prompt)
+        self.assertIn(app.UNNAMED_RULE_TH, prompt)
+        self.assertIn("Forbidden in the reading text", prompt)
+        self.assertNotIn("naming each card", prompt)
         self.assertIn("Thai", prompt)
         full = json.dumps(seen["payload"], ensure_ascii=False).lower()
         for banned in ("2006", "07-07", "birth date:", "birth time /", "western zodiac:", "chinese zodiac:",

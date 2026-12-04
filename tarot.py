@@ -510,14 +510,15 @@ def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
     if th:
         about = f"เรื่อง «{question}»" if question else "ในภาพรวมตอนนี้"
         p1 = f"{name}ค่ะ {about} — {ANSWER_TH[yn][v]}"
-        cards_txt = " · ".join(f"{_short(c, 'th')}: {c['meaningTh']}" for c in cards)
+        story = " และ ".join(c["meaningTh"] for c in cards)
         if v in ("yes", "likely"):
-            link = f"แรงหนุนหลักมาจาก{_short(best, 'th')} ซึ่งชี้ว่าคุณมีโอกาสจริง"
+            link = f"แรงหนุนหลักคือ{best['meaningTh']} ซึ่งชี้ว่าคุณมีโอกาสจริง"
         elif v == "not_yet":
-            link = f"มีทั้งแรงหนุนและแรงฉุด โดยเฉพาะ{_short(worst, 'th')} ที่ทำให้เรื่องนี้ยังค้างอยู่"
+            link = f"มีทั้งแรงหนุนและแรงฉุด โดยเฉพาะ{worst['meaningTh']} ที่ทำให้เรื่องนี้ยังค้างอยู่"
         else:
-            link = f"ตัวที่ฉุดไว้ชัดที่สุดคือ{_short(worst, 'th')} ซึ่งยังไม่คลี่คลายง่าย ๆ"
-        p2 = f"ไพ่ที่ออก: {cards_txt}. เมื่ออ่านรวมกัน {link}."
+            link = f"ตัวที่ฉุดไว้ชัดที่สุดคือ{worst['meaningTh']} ซึ่งยังไม่คลี่คลายง่าย ๆ"
+        lead = "ความหมายที่ออกมาคือ" if len(cards) == 1 else "เมื่ออ่านรวมกัน คือ"
+        p2 = f"{lead}{story}. {link}."
         m = worst["meaningTh"]
         caution = (f"ระวัง{m}" if m.startswith("เรื่อง") else f"ระวังเรื่อง{m}") if card_score(worst) < 0 \
             else "อย่าประมาทแม้ทิศทางจะดี"
@@ -527,14 +528,21 @@ def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
         return "\n\n".join([p1, p2, p3])
     about = f"about “{question}”" if question else "about your life right now"
     p1 = f"{name}, {about}: {ANSWER_EN[yn][v]}"
-    cards_txt = " · ".join(f"{_short(c, 'en')}: {c['meaningEn']}" for c in cards)
-    if v in ("yes", "likely"):
-        link = f"the main support comes from {_short(best, 'en')}, which shows a real opening for you"
-    elif v == "not_yet":
-        link = f"there is support and resistance, and {_short(worst, 'en')} is what keeps this unsettled"
+    parts = [c["meaningEn"] for c in cards]
+    if len(parts) == 1:
+        story = parts[0]
+    elif len(parts) == 2:
+        story = f"{parts[0]} and {parts[1]}"
     else:
-        link = f"the clearest block is {_short(worst, 'en')}, and it won't lift easily"
-    p2 = f"The cards: {cards_txt}. Read together, {link}."
+        story = ", ".join(parts[:-1]) + ", and " + parts[-1]
+    if v in ("yes", "likely"):
+        link = f"the main support is {best['meaningEn']}, which shows a real opening for you"
+    elif v == "not_yet":
+        link = f"there is support and resistance, and {worst['meaningEn']} is what keeps this unsettled"
+    else:
+        link = f"the clearest block is {worst['meaningEn']}, and it won't lift easily"
+    lead = "What comes through is" if len(cards) == 1 else "Read together, this is"
+    p2 = f"{lead} {story}. {link[0].upper() + link[1:]}."
     caution = f"watch out for {worst['meaningEn']}" if card_score(worst) < 0 else "don't get careless even though it looks good"
     if v in ("unlikely", "no"):
         act_en = "If you still want to push for it: " + act_en[0].lower() + act_en[1:] + " Keep another option ready too."

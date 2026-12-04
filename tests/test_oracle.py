@@ -181,16 +181,27 @@ class Catalog(unittest.TestCase):
         for text in (th, en):
             self.assertNotIn("(คริสต์มาส)", text)
             self.assertNotIn("(Christmas)", text)
-        self.assertIn(f"«{cards[0]['nameTh']}» —", th)
-        self.assertIn(f"“{cards[0]['nameEn']}” —", en)
-        # Feeling Time still names the category after the card, so it can be restored unchanged.
+        for c in cards:
+            self.assertNotIn(f"«{c['nameTh']}»", th)
+            self.assertNotIn(f"“{c['nameEn']}”", en)
+            self.assertIn(c["meaningTh"], th)
+            self.assertIn(c["meaningEn"], en)
+            self.assertNotIn(c["nameTh"], th)
+            self.assertNotIn(c["nameEn"], en)
+        # Feeling Time no longer cites the card or its category in the reading text.
+        # The prompt still receives the category, so a restored theme can use it.
         ft = [oracle._drawn(oracle.ALL_BY_ID["oracle-01"]),
               oracle._drawn(oracle.ALL_BY_ID["oracle-09"]),
               oracle._drawn(oracle.ALL_BY_ID["oracle-29"])]
         ft_th = oracle.fallback_reading("น้ำเพชร", "เขาจะกลับมาไหม", "", "", ft, "th")
         ft_en = oracle.fallback_reading("Nam", "Will he come back?", "", "", ft, "en")
-        self.assertIn("(เวลา)", ft_th)
-        self.assertIn("(Time)", ft_en)
+        self.assertNotIn("(เวลา)", ft_th)
+        self.assertNotIn("(Time)", ft_en)
+        self.assertNotIn("«ภายในหนึ่งวัน»", ft_th)
+        self.assertNotIn("“Within a Day”", ft_en)
+        for c in ft:
+            self.assertIn(c["meaningTh"], ft_th)
+            self.assertIn(c["meaningEn"], ft_en)
         line = oracle.prompt_lines(ft)
         self.assertIn("Time / เวลา", line)
 

@@ -1,7 +1,7 @@
 """Ask the Moon oracle decks (ไพ่ออราเคิลถามจันทร์), one active theme at a time.
 
-Active theme: "christmas" — 30 cards, one category (Christmas). Card faces carry English titles only;
-Thai names and the meanings are shown on the site in the reading.
+Active theme: "christmas" — 30 cards, one category (Christmas). Card faces carry English titles only.
+Thai names are the labels under the card images; the reading gives the meaning and does not name the cards.
 Kept aside (restorable by setting THEME = "feeling-time"): the 37-card "Feeling Time" deck,
 whose background color marks the category:
   black-blue = Time (8 cards), brown = Emotion (19 cards), green = Words (10 cards).
@@ -670,32 +670,18 @@ def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
     """A direct three-paragraph reading when the AI is unavailable."""
     lean = verdict_scaled(cards)
     th = lang == "th"
-    n = len(cards)
     q = (question or "").strip()
-    if n == 1:
-        th_ref, en_ref = "ไพ่ใบนี้คือ", "The card is"
-        th_adv, en_adv = "ความหมายของไพ่ใบนี้", "what this card shows"
-    elif n == 2:
-        th_ref, en_ref = "ไพ่สองใบคือ", "The two cards are"
-        th_adv, en_adv = "ความหมายของไพ่สองใบนี้", "what these two cards show"
-    else:
-        th_ref, en_ref = "ไพ่ทั้งสามใบคือ", "The three cards are"
-        th_adv, en_adv = "ความหมายของไพ่ทั้งสามใบ", "what these three cards show"
     if th:
         lead = ANSWER_TH[lean]
         if q:
             p1 = f"{name}ค่ะ {lead} สำหรับคำถามที่ว่า «{q}»"
         else:
             p1 = f"{name}ค่ะ {lead} ในภาพรวมตอนนี้"
-        bits = [
-            (f"«{c['nameTh']}» — {c['meaningTh']}" if not _show_category_label(c)
-             else f"«{c['nameTh']}» ({c['categoryTh']}) — {c['meaningTh']}")
-            for c in cards
-        ]
-        p2 = th_ref + " " + " ".join(bits)
+        p2 = " ".join(c["meaningTh"].strip() for c in cards)
         p3 = (
-            f"คำแนะนำที่ใช้ได้เลย: ถือ{th_adv}ไปลงมือ "
-            f"โดยเฉพาะ «{cards[-1]['nameTh']}» อย่าฝืนเรื่องที่ยังไม่สุก และอย่าทิ้งสิ่งที่ไพ่ชี้ชัดแล้ว"
+            f"คำแนะนำที่ใช้ได้เลย: นำความหมายนี้ไปลงมือได้เลย "
+            f"โดยเฉพาะ {cards[-1]['meaningTh']} "
+            f"อย่าฝืนเรื่องที่ยังไม่สุก และอย่าทิ้งสิ่งที่ชี้ชัดแล้ว"
         )
         return "\n\n".join([p1, p2, p3])
     lead = ANSWER_EN[lean]
@@ -705,16 +691,12 @@ def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
             p1 += "."
     else:
         p1 = f"{name}, {lead} About your life right now."
-    bits = [
-        (f"“{c['nameEn']}” — {c['meaningEn']}" if not _show_category_label(c)
-         else f"“{c['nameEn']}” ({c['categoryEn']}) — {c['meaningEn']}")
-        for c in cards
-    ]
-    p2 = en_ref + " " + " ".join(bits)
+    p2 = " ".join(c["meaningEn"].strip() for c in cards)
     p3 = (
-        f"Advice you can use now: act on {en_adv}, "
-        f"especially “{cards[-1]['nameEn']}”. Do not force what is not ripe, "
-        f"and do not ignore what the cards have already made clear."
+        f"Advice you can use now: act on what this means, "
+        f"especially this — {cards[-1]['meaningEn']} "
+        f"Do not force what is not ripe, "
+        f"and do not ignore what has already been made clear."
     )
     return "\n\n".join([p1, p2, p3])
 
