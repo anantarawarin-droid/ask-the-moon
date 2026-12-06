@@ -27,7 +27,7 @@ WEBP = b"RIFF\x00\x00\x00\x00WEBPVP8 " + b"\x00" * 64
 SLIP_ENV = {"SLIPOK_BRANCH_ID": "12345", "SLIPOK_API_KEY": "test-slipok-key"}
 
 
-def ok_payload(ref="REF001", amount=15):
+def ok_payload(ref="REF001", amount=9):
     return {"success": True, "data": {
         "success": True, "transRef": ref, "amount": amount, "transDate": "20261116", "transTime": "12:00:00",
         "sender": {"displayName": "นาย ทดสอบ"}, "receiver": {"displayName": "น.ส. ถามจันทร์"},
@@ -72,7 +72,7 @@ class SlipHttp(tc.Http):
             return r
         return mock.patch.object(slips, "slipok_request", side_effect=fake)
 
-    def order(self, price=15, visitor=VISITOR):
+    def order(self, price=9, visitor=VISITOR):
         code, data = self.req("POST", "/api/orders", {"amount": price}, {"X-Visitor-Id": visitor})
         self.assertEqual(code, 200, data)
         return data["order"]["code"]
@@ -113,28 +113,28 @@ class SlipHttp(tc.Http):
             self.assertEqual((status, body.get("code")), (503, "slip_disabled"))
 
     def test_success_approves_and_adds_credits(self):
-        code = self.order(90)
-        with self.mock_slipok((200, ok_payload("REF-OK", 90))):
+        code = self.order(45)
+        with self.mock_slipok((200, ok_payload("REF-OK", 45))):
             status, data = self.upload(code, JPG, ctype="image/jpeg")
         self.assertEqual(status, 200, data)
         self.assertEqual(data["result"], "success")
         self.assertEqual(data["order"]["status"], "approved")
-        q90 = tc.questions_of(90)
-        self.assertEqual(data["balance"]["credits"], q90)
+        q45 = tc.questions_of(45)
+        self.assertEqual(data["balance"]["credits"], q45)
         self.assertEqual(self.calls, [("image/jpeg", None)])  # amount is checked locally, not sent
         o = self.admin_order(code)
         self.assertEqual(o["slipStatus"], "verified")
         self.assertEqual(o["slipTransRef"], "REF-OK")
         self.assertEqual(o["slipSummary"]["sender"], "นาย ทดสอบ")
         # Uploading again after approval doesn't call SlipOK or add credits twice.
-        with self.mock_slipok((200, ok_payload("REF-OK", 90))):
+        with self.mock_slipok((200, ok_payload("REF-OK", 45))):
             status, data = self.upload(code)
-        self.assertEqual((status, data["result"], data["balance"]["credits"]), (200, "success", q90))
+        self.assertEqual((status, data["result"], data["balance"]["credits"]), (200, "success", q45))
         self.assertEqual(len(self.calls), 1)
         # Admin approve afterwards is idempotent.
         status, data = self.req("POST", f"/api/admin/orders/{code}/approve", {}, self.ADMIN)
         self.assertEqual(status, 200)
-        self.assertEqual(self.credits(), q90)
+        self.assertEqual(self.credits(), q45)
 
     def test_webp_accepted(self):
         code = self.order()
@@ -143,10 +143,10 @@ class SlipHttp(tc.Http):
         self.assertEqual((status, data["result"]), (200, "success"))
 
     def test_duplicate_trans_ref_across_orders(self):
-        a = self.order(15)
+        a = self.order(9)
         with self.mock_slipok((200, ok_payload("REF-DUP"))):
             self.assertEqual(self.upload(a)[1]["result"], "success")
-        b = self.order(15, OTHER)
+        b = self.order(9, OTHER)
         with self.mock_slipok((200, ok_payload("REF-DUP"))):
             status, data = self.upload(b, visitor=OTHER)
         self.assertEqual((status, data["result"], data["code"]), (200, "failed", "duplicate_local"))
@@ -164,7 +164,7 @@ class SlipHttp(tc.Http):
         for err, (kind, msg) in cases.items():
             with self.subTest(code=err):
                 slips.LIMITER = slips.VisitorLimiter()
-                code = self.order(15)
+                code = self.order(9)
                 with self.mock_slipok((400, err_payload(err, {"amount": 30}))):
                     status, data = self.upload(code)
                 self.assertEqual((status, data["result"], data["code"]), (200, kind, str(err)))
@@ -178,7 +178,7 @@ class SlipHttp(tc.Http):
         for err in (1001, 1002, 1003, 1004, 1009, 1010, 1011, 1099):
             with self.subTest(code=err):
                 slips.LIMITER = slips.VisitorLimiter()
-                code = self.order(15)
+                code = self.order(9)
                 data_field = {"delay": 5} if err == 1010 else None
                 with self.mock_slipok((400, err_payload(err, data_field))):
                     status, data = self.upload(code)
@@ -211,14 +211,14 @@ class SlipHttp(tc.Http):
 
     def test_5xx_retry_and_1012_after_retry_is_review(self):
         code = self.order()
-        with self.mock_slipok((502, {}), (400, err_payload(1012, {"amount": 15, "transRef": "X"}))):
+        with self.mock_slipok((502, {}), (400, err_payload(1012, {"amount": 9, "transRef": "X"}))):
             status, data = self.upload(code)
         self.assertEqual(len(self.calls), 2)
         self.assertEqual(data["result"], "review")
 
     def test_local_amount_mismatch_on_success(self):
-        code = self.order(30)
-        with self.mock_slipok((200, ok_payload("REF-AMT", 15))):
+        code = self.order(19)
+        with self.mock_slipok((200, ok_payload("REF-AMT", 9))):
             status, data = self.upload(code)
         self.assertEqual((data["result"], data["code"]), ("failed", "amount_local"))
         self.assertEqual(self.credits(), 0)
@@ -265,7 +265,7 @@ class SlipHttp(tc.Http):
             self.assertEqual((status, data["code"]), (429, "too_many_slips"))
             # Per-visitor window across orders.
             slips.LIMITER = slips.VisitorLimiter(limit=2, window=600)
-            other = self.order(30)
+            other = self.order(19)
             self.assertEqual(self.upload(other)[0], 200)
             self.assertEqual(self.upload(other)[0], 200)
             status, data = self.upload(other)
@@ -304,8 +304,8 @@ class SlipHttp(tc.Http):
         self.assertEqual(self.calls, [("image/png", None), ("image/png", None, qr)])
         # No QR from the browser: no second call.
         self.calls.clear()
-        other = self.order(30)
-        with self.mock_slipok((400, err_payload(1000)), (200, ok_payload("REF-QR2", 30))):
+        other = self.order(19)
+        with self.mock_slipok((400, err_payload(1000)), (200, ok_payload("REF-QR2", 19))):
             _, data = self.upload(other)
         self.assertEqual((data["result"], len(self.calls)), ("failed", 1))
         # A readable image is never re-checked with the QR text.

@@ -310,9 +310,12 @@ class Charging(unittest.TestCase):
         app.SERVICE = self.old
 
     def give(self, n):
-        price = 15 * n
-        order = app.SERVICE.create_order(VISITOR, price)
-        app.SERVICE.approve(order["code"])
+        left = n
+        for price, qty in ((70, 20), (45, 10), (29, 5), (19, 3), (9, 1)):
+            while left >= qty:
+                app.SERVICE.approve(app.SERVICE.create_order(VISITOR, price)["code"])
+                left -= qty
+        self.assertEqual(left, 0)
 
     def test_free_then_paid_then_refusal(self):
         with mock.patch.object(app, "llm_generate", return_value=("AI", {})) as llm:

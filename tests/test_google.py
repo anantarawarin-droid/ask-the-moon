@@ -214,12 +214,14 @@ class GoogleHttp(tc.Http):
         # Anonymous paid credits (bought before accounts) + a pending order follow the first Google login.
         tc_give = __import__("test_accounts")._give
         tc_give(app.SERVICE, vid, 4, free_used=True)
-        pending = app.SERVICE.create_order(vid, 15)
+        pending = app.SERVICE.create_order(vid, 9)
         code, data, ck = self.google(token(), vid)
         self.assertEqual(code, 201)
         self.assertIn("HttpOnly", ck)
         self.assertIn("Secure", ck)
-        self.assertEqual(data["account"], {"username": "namphet@gmail.com", "google": True})
+        self.assertEqual(data["account"]["username"], "namphet@gmail.com")
+        self.assertTrue(data["account"]["google"])
+        self.assertTrue(data["account"].get("createdAt"))
         self.assertEqual((data["merged"]["movedCredits"], data["merged"]["movedOrders"]), (4, 1))
         self.assertEqual((data["credits"], data["freeAvailable"]), (4, True))  # 1 free question per Google account
         cookie = ck.split(";")[0]

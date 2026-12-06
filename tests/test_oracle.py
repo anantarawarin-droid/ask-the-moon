@@ -259,7 +259,7 @@ class Reading(unittest.TestCase):
         with self.assertRaises(ValueError):
             app.paid_reading({**BASE, "cards": [{"id": "major-00", "reversed": False}]}, vid, own=True)
         # Free preview already used; paid credit required, same wallet as tarot.
-        order = app.SERVICE.create_order(vid, 15)
+        order = app.SERVICE.create_order(vid, 9)
         app.SERVICE.approve(order["code"])
         with mock.patch.object(app, "llm_generate", return_value=("AI oracle 2", {})):
             second = app.paid_reading(BASE, vid)

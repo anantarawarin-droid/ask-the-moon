@@ -60,7 +60,9 @@ class AccountHttp(tc.Http):
     def test_signup_login_logout(self):
         code, data, ck = self.auth("/api/auth/signup", "NamPhet", "moonlight-88", V1)
         self.assertEqual(code, 201)
-        self.assertEqual(data["account"], {"username": "NamPhet", "google": False})
+        self.assertEqual(data["account"]["username"], "NamPhet")
+        self.assertFalse(data["account"]["google"])
+        self.assertTrue(data["account"].get("createdAt"))
         self.assertIn("HttpOnly", ck)
         cookie = ck.split(";")[0]
         self.assertEqual(self.me(cookie)["account"]["username"], "NamPhet")
@@ -112,7 +114,7 @@ class AccountHttp(tc.Http):
         self.assertEqual(codes[5:], [429, 429])
 
     def test_purchase_requires_login(self):
-        code, data, _ = self.raw("POST", "/api/orders", {"amount": 15}, {"X-Visitor-Id": V1})
+        code, data, _ = self.raw("POST", "/api/orders", {"amount": 9}, {"X-Visitor-Id": V1})
         self.assertEqual((code, data["code"]), (401, "login_required"))
 
     def test_asking_requires_login_even_the_free_question(self):
@@ -142,7 +144,7 @@ class AccountHttp(tc.Http):
     def test_merge_is_idempotent_and_orders_follow(self):
         # Anonymous visitor with 3 credits (e.g. bought before accounts existed), free used, and a pending order.
         _give(app.SERVICE, V1, 3, free_used=True)
-        anon_order = app.SERVICE.create_order(V1, 30)
+        anon_order = app.SERVICE.create_order(V1, 9)
         code, data, ck = self.auth("/api/auth/signup", "merge_me", "password-1", V1)
         self.assertEqual(code, 201)
         self.assertEqual(data["merged"]["movedCredits"], 3)
@@ -155,7 +157,7 @@ class AccountHttp(tc.Http):
         self.assertEqual(app.SERVICE.balance(V1), {"credits": 0, "freeAvailable": False})
         # The pending order now belongs to the account; approving credits the account.
         self.req("POST", f"/api/admin/orders/{anon_order['code']}/approve", {}, self.ADMIN)
-        self.assertEqual(self.me(ck2.split(";")[0])["credits"], 5)
+        self.assertEqual(self.me(ck2.split(";")[0])["credits"], 4)
         # Admin sees the username on the order.
         _, adm, _ = self.raw("GET", "/api/admin/orders", None, self.ADMIN)
         o = next(x for x in adm["orders"] if x["code"] == anon_order["code"])
@@ -198,7 +200,7 @@ class AccountHttp(tc.Http):
     def test_buy_and_deduct_on_account_across_devices(self):
         _, _, ck = self.auth("/api/auth/signup", "buyer_01", "password-1", V1)
         cookie = ck.split(";")[0]
-        code, data, _ = self.raw("POST", "/api/orders", {"amount": 45}, {"X-Visitor-Id": V1, "Cookie": cookie})
+        code, data, _ = self.raw("POST", "/api/orders", {"amount": 19}, {"X-Visitor-Id": V1, "Cookie": cookie})
         self.assertEqual(code, 200)
         self.req("POST", f"/api/admin/orders/{data['order']['code']}/approve", {}, self.ADMIN)
         # Another device logs in and sees the same balance.

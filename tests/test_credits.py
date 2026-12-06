@@ -10,7 +10,6 @@ import sys
 import tempfile
 import threading
 import unittest
-from datetime import datetime
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -23,20 +22,13 @@ os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="moon-test-"))
 import app  # noqa: E402
 import credits as billing  # noqa: E402
 
-REGULAR_EXPECTED = {  # price: (questions, bonus, avg)
-    15: (1, 0, "15.00"), 30: (2, 0, "15.00"), 45: (3, 0, "15.00"),
-    60: (4, 0, "15.00"), 75: (5, 0, "15.00"), 90: (7, 1, "12.86"),
-    105: (8, 1, "13.13"), 120: (10, 2, "12.00"), 135: (12, 3, "11.25"),
-    150: (15, 5, "10.00"),
+EXPECTED = {  # price: (credits, bonus, avg) — permanent menu, no promo bonus
+    9: (1, 0, "9.00"),
+    19: (3, 0, "6.33"),
+    29: (5, 0, "5.80"),
+    45: (10, 0, "4.50"),
+    70: (20, 0, "3.50"),
 }
-PROMO_EXPECTED = {
-    15: (1, 0, "15.00"), 30: (2, 0, "15.00"), 45: (3, 0, "15.00"),
-    60: (4, 0, "15.00"), 75: (5, 0, "15.00"), 90: (8, 2, "11.25"),
-    105: (10, 3, "10.50"), 120: (12, 4, "10.00"), 135: (15, 6, "9.00"),
-    150: (20, 10, "7.50"),
-}
-PROMO_AT = datetime(2026, 12, 15, 23, 59, 59, tzinfo=billing.BANGKOK)
-AFTER_AT = datetime(2026, 12, 16, 0, 0, 0, tzinfo=billing.BANGKOK)
 
 
 def expected_now():
@@ -74,45 +66,45 @@ def _summary(packages):
 
 
 class PackageTable(unittest.TestCase):
-    def test_regular_and_promo_tables(self):
-        self.assertEqual(_summary(billing.build_packages(billing.PACKAGE_TABLE)), REGULAR_EXPECTED)
-        self.assertEqual(_summary(billing.build_packages(billing.PROMO_PACKAGE_TABLE)), PROMO_EXPECTED)
-        self.assertEqual(_summary(billing.current_packages(PROMO_AT)), PROMO_EXPECTED)
-        self.assertEqual(_summary(billing.current_packages(AFTER_AT)), REGULAR_EXPECTED)
-        self.assertEqual([p["price"] for p in billing.current_packages(PROMO_AT)], list(range(15, 151, 15)))
-        self.assertEqual([p["price"] for p in billing.current_packages(AFTER_AT)], list(range(15, 151, 15)))
-
-    def test_promo_ends_at_new_year(self):
-        self.assertTrue(billing.promo_active(PROMO_AT))
-        self.assertFalse(billing.promo_active(AFTER_AT))
-        self.assertEqual(billing.promo_ends_at(PROMO_AT), "2026-12-15T23:59:59+07:00")
-        self.assertIsNone(billing.promo_ends_at(AFTER_AT))
+    def test_permanent_table(self):
+        self.assertEqual(_summary(billing.build_packages(billing.PACKAGE_TABLE)), EXPECTED)
+        self.assertEqual(_summary(billing.current_packages()), EXPECTED)
+        self.assertEqual([p["price"] for p in billing.current_packages()], [9, 19, 29, 45, 70])
+        self.assertFalse(hasattr(billing, "PROMO_PACKAGE_TABLE"))
+        self.assertFalse(hasattr(billing, "promo_active"))
+        self.assertFalse(hasattr(billing, "promo_ends_at"))
 
     def test_max_and_best_value(self):
-        self.assertEqual(billing.MAX_AMOUNT, 150)
-        for pkgs, questions, bonus, avg in (
-            (billing.build_packages(billing.PACKAGE_TABLE), 15, 5, "10.00"),
-            (billing.build_packages(billing.PROMO_PACKAGE_TABLE), 20, 10, "7.50"),
-        ):
-            self.assertTrue(all(p["price"] <= 150 for p in pkgs))
-            best = [p for p in pkgs if p["bestValue"]]
-            self.assertEqual(len(best), 1)
-            self.assertEqual((best[0]["price"], best[0]["questions"], best[0]["bonus"], best[0]["perQuestion"]),
-                             (150, questions, bonus, avg))
+        self.assertEqual(billing.MAX_AMOUNT, 70)
+        self.assertEqual(billing.BASE_PRICE, 9)
+        pkgs = billing.current_packages()
+        self.assertTrue(all(1 <= p["price"] <= 70 for p in pkgs))
+        best = [p for p in pkgs if p["bestValue"]]
+        self.assertEqual(len(best), 1)
+        self.assertEqual((best[0]["price"], best[0]["questions"], best[0]["bonus"], best[0]["perQuestion"]),
+                         (70, 20, 0, "3.50"))
+        # Larger packs cost less per credit. The 20-credit pack is the deep reading.
+        avgs = [p["perQuestion"] for p in pkgs]
+        self.assertEqual(avgs, sorted(avgs, reverse=True))
+        self.assertEqual(billing.DEEP_READING_COST, 20)
 
-    def test_bonus_never_decreases(self):
-        for table in (billing.PACKAGE_TABLE, billing.PROMO_PACKAGE_TABLE):
-            bonuses = [p["bonus"] for p in billing.build_packages(table)]
-            self.assertEqual(bonuses, sorted(bonuses), table)
+    def test_small_amount_is_a_package(self):
+        one = billing.package_for_amount(9)
+        self.assertEqual((one["questions"], one["bonus"]), (1, 0))
+        self.assertEqual(billing.package_for_amount("9")["questions"], 1)
+        self.assertEqual(billing.package_for_amount(9.0)["questions"], 1)
+        payload = billing.promptpay_payload("0812345678", 9)
+        self.assertIn("54049.00", payload)
+        body = payload[:-4]
+        self.assertTrue(payload.endswith(billing.crc16_ccitt(body)))
+        self.assertIn("540570.00", billing.promptpay_payload("0812345678", 70))
 
     def test_invalid_amounts(self):
-        for bad in (0, 1, 14, 16, 100, 165, 300, -15, 15.5, "abc", None, True, [], "", "150.5"):
+        for bad in (0, 1, 8, 15, 30, 60, 90, 150, 100, 165, 300, -9, 9.5, "abc", None, True, [], "", "9.00"):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 billing.package_for_amount(bad)
-        self.assertEqual(billing.package_for_amount("150", now=AFTER_AT)["questions"], 15)
-        self.assertEqual(billing.package_for_amount(90.0, now=AFTER_AT)["questions"], 7)
-        self.assertEqual(billing.package_for_amount("150", now=PROMO_AT)["questions"], 20)
-        self.assertEqual(billing.package_for_amount(90.0, now=PROMO_AT)["questions"], 8)
+        self.assertEqual(billing.package_for_amount("70")["questions"], 20)
+        self.assertEqual(billing.package_for_amount(19.0)["questions"], 3)
 
 
 class PromptPay(unittest.TestCase):
@@ -169,11 +161,11 @@ class Orders(unittest.TestCase):
             data["orders"][code]["createdAt"] = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat(timespec="seconds")
 
     def test_expire_only_old_orders_without_slip(self):
-        old = self.svc.create_order(VISITOR, 15)
+        old = self.svc.create_order(VISITOR, 9)
         fresh = self.svc.create_order(VISITOR, 45)
-        reviewed = self.svc.create_order(OTHER, 15)
+        reviewed = self.svc.create_order(OTHER, 9)
         tried = self.svc.create_order(OTHER, 45)
-        approved = self.svc.create_order(OTHER, 90)
+        approved = self.svc.create_order(OTHER, 29)
         for o in (old, reviewed, tried, approved):
             self.backdate(o["code"], 31)
         self.backdate(fresh["code"], 29)
@@ -195,7 +187,7 @@ class Orders(unittest.TestCase):
         self.assertEqual(self.svc.expire_stale_orders(0), (0, []))  # 0 = off for pending; leftover expired still cleaned
 
     def test_list_orders_expires_lazily_with_env_minutes(self):
-        old = self.svc.create_order(VISITOR, 15)
+        old = self.svc.create_order(VISITOR, 9)
         self.backdate(old["code"], 11)
         with mock.patch.dict(os.environ, {"ORDER_EXPIRE_MINUTES": "30"}):
             self.assertEqual([o["code"] for o in self.svc.list_orders("pending")], [old["code"]])
@@ -206,8 +198,8 @@ class Orders(unittest.TestCase):
             self.assertEqual(self.svc.list_orders(), [])
 
     def test_stale_unpaid_orders_are_gone_and_a_new_order_can_be_paid(self):
-        a = self.svc.create_order(VISITOR, 45)
-        b = self.svc.create_order(OTHER, 15)
+        a = self.svc.create_order(VISITOR, 19)
+        b = self.svc.create_order(OTHER, 9)
         self.backdate(a["code"], 40)
         self.backdate(b["code"], 40)
         self.assertEqual(self.svc.expire_stale_orders(30), (2, []))
@@ -218,17 +210,17 @@ class Orders(unittest.TestCase):
             self.svc.approve(b["code"])
         self.assertEqual(ctx.exception.code, "not_found")
         # The customer starts over with a fresh order.
-        new = self.svc.create_order(VISITOR, 45)
+        new = self.svc.create_order(VISITOR, 19)
         self.assertNotEqual(new["code"], a["code"])
-        res = self.svc.approve_with_slip(new["code"], "REF-NEW-1", {"amount": 45})
+        res = self.svc.approve_with_slip(new["code"], "REF-NEW-1", {"amount": 19})
         self.assertEqual(res["order"]["status"], "approved")
         self.assertEqual(self.svc.balance(VISITOR)["credits"], 3)
 
     def test_new_order_after_expiry_is_not_the_expired_one(self):
-        old = self.svc.create_order(VISITOR, 15)
+        old = self.svc.create_order(VISITOR, 9)
         self.backdate(old["code"], 31)
         self.assertEqual(self.svc.expire_stale_orders(30), (1, []))
-        new = self.svc.create_order(VISITOR, 15)
+        new = self.svc.create_order(VISITOR, 9)
         self.assertNotEqual(new["code"], old["code"])
         self.assertEqual(new["status"], "pending")
         self.assertEqual({o["code"] for o in self.svc.list_orders()}, {new["code"]})
@@ -247,7 +239,7 @@ class Orders(unittest.TestCase):
             data["orders"][code]["slipTransRef"] = trans_ref
 
     def test_leftover_expired_without_slip_is_deleted(self):
-        order = self.svc.create_order(VISITOR, 15)
+        order = self.svc.create_order(VISITOR, 9)
         self.force_status(order["code"], "expired")
         self.assertEqual(self.svc.expire_stale_orders(0), (1, []))
         self.assertEqual(self.svc.list_orders("rejected"), [])
@@ -256,14 +248,14 @@ class Orders(unittest.TestCase):
         self.assertEqual(self.svc.balance(VISITOR)["credits"], 0)
 
     def test_leftover_expired_with_slip_is_moved_to_rejected(self):
-        order = self.svc.create_order(VISITOR, 15)
+        order = self.svc.create_order(VISITOR, 9)
         self.svc.begin_slip_check(order["code"], VISITOR, 5)
         self.svc.set_slip_result(order["code"], "fail", "bad slip", {})
         self.force_status(order["code"], "expired")
         deleted, kept = self.svc.expire_stale_orders(0)
         self.assertEqual(deleted, 0)
         self.assertEqual([k["code"] for k in kept], [order["code"]])
-        self.assertEqual(int(kept[0]["price"]), 15)
+        self.assertEqual(int(kept[0]["price"]), 9)
         found = {o["code"]: o for o in self.svc.list_orders("rejected")}
         self.assertIn(order["code"], found)
         self.assertIsNotNone(found[order["code"]]["decidedAt"])
@@ -271,7 +263,7 @@ class Orders(unittest.TestCase):
         self.assertEqual(self.svc.balance(VISITOR)["credits"], 0)
 
     def test_leftover_expired_with_trans_ref_is_moved_to_rejected(self):
-        order = self.svc.create_order(VISITOR, 15)
+        order = self.svc.create_order(VISITOR, 9)
         self.force_status(order["code"], "expired")
         self._set_slip_ref(order["code"], "REF-EXPIRED-KEEP")
         deleted, kept = self.svc.expire_stale_orders(0)
@@ -282,10 +274,10 @@ class Orders(unittest.TestCase):
         self.assertTrue(self.svc.trans_ref_used("REF-EXPIRED-KEEP"))
 
     def test_purge_old_unpaid_rejected_keeps_the_rest(self):
-        old = self.svc.create_order(VISITOR, 15)
-        recent = self.svc.create_order(VISITOR, 30)
-        approved = self.svc.create_order(OTHER, 15)
-        revoked = self.svc.create_order(OTHER, 30)
+        old = self.svc.create_order(VISITOR, 9)
+        recent = self.svc.create_order(VISITOR, 19)
+        approved = self.svc.create_order(OTHER, 9)
+        revoked = self.svc.create_order(OTHER, 19)
         slipped = self.svc.create_order(OTHER, 45)
         self.svc.reject(old["code"])
         self.svc.reject(recent["code"])
@@ -309,9 +301,9 @@ class Orders(unittest.TestCase):
         self.assertTrue(self.svc.trans_ref_used("REF-KEEP"))
 
     def test_housekeep_deletes_stale_unpaid_and_old_rejected(self):
-        stale = self.svc.create_order(VISITOR, 15)
-        old_rej = self.svc.create_order(VISITOR, 30)
-        slipped = self.svc.create_order(OTHER, 15)
+        stale = self.svc.create_order(VISITOR, 9)
+        old_rej = self.svc.create_order(VISITOR, 19)
+        slipped = self.svc.create_order(OTHER, 9)
         self.backdate(stale["code"], 40)
         self.svc.reject(old_rej["code"])
         self.backdate_decided(old_rej["code"], 4)
@@ -327,7 +319,7 @@ class Orders(unittest.TestCase):
         self.assertEqual(self.svc.list_orders("rejected")[0]["code"], slipped["code"])
 
     def test_revoke_takes_back_unused_credits_once(self):
-        order = self.svc.create_order(VISITOR, 45)  # 3 questions
+        order = self.svc.create_order(VISITOR, 19)  # 3 credits
         self.svc.approve(order["code"])
         res = self.svc.revoke(order["code"].lower())
         self.assertEqual((res["removed"], res["credits"], res["alreadyRevoked"]), (3, 0, False))
@@ -346,23 +338,23 @@ class Orders(unittest.TestCase):
         self.assertEqual(listed[order["code"]]["revokedCredits"], 3)
 
     def test_revoke_never_goes_below_zero_and_keeps_other_orders(self):
-        a = self.svc.create_order(VISITOR, 45)  # 3
+        a = self.svc.create_order(VISITOR, 19)  # 3
         self.svc.approve(a["code"])
         self.svc.reserve_reading(VISITOR)  # used 1 paid credit -> 2 left
         self.svc.reserve_reading(VISITOR)  # -> 1 left
         res = self.svc.revoke(a["code"])
         self.assertEqual((res["removed"], res["credits"]), (1, 0))
         self.assertEqual(self.svc.balance(VISITOR)["credits"], 0)
-        b = self.svc.create_order(VISITOR, 15)  # 1
-        c = self.svc.create_order(VISITOR, 30)  # 2
+        b = self.svc.create_order(VISITOR, 9)  # 1
+        c = self.svc.create_order(VISITOR, 19)  # 3
         self.svc.approve(b["code"]); self.svc.approve(c["code"])
-        self.assertEqual(self.svc.balance(VISITOR)["credits"], 3)
+        self.assertEqual(self.svc.balance(VISITOR)["credits"], 4)
         res = self.svc.revoke(b["code"])
-        self.assertEqual((res["removed"], res["credits"]), (1, 2))
+        self.assertEqual((res["removed"], res["credits"]), (1, 3))
         self.assertEqual({o["code"]: o["status"] for o in self.svc.list_orders()}[c["code"]], "approved")
 
     def test_revoke_only_approved_orders(self):
-        order = self.svc.create_order(VISITOR, 15)
+        order = self.svc.create_order(VISITOR, 9)
         with self.assertRaises(billing.PaymentError) as ctx:
             self.svc.revoke(order["code"])
         self.assertEqual((ctx.exception.status, ctx.exception.code), (409, "not_approved"))
@@ -375,19 +367,19 @@ class Orders(unittest.TestCase):
         self.assertEqual(ctx.exception.status, 404)
 
     def test_revoke_follows_merged_wallet(self):
-        order = self.svc.create_order(OTHER, 30)  # 2
+        order = self.svc.create_order(OTHER, 19)  # 3
         self.svc.approve(order["code"])
         account = "e" * 32
         self.svc.merge_visitor(OTHER, account)
-        self.assertEqual(self.svc.balance(account)["credits"], 2)
+        self.assertEqual(self.svc.balance(account)["credits"], 3)
         res = self.svc.revoke(order["code"])
-        self.assertEqual((res["removed"], res["credits"]), (2, 0))
+        self.assertEqual((res["removed"], res["credits"]), (3, 0))
         self.assertEqual(self.svc.balance(account)["credits"], 0)
 
     def test_concurrent_revoke_takes_back_once(self):
-        order = self.svc.create_order(VISITOR, 45)
+        order = self.svc.create_order(VISITOR, 19)
         self.svc.approve(order["code"])
-        extra = self.svc.create_order(VISITOR, 15)
+        extra = self.svc.create_order(VISITOR, 9)
         self.svc.approve(extra["code"])  # 4 credits total
         results = []
         threads = [threading.Thread(target=lambda: results.append(self.svc.revoke(order["code"])["removed"]))
@@ -401,65 +393,94 @@ class Orders(unittest.TestCase):
         return billing.CreditService(billing.JsonStore(self.svc.store.dir))
 
     def test_balance_persists_after_restart(self):
-        order = self.svc.create_order(VISITOR, 150)
+        order = self.svc.create_order(VISITOR, 70)
         self.svc.approve(order["code"])
         self.svc.reserve_reading(OTHER)  # free question used
         pending = self.svc.create_order(OTHER, 45)
         reopened = self.reopen()
-        self.assertEqual(reopened.balance(VISITOR)["credits"], questions_of(150))
+        self.assertEqual(reopened.balance(VISITOR)["credits"], questions_of(70))
         self.assertFalse(reopened.balance(OTHER)["freeAvailable"])
         self.assertEqual([o["code"] for o in reopened.list_orders("pending")], [pending["code"]])
 
     def test_same_price_pending_order_is_reused(self):
-        a = self.svc.create_order(VISITOR, 60)
-        b = self.svc.create_order(VISITOR, 60)
+        a = self.svc.create_order(VISITOR, 9)
+        b = self.svc.create_order(VISITOR, 9)
         self.assertEqual(a["code"], b["code"])
-        for amount in (15, 30, 45, 75):
+        for amount in (19, 29, 45, 70):
             self.svc.create_order(VISITOR, amount)
-        with self.assertRaises(billing.PaymentError) as ctx:
-            self.svc.create_order(VISITOR, 90)
-        self.assertEqual(ctx.exception.status, 429)
+        self.assertEqual(self.svc.create_order(VISITOR, 70)["questions"], 20)
+        with mock.patch("credits.MAX_PENDING_PER_VISITOR", 2):
+            first = self.svc.create_order(OTHER, 9)
+            self.svc.create_order(OTHER, 19)
+            with self.assertRaises(billing.PaymentError) as ctx:
+                self.svc.create_order(OTHER, 29)
+            self.assertEqual(ctx.exception.status, 429)
+            self.assertEqual(self.svc.create_order(OTHER, 9)["code"], first["code"])
 
-    def test_pending_reuse_also_matches_questions(self):
-        with mock.patch("credits.promo_active", return_value=False):
-            old = self.svc.create_order(VISITOR, 150)
-        self.assertEqual(old["questions"], 15)
-        with mock.patch("credits.promo_active", return_value=True):
-            fresh = self.svc.create_order(VISITOR, 150)
-        self.assertNotEqual(fresh["code"], old["code"])
-        self.assertEqual(fresh["questions"], 20)
-        self.svc.approve(old["code"])
-        self.assertEqual(self.svc.balance(VISITOR)["credits"], 15)
+    def seed_pending(self, code, visitor, price, questions, bonus):
+        """An order row from an older menu, with the credits it was created with."""
+        if hasattr(self.svc, "store"):
+            with self.svc.store.transaction() as data:
+                data["orders"][code] = {
+                    "code": code, "visitor": visitor, "price": price, "questions": questions,
+                    "bonus": bonus, "status": "pending", "createdAt": billing._now(), "decidedAt": None,
+                }
+            return
+        with self.svc._tx() as cur:
+            cur.execute(
+                "INSERT INTO moon_orders (code, visitor, price, questions, bonus, status) "
+                "VALUES (%s, %s, %s, %s, %s, 'pending')",
+                (code, visitor, price, questions, bonus),
+            )
+
+    def test_old_pending_order_keeps_snapshotted_credits(self):
+        # 150 baht is no longer for sale. A pending order created under the old
+        # promo (20 credits) or the old regular menu (15 credits) still grants that.
+        self.seed_pending("MOLD20", VISITOR, 150, 20, 10)
+        self.seed_pending("MOLD15", OTHER, 150, 15, 5)
+        # 45 baht used to be 3 credits; the live 45-baht pack is 10. Don't reuse the old row.
+        self.seed_pending("MOLD03", VISITOR, 45, 3, 0)
+        fresh = self.svc.create_order(VISITOR, 45)
+        self.assertNotEqual(fresh["code"], "MOLD03")
+        self.assertEqual((fresh["price"], fresh["questions"]), (45, 10))
+        with self.assertRaises(ValueError):
+            self.svc.create_order(VISITOR, 150)
+        self.assertEqual(self.svc.approve("MOLD20")["credits"], 20)
+        self.assertEqual(self.svc.balance(VISITOR)["credits"], 20)
+        self.svc.approve("MOLD03")
+        self.assertEqual(self.svc.balance(VISITOR)["credits"], 23)
         self.svc.approve(fresh["code"])
-        self.assertEqual(self.svc.balance(VISITOR)["credits"], 35)
+        self.assertEqual(self.svc.balance(VISITOR)["credits"], 33)
+        self.svc.approve("MOLD15")
+        self.assertEqual(self.svc.balance(OTHER)["credits"], 15)
 
     def test_release_gives_back(self):
         self.assertEqual(self.svc.reserve_reading(VISITOR), "free")
         self.svc.release_reading(VISITOR, "free")
         self.assertTrue(self.svc.balance(VISITOR)["freeAvailable"])
-        self.svc.approve(self.svc.create_order(VISITOR, 15)["code"])
+        self.svc.approve(self.svc.create_order(VISITOR, 9)["code"])
         self.svc.reserve_reading(VISITOR)  # paid
         self.svc.release_reading(VISITOR, "paid")
         self.assertEqual(self.svc.balance(VISITOR)["credits"], 1)
 
     def test_rejected_unpaid_can_still_be_approved(self):
-        order = self.svc.create_order(VISITOR, 30)
+        order = self.svc.create_order(VISITOR, 19)
         self.svc.reject(order["code"])
         res = self.svc.approve(order["code"])
         self.assertFalse(res["alreadyApproved"])
         self.assertEqual(res["order"]["status"], "approved")
-        self.assertEqual(self.svc.balance(VISITOR)["credits"], 2)
+        self.assertEqual(self.svc.balance(VISITOR)["credits"], 3)
         # Approving again does not add credits twice.
         again = self.svc.approve(order["code"])
         self.assertTrue(again["alreadyApproved"])
-        self.assertEqual(self.svc.balance(VISITOR)["credits"], 2)
+        self.assertEqual(self.svc.balance(VISITOR)["credits"], 3)
 
     def test_concurrent_approve_adds_once(self):
-        order = self.svc.create_order(VISITOR, 150)
+        order = self.svc.create_order(VISITOR, 70)
         threads = [threading.Thread(target=self.svc.approve, args=(order["code"],)) for _ in range(20)]
         [t.start() for t in threads]
         [t.join() for t in threads]
-        self.assertEqual(self.svc.balance(VISITOR)["credits"], questions_of(150))
+        self.assertEqual(self.svc.balance(VISITOR)["credits"], questions_of(70))
 
     def test_invalid_amount_rejected(self):
         with self.assertRaises(ValueError):
@@ -470,7 +491,8 @@ class Orders(unittest.TestCase):
         with self.assertRaises(billing.PaymentError) as ctx:
             self.svc.reserve_reading(VISITOR)
         self.assertEqual(ctx.exception.status, 402)
-        self.svc.approve(self.svc.create_order(VISITOR, 30)["code"])
+        self.svc.approve(self.svc.create_order(VISITOR, 9)["code"])
+        self.svc.approve(self.svc.create_order(VISITOR, 9)["code"])
         self.assertEqual(self.svc.reserve_reading(VISITOR), "paid")
         self.assertEqual(self.svc.balance(VISITOR)["credits"], 1)
         self.assertEqual(self.svc.reserve_reading(VISITOR), "paid")
@@ -480,7 +502,7 @@ class Orders(unittest.TestCase):
 
     def test_concurrent_reserve_never_overdraws(self):
         self.svc.reserve_reading(VISITOR)  # use the free preview
-        self.svc.approve(self.svc.create_order(VISITOR, 45)["code"])  # 3 credits
+        self.svc.approve(self.svc.create_order(VISITOR, 19)["code"])  # 3 credits
         wins = []
 
         def go():
@@ -588,19 +610,10 @@ class Http(unittest.TestCase):
         code, data = self.req("GET", "/api/packages")
         self.assertEqual(code, 200)
         self.assertTrue(data["paymentEnabled"])
-        self.assertEqual({p["price"]: (p["questions"], p["bonus"], p["perQuestion"]) for p in data["packages"]}, expected_now())
-        if billing.promo_active():
-            self.assertEqual(data["promoEndsAt"], "2026-12-15T23:59:59+07:00")
-        else:
-            self.assertIsNone(data["promoEndsAt"])
-        with mock.patch("credits.promo_active", return_value=False):
-            _, off = self.req("GET", "/api/packages")
-        self.assertEqual({p["price"]: (p["questions"], p["bonus"], p["perQuestion"]) for p in off["packages"]}, REGULAR_EXPECTED)
-        self.assertIsNone(off["promoEndsAt"])
-        with mock.patch("credits.promo_active", return_value=True):
-            _, on = self.req("GET", "/api/packages")
-        self.assertEqual({p["price"]: (p["questions"], p["bonus"], p["perQuestion"]) for p in on["packages"]}, PROMO_EXPECTED)
-        self.assertEqual(on["promoEndsAt"], "2026-12-15T23:59:59+07:00")
+        self.assertEqual({p["price"]: (p["questions"], p["bonus"], p["perQuestion"]) for p in data["packages"]}, EXPECTED)
+        self.assertNotIn("promoEndsAt", data)
+        self.assertEqual(data["basePrice"], 9)
+        self.assertEqual(data["maxAmount"], 70)
 
     def test_full_flow(self):
         h = {"X-Visitor-Id": VISITOR}
@@ -613,47 +626,49 @@ class Http(unittest.TestCase):
         self.assertEqual(code, 402)
         self.assertEqual(data["code"], "no_credits")
         # Invalid amounts are rejected by the server.
-        for bad in (100, 0, 165, "x", 15.5, None):
+        for bad in (15, 30, 90, 150, 100, 0, 165, "x", 9.5, None):
             code, _ = self.req("POST", "/api/orders", {"amount": bad}, h)
             self.assertEqual(code, 400, bad)
-        # Order -> QR payload for that exact amount.
-        code, data = self.req("POST", "/api/orders", {"amount": 90}, h)
+        # A 9-baht pack is a real order; the PromptPay QR carries that exact amount.
+        code, data = self.req("POST", "/api/orders", {"amount": 9}, h)
         self.assertEqual(code, 200)
         order = data["order"]
-        pkg90 = billing.package_for_amount(90)
-        q90, b90 = pkg90["questions"], pkg90["bonus"]
-        self.assertEqual((order["price"], order["questions"], order["bonus"]), (90, q90, b90))
-        self.assertEqual(data["promptpay"]["payload"], billing.promptpay_payload("0812345678", 90))
-        self.assertIn("540590.00", data["promptpay"]["payload"])
+        self.assertEqual((order["price"], order["questions"], order["bonus"]), (9, 1, 0))
+        self.assertEqual(data["promptpay"]["payload"], billing.promptpay_payload("0812345678", 9))
+        self.assertIn("54049.00", data["promptpay"]["payload"])
         # Admin auth.
         self.assertEqual(self.req("GET", "/api/admin/orders?status=pending")[0], 401)
         self.assertEqual(self.req("GET", "/api/admin/orders", headers={"X-Admin-Token": "wrong"})[0], 401)
         self.assertEqual(self.req("POST", f"/api/admin/orders/{order['code']}/approve")[0], 401)
         code, data = self.req("GET", "/api/admin/orders?status=pending", headers=self.ADMIN)
         self.assertEqual([o["code"] for o in data["orders"]], [order["code"]])
-        # Approve -> balance, idempotent. Snapshot on the order is what gets granted.
+        # Approve -> 1 credit, idempotent. Snapshot on the order is what gets granted.
         code, data = self.req("POST", f"/api/admin/orders/{order['code']}/approve", headers=self.ADMIN)
-        self.assertEqual((code, data["credits"], data["alreadyApproved"]), (200, q90, False))
+        self.assertEqual((code, data["credits"], data["alreadyApproved"]), (200, 1, False))
         code, data = self.req("POST", f"/api/admin/orders/{order['code']}/approve", headers=self.ADMIN)
-        self.assertEqual((code, data["credits"], data["alreadyApproved"]), (200, q90, True))
-        self.assertEqual(self.req("GET", "/api/balance", headers=h)[1]["credits"], q90)
+        self.assertEqual((code, data["credits"], data["alreadyApproved"]), (200, 1, True))
+        # A second 9-baht pack, so the uncharged fallback below still has a credit it must not take.
+        second = self.req("POST", "/api/orders", {"amount": 9}, h)[1]["order"]["code"]
+        self.assertNotEqual(second, order["code"])
+        self.req("POST", f"/api/admin/orders/{second}/approve", headers=self.ADMIN)
+        self.assertEqual(self.req("GET", "/api/balance", headers=h)[1]["credits"], 2)
         # Each reading deducts exactly 1 and unlocks premium.
         code, data = self.reading()
-        self.assertEqual((code, data["balance"]["credits"], data["premiumUnlocked"]), (200, q90 - 1, True))
+        self.assertEqual((code, data["balance"]["credits"], data["premiumUnlocked"]), (200, 1, True))
         # Template fallback (AI down) does not charge.
         with mock.patch.object(app, "llm_generate", return_value=None):
             code, data = self.reading()
-        self.assertEqual((code, data["charge"]["charged"], data["balance"]["credits"]), (200, False, q90 - 1))
+        self.assertEqual((code, data["charge"]["charged"], data["balance"]["credits"]), (200, False, 1))
         # Validation errors do not charge.
         code, _ = self.req("POST", "/api/reading", {"name": "", "birthDate": "2006-07-07"}, h)
         self.assertEqual(code, 400)
-        self.assertEqual(self.req("GET", "/api/balance", headers=h)[1]["credits"], q90 - 1)
+        self.assertEqual(self.req("GET", "/api/balance", headers=h)[1]["credits"], 1)
         # Other visitors are unaffected.
         self.assertEqual(self.req("GET", "/api/balance", headers={"X-Visitor-Id": OTHER})[1]["credits"], 0)
 
     def test_admin_reject_flow(self):
         h = {"X-Visitor-Id": VISITOR}
-        code = self.req("POST", "/api/orders", {"amount": 15}, h)[1]["order"]["code"]
+        code = self.req("POST", "/api/orders", {"amount": 9}, h)[1]["order"]["code"]
         self.assertEqual(self.req("POST", f"/api/admin/orders/{code}/reject")[0], 401)
         st, data = self.req("POST", f"/api/admin/orders/{code}/reject", headers=self.ADMIN)
         self.assertEqual((st, data["order"]["status"]), (200, "rejected"))
@@ -666,7 +681,7 @@ class Http(unittest.TestCase):
         self.assertEqual((st, data["order"]["status"]), (200, "approved"))
         self.assertEqual(self.req("GET", "/api/balance", headers=h)[1]["credits"], 1)
         # Lower-case codes work; unknown codes give a clear 404.
-        code2 = self.req("POST", "/api/orders", {"amount": 30}, h)[1]["order"]["code"]
+        code2 = self.req("POST", "/api/orders", {"amount": 19}, h)[1]["order"]["code"]
         self.assertEqual(self.req("POST", f"/api/admin/orders/{code2.lower()}/reject", headers=self.ADMIN)[0], 200)
         st, data = self.req("POST", "/api/admin/orders/MZZZZZ/reject", headers=self.ADMIN)
         self.assertEqual((st, data["code"]), (404, "not_found"))
@@ -677,7 +692,7 @@ class Http(unittest.TestCase):
 
     def test_admin_revoke_flow(self):
         h = {"X-Visitor-Id": VISITOR}
-        code = self.req("POST", "/api/orders", {"amount": 45}, h)[1]["order"]["code"]
+        code = self.req("POST", "/api/orders", {"amount": 19}, h)[1]["order"]["code"]
         # Admin token required.
         self.assertEqual(self.req("POST", f"/api/admin/orders/{code}/revoke")[0], 401)
         self.assertEqual(self.req("POST", f"/api/admin/orders/{code}/revoke", headers={"X-Admin-Token": "wrong"})[0], 401)
@@ -734,7 +749,7 @@ class Http(unittest.TestCase):
     def test_payment_disabled_without_promptpay(self):
         with mock.patch.dict(os.environ, {"PROMPTPAY_ID": ""}):
             self.assertFalse(self.req("GET", "/api/packages")[1]["paymentEnabled"])
-            code, data = self.req("POST", "/api/orders", {"amount": 15}, {"X-Visitor-Id": VISITOR})
+            code, data = self.req("POST", "/api/orders", {"amount": 9}, {"X-Visitor-Id": VISITOR})
             self.assertEqual((code, data["code"]), (503, "payment_disabled"))
 
     def test_admin_disabled_without_token_env(self):
@@ -779,7 +794,7 @@ class PgOrders(Orders):
     def test_races_across_separate_connections(self):
         services = [billing.PostgresCreditService(TEST_PG) for _ in range(4)]
         self.svc.reserve_reading(VISITOR)  # free preview
-        order = self.svc.create_order(VISITOR, 45)  # 3 questions
+        order = self.svc.create_order(VISITOR, 19)  # 3 credits
         threads = [threading.Thread(target=services[i % 4].approve, args=(order["code"],)) for i in range(12)]
         [t.start() for t in threads]
         [t.join() for t in threads]

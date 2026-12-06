@@ -27,40 +27,22 @@ from typing import Any, Iterator
 
 # ---------------------------------------------------------------------------
 # Pricing — the single source of truth. Do not change without the owner.
-# (price in THB, total questions). Bonus = total - price / 15.
-# PACKAGE_TABLE is the regular menu. PROMO_PACKAGE_TABLE is used through
-# 15 Dec 2026 23:59 Asia/Bangkok, then the regular table returns automatically.
-# Packages are computed at request time; each order snapshots questions+bonus.
+# (price in THB, total credits). Permanent menu: no end date, no bonus promo.
+# Each order snapshots questions + bonus at creation. Approval always grants
+# the stored questions, so a pending order from an older menu (for example
+# 150 baht / 20 credits) is credited exactly as it was created.
+# BASE_PRICE is the 1-credit price, used only to describe per-pack value.
 # ---------------------------------------------------------------------------
-BASE_PRICE = 15
-MAX_AMOUNT = 150
+BASE_PRICE = 9
+MAX_AMOUNT = 70
 PACKAGE_TABLE: tuple[tuple[int, int], ...] = (
-    (15, 1),
-    (30, 2),
-    (45, 3),
-    (60, 4),
-    (75, 5),
-    (90, 7),
-    (105, 8),
-    (120, 10),
-    (135, 12),
-    (150, 15),
+    (9, 1),
+    (19, 3),
+    (29, 5),
+    (45, 10),
+    (70, 20),
 )
-PROMO_PACKAGE_TABLE: tuple[tuple[int, int], ...] = (
-    (15, 1),
-    (30, 2),
-    (45, 3),
-    (60, 4),
-    (75, 5),
-    (90, 8),
-    (105, 10),
-    (120, 12),
-    (135, 15),
-    (150, 20),
-)
-BEST_VALUE_PRICE = 150
-BANGKOK = timezone(timedelta(hours=7))
-PROMO_ENDS = datetime(2026, 12, 15, 23, 59, 59, tzinfo=BANGKOK)
+BEST_VALUE_PRICE = 70  # 20 credits: exactly one 12-card deep reading
 # Google accounts live in moon_users with username_key "google:<sub>" (':' can't appear in a username).
 GOOGLE_KEY_PREFIX = "google:"
 
@@ -69,68 +51,60 @@ def _money(value: Decimal) -> str:
     return str(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
-def _when(now: datetime | None = None) -> datetime:
-    when = now if now is not None else datetime.now(BANGKOK)
-    if when.tzinfo is None:
-        when = when.replace(tzinfo=timezone.utc)
-    return when.astimezone(BANGKOK)
+def build_packages(table: tuple[tuple[int, int], ...] | None = None) -> list[dict[str, Any]]:
+    """Build the menu. Prices need not be multiples of BASE_PRICE (19, 29, …).
 
-
-def promo_active(now: datetime | None = None) -> bool:
-    """True through the end of 15 Dec 2026 in Asia/Bangkok."""
-    return _when(now) < datetime(2026, 12, 16, tzinfo=BANGKOK)
-
-
-def promo_ends_at(now: datetime | None = None) -> str | None:
-    """ISO-8601 end instant while the December bonus is on, else None."""
-    return PROMO_ENDS.isoformat() if promo_active(now) else None
-
-
-def package_table(now: datetime | None = None) -> tuple[tuple[int, int], ...]:
-    return PROMO_PACKAGE_TABLE if promo_active(now) else PACKAGE_TABLE
-
-
-def build_packages(table: tuple[tuple[int, int], ...] | None = None, now: datetime | None = None) -> list[dict[str, Any]]:
+    bonus is 0 on this permanent menu. The column stays on each order so an
+    older promo order can still be approved from the credits it stored.
+    """
     packages = []
-    for price, questions in (table if table is not None else package_table(now)):
-        if price % BASE_PRICE or price > MAX_AMOUNT:
+    for price, questions in (PACKAGE_TABLE if table is None else table):
+        if isinstance(price, bool) or not isinstance(price, int) or price < 1 or price > MAX_AMOUNT:
             raise ValueError(f"Invalid package price {price}")
-        base = price // BASE_PRICE
-        bonus = questions - base
-        if bonus < 0:
-            raise ValueError(f"Package {price} has fewer questions than its base")
+        if isinstance(questions, bool) or not isinstance(questions, int) or questions < 1:
+            raise ValueError(f"Invalid package size {questions}")
         avg = Decimal(price) / Decimal(questions)
+        reference = questions * BASE_PRICE
+        savings = reference - price
+        savings_percent = 0
+        if savings > 0 and reference > 0:
+            savings_percent = int(
+                ((Decimal(savings) / Decimal(reference)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+            )
         packages.append(
             {
                 "price": price,
                 "questions": questions,
-                "baseQuestions": base,
-                "bonus": bonus,
+                "baseQuestions": questions,
+                "bonus": 0,
                 "perQuestion": _money(avg),
-                "worth": questions * BASE_PRICE,
-                "savings": questions * BASE_PRICE - price,
-                "savingsPercent": int(
-                    ((Decimal(questions * BASE_PRICE - price) / Decimal(questions * BASE_PRICE)) * 100)
-                    .quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-                ),
+                "worth": reference,
+                "savings": max(0, savings),
+                "savingsPercent": savings_percent,
                 "bestValue": price == BEST_VALUE_PRICE,
             }
         )
     return packages
 
 
-def current_packages(now: datetime | None = None) -> list[dict[str, Any]]:
-    """The live package menu for this moment (promo or regular)."""
-    return build_packages(now=now)
+def current_packages() -> list[dict[str, Any]]:
+    """The permanent package menu."""
+    return build_packages()
 
 
-def packages_by_price(now: datetime | None = None) -> dict[int, dict[str, Any]]:
-    return {p["price"]: p for p in current_packages(now)}
+def packages_by_price() -> dict[int, dict[str, Any]]:
+    return {p["price"]: p for p in current_packages()}
 
 
-def package_for_amount(amount: Any, now: datetime | None = None) -> dict[str, Any]:
-    """Return the package for an exact THB amount, or raise ValueError."""
-    by_price = packages_by_price(now)
+def package_for_amount(amount: Any) -> dict[str, Any]:
+    """Return the package for an exact THB amount, or raise ValueError.
+
+    Small amounts are valid: the 1-credit pack is 9 baht. Amounts that are
+    not on the current menu (including old prices such as 15 or 150) are
+    rejected for new orders. Approving an order never calls this; it uses
+    the credits stored on that order.
+    """
+    by_price = packages_by_price()
     if isinstance(amount, bool):
         raise ValueError("Invalid package amount.")
     if isinstance(amount, str) and re.fullmatch(r"\d{1,4}", amount.strip()):
@@ -191,6 +165,7 @@ def promptpay_payload(promptpay_id: str, amount: int | float | None = None) -> s
         _tlv("53", "764"),
     ]
     if amount:
+        # Any positive amount, including a 9-baht pack. Zero omits the amount (static QR).
         parts.append(_tlv("54", f"{Decimal(str(amount)).quantize(Decimal('0.01'))}"))
     body = "".join(parts) + "6304"
     return body + crc16_ccitt(body)
@@ -242,7 +217,7 @@ def order_has_slip(order: dict[str, Any]) -> bool:
 
 
 # The 12-card deep reading costs this many question credits (a normal reading costs 1).
-# Owner decision: 20. A 150-baht package (20 questions in the current promo) covers one deep reading.
+# Owner decision: 20. The 70-baht pack is 20 credits, exactly one deep reading.
 DEEP_READING_COST = 20
 
 # Reading jobs: a charged reading runs as a short-lived job so a finished answer is never lost.
@@ -659,11 +634,12 @@ class CreditService:
         with self.store.transaction() as data:
             if any(u["usernameKey"] == key for u in data["users"].values()):
                 raise PaymentError("That username is taken.", 409, "username_taken")
+            created_at = _now()
             user = {"id": user_id, "username": username, "usernameKey": key,
-                    "password": password_record, "createdAt": _now()}
+                    "password": password_record, "createdAt": created_at}
             data["users"][user_id] = user
             self._visitor(data, user_id)
-            return {"id": user_id, "username": username}
+            return {"id": user_id, "username": username, "createdAt": created_at}
 
     def find_user(self, username: str) -> dict[str, Any] | None:
         key = username.strip().lower()
@@ -699,7 +675,7 @@ class CreditService:
                 return None
             u = data["users"].get(sess["userId"])
             return ({"id": u["id"], "username": u["username"], "birthDate": u.get("birthDate"),
-                     "birthTime": u.get("birthTime")} if u else None)
+                     "birthTime": u.get("birthTime"), "createdAt": u.get("createdAt")} if u else None)
 
     def delete_session(self, token_hash: str) -> None:
         with self.store.transaction() as data:
@@ -739,11 +715,12 @@ class CreditService:
                 if u["usernameKey"] == key:
                     if u.get("email") != email:
                         u["email"] = u["username"] = email
-                    return {"id": u["id"], "username": email, "created": False}
+                    return {"id": u["id"], "username": email, "created": False, "createdAt": u.get("createdAt")}
+            created_at = _now()
             data["users"][new_id] = {"id": new_id, "username": email, "usernameKey": key, "email": email,
-                                     "password": "!google", "createdAt": _now()}
+                                     "password": "!google", "createdAt": created_at}
             self._visitor(data, new_id)
-            return {"id": new_id, "username": email, "created": True}
+            return {"id": new_id, "username": email, "created": True, "createdAt": created_at}
 
     def list_users(self) -> list[dict[str, Any]]:
         with self.store.read() as data:
@@ -1617,21 +1594,22 @@ class PostgresCreditService:
         def fn(cur):
             cur.execute(
                 "INSERT INTO moon_users (id, username, username_key, password) VALUES (%s, %s, %s, %s) "
-                "ON CONFLICT (username_key) DO NOTHING RETURNING id",
+                "ON CONFLICT (username_key) DO NOTHING RETURNING created_at",
                 (user_id, username, username.lower(), password_record),
             )
-            if cur.fetchone() is None:
+            row = cur.fetchone()
+            if row is None:
                 raise PaymentError("That username is taken.", 409, "username_taken")
             cur.execute("INSERT INTO moon_visitors (id) VALUES (%s) ON CONFLICT (id) DO NOTHING", (user_id,))
-            return {"id": user_id, "username": username}
+            return {"id": user_id, "username": username, "createdAt": _iso(row[0])}
         return self._run(fn)
 
     def find_user(self, username: str) -> dict[str, Any] | None:
         def fn(cur):
-            cur.execute("SELECT id, username, password FROM moon_users WHERE username_key = %s",
+            cur.execute("SELECT id, username, password, created_at FROM moon_users WHERE username_key = %s",
                         (username.strip().lower(),))
             r = cur.fetchone()
-            return {"id": r[0], "username": r[1], "password": r[2]} if r else None
+            return {"id": r[0], "username": r[1], "password": r[2], "createdAt": _iso(r[3])} if r else None
         return self._run(fn)
 
     def set_password(self, user_id: str, password_record: str) -> None:
@@ -1649,11 +1627,12 @@ class PostgresCreditService:
     def session_user(self, token_hash: str) -> dict[str, Any] | None:
         def fn(cur):
             cur.execute(
-                "SELECT u.id, u.username, u.birth_date, u.birth_time FROM moon_sessions s "
+                "SELECT u.id, u.username, u.birth_date, u.birth_time, u.created_at FROM moon_sessions s "
                 "JOIN moon_users u ON u.id = s.user_id "
                 "WHERE s.token_hash = %s AND s.expires_at > now()", (token_hash,))
             r = cur.fetchone()
-            return {"id": r[0], "username": r[1], "birthDate": r[2], "birthTime": r[3]} if r else None
+            return {"id": r[0], "username": r[1], "birthDate": r[2], "birthTime": r[3],
+                    "createdAt": _iso(r[4])} if r else None
         return self._run(fn)
 
     def upsert_google_user(self, sub: str, email: str, new_id: str) -> dict[str, Any]:
@@ -1663,10 +1642,10 @@ class PostgresCreditService:
             cur.execute(
                 "INSERT INTO moon_users (id, username, username_key, password, email) VALUES (%s, %s, %s, '!google', %s) "
                 "ON CONFLICT (username_key) DO UPDATE SET email = EXCLUDED.email, username = EXCLUDED.email "
-                "RETURNING id, (xmax = 0)", (new_id, email, key, email))
-            uid, created = cur.fetchone()
+                "RETURNING id, (xmax = 0), created_at", (new_id, email, key, email))
+            uid, created, created_at = cur.fetchone()
             cur.execute("INSERT INTO moon_visitors (id) VALUES (%s) ON CONFLICT (id) DO NOTHING", (uid,))
-            return {"id": uid, "username": email, "created": bool(created)}
+            return {"id": uid, "username": email, "created": bool(created), "createdAt": _iso(created_at)}
         return self._run(fn)
 
     def list_users(self) -> list[dict[str, Any]]:

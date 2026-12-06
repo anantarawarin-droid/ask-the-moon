@@ -34,32 +34,15 @@ Optional environment variables:
 
 ## Pricing and credits
 
-The package table lives once in `credits.py` (`PACKAGE_TABLE`) and the page reads it from `GET /api/packages`. Through 15 Dec 2026 23:59 Asia/Bangkok a mid-December bonus (`PROMO_PACKAGE_TABLE`) is served instead; after that the regular table returns automatically. `GET /api/packages` includes `promoEndsAt` (ISO-8601) while the promo is on, otherwise `null`. Each order snapshots its questions and bonus at creation time.
+The package table lives once in `credits.py` (`PACKAGE_TABLE`) and the page reads it from `GET /api/packages`. These prices are permanent (no end date, no bonus promo). Each order snapshots its questions and bonus at creation time, and approval always grants that stored total — a pending order from an older menu is credited exactly as it was created, even if that price is no longer for sale.
 
-Regular menu:
-
-| THB | Questions | Bonus | Avg / question |
-| --- | --- | --- | --- |
-| 15 | 1 | 0 | 15.00 |
-| 30 | 2 | 0 | 15.00 |
-| 45 | 3 | 0 | 15.00 |
-| 60 | 4 | 0 | 15.00 |
-| 75 | 5 | 0 | 15.00 |
-| 90 | 7 | 1 | 12.86 |
-| 105 | 8 | 1 | 13.13 |
-| 120 | 10 | 2 | 12.00 |
-| 135 | 12 | 3 | 11.25 |
-| 150 | 15 | 5 | 10.00 (BEST VALUE) |
-
-Promo (through 15 Dec 2026 23:59 Asia/Bangkok); ฿15–75 unchanged:
-
-| THB | Questions | Bonus | Avg / question |
-| --- | --- | --- | --- |
-| 90 | 8 | 2 | 11.25 |
-| 105 | 10 | 3 | 10.50 |
-| 120 | 12 | 4 | 10.00 |
-| 135 | 15 | 6 | 9.00 |
-| 150 | 20 | 10 | 7.50 (BEST VALUE) |
+| THB | Credits | Avg / credit |
+| --- | --- | --- |
+| 9 | 1 | 9.00 |
+| 19 | 3 | 6.33 |
+| 29 | 5 | 5.80 |
+| 45 | 10 | 4.50 |
+| 70 | 20 | 3.50 (BEST VALUE — one 12-card reading) |
 
 Flow: the browser keeps an anonymous visitor id in localStorage → `POST /api/orders {amount}` creates a pending order with a short code and a PromptPay QR for that exact amount → the visitor sends the slip and code on LINE `ivymoonask` → the owner approves on `/admin` → the package's questions (bonus included) are added once. `POST /api/reading` takes 1 credit atomically and keeps it only when the AI wrote the reading (a template fallback is free). New visitors get one free preview reading without the deep section. At 0 credits the API answers 402.
 
