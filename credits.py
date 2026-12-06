@@ -634,12 +634,11 @@ class CreditService:
         with self.store.transaction() as data:
             if any(u["usernameKey"] == key for u in data["users"].values()):
                 raise PaymentError("That username is taken.", 409, "username_taken")
-            created_at = _now()
             user = {"id": user_id, "username": username, "usernameKey": key,
-                    "password": password_record, "createdAt": created_at}
+                    "password": password_record, "createdAt": _now()}
             data["users"][user_id] = user
             self._visitor(data, user_id)
-            return {"id": user_id, "username": username, "createdAt": created_at}
+            return {"id": user_id, "username": username}
 
     def find_user(self, username: str) -> dict[str, Any] | None:
         key = username.strip().lower()
@@ -675,7 +674,7 @@ class CreditService:
                 return None
             u = data["users"].get(sess["userId"])
             return ({"id": u["id"], "username": u["username"], "birthDate": u.get("birthDate"),
-                     "birthTime": u.get("birthTime"), "createdAt": u.get("createdAt")} if u else None)
+                     "birthTime": u.get("birthTime")} if u else None)
 
     def delete_session(self, token_hash: str) -> None:
         with self.store.transaction() as data:
@@ -715,12 +714,11 @@ class CreditService:
                 if u["usernameKey"] == key:
                     if u.get("email") != email:
                         u["email"] = u["username"] = email
-                    return {"id": u["id"], "username": email, "created": False, "createdAt": u.get("createdAt")}
-            created_at = _now()
+                    return {"id": u["id"], "username": email, "created": False}
             data["users"][new_id] = {"id": new_id, "username": email, "usernameKey": key, "email": email,
-                                     "password": "!google", "createdAt": created_at}
+                                     "password": "!google", "createdAt": _now()}
             self._visitor(data, new_id)
-            return {"id": new_id, "username": email, "created": True, "createdAt": created_at}
+            return {"id": new_id, "username": email, "created": True}
 
     def list_users(self) -> list[dict[str, Any]]:
         with self.store.read() as data:
@@ -1594,22 +1592,21 @@ class PostgresCreditService:
         def fn(cur):
             cur.execute(
                 "INSERT INTO moon_users (id, username, username_key, password) VALUES (%s, %s, %s, %s) "
-                "ON CONFLICT (username_key) DO NOTHING RETURNING created_at",
+                "ON CONFLICT (username_key) DO NOTHING RETURNING id",
                 (user_id, username, username.lower(), password_record),
             )
-            row = cur.fetchone()
-            if row is None:
+            if cur.fetchone() is None:
                 raise PaymentError("That username is taken.", 409, "username_taken")
             cur.execute("INSERT INTO moon_visitors (id) VALUES (%s) ON CONFLICT (id) DO NOTHING", (user_id,))
-            return {"id": user_id, "username": username, "createdAt": _iso(row[0])}
+            return {"id": user_id, "username": username}
         return self._run(fn)
 
     def find_user(self, username: str) -> dict[str, Any] | None:
         def fn(cur):
-            cur.execute("SELECT id, username, password, created_at FROM moon_users WHERE username_key = %s",
+            cur.execute("SELECT id, username, password FROM moon_users WHERE username_key = %s",
                         (username.strip().lower(),))
             r = cur.fetchone()
-            return {"id": r[0], "username": r[1], "password": r[2], "createdAt": _iso(r[3])} if r else None
+            return {"id": r[0], "username": r[1], "password": r[2]} if r else None
         return self._run(fn)
 
     def set_password(self, user_id: str, password_record: str) -> None:
@@ -1627,12 +1624,11 @@ class PostgresCreditService:
     def session_user(self, token_hash: str) -> dict[str, Any] | None:
         def fn(cur):
             cur.execute(
-                "SELECT u.id, u.username, u.birth_date, u.birth_time, u.created_at FROM moon_sessions s "
+                "SELECT u.id, u.username, u.birth_date, u.birth_time FROM moon_sessions s "
                 "JOIN moon_users u ON u.id = s.user_id "
                 "WHERE s.token_hash = %s AND s.expires_at > now()", (token_hash,))
             r = cur.fetchone()
-            return {"id": r[0], "username": r[1], "birthDate": r[2], "birthTime": r[3],
-                    "createdAt": _iso(r[4])} if r else None
+            return {"id": r[0], "username": r[1], "birthDate": r[2], "birthTime": r[3]} if r else None
         return self._run(fn)
 
     def upsert_google_user(self, sub: str, email: str, new_id: str) -> dict[str, Any]:
@@ -1642,10 +1638,10 @@ class PostgresCreditService:
             cur.execute(
                 "INSERT INTO moon_users (id, username, username_key, password, email) VALUES (%s, %s, %s, '!google', %s) "
                 "ON CONFLICT (username_key) DO UPDATE SET email = EXCLUDED.email, username = EXCLUDED.email "
-                "RETURNING id, (xmax = 0), created_at", (new_id, email, key, email))
-            uid, created, created_at = cur.fetchone()
+                "RETURNING id, (xmax = 0)", (new_id, email, key, email))
+            uid, created = cur.fetchone()
             cur.execute("INSERT INTO moon_visitors (id) VALUES (%s) ON CONFLICT (id) DO NOTHING", (uid,))
-            return {"id": uid, "username": email, "created": bool(created), "createdAt": _iso(created_at)}
+            return {"id": uid, "username": email, "created": bool(created)}
         return self._run(fn)
 
     def list_users(self) -> list[dict[str, Any]]:

@@ -1535,15 +1535,14 @@ class Handler(SimpleHTTPRequestHandler):
         if not user:
             # Asking needs an account; the free question is one per account.
             return {"account": None, "credits": bal["credits"], "freeAvailable": False, "loginRequired": True}
-        return {"account": {"username": user["username"], "google": "@" in user["username"],
-                            "createdAt": user.get("createdAt")},
+        return {"account": {"username": user["username"], "google": "@" in user["username"]},
                 "birth": {"date": user.get("birthDate"), "time": user.get("birthTime")}, **bal}
 
     def _start_session(self, user: dict[str, Any], visitor: str | None, status: int = 200) -> None:
         merged = SERVICE.merge_visitor(visitor, user["id"]) if visitor else {"movedCredits": 0, "movedOrders": 0}
         token = accounts.new_session_token()
         SERVICE.create_session(user["id"], accounts.token_hash(token), accounts.session_expiry())
-        self._user_cache = {"id": user["id"], "username": user["username"], "createdAt": user.get("createdAt")}
+        self._user_cache = {"id": user["id"], "username": user["username"]}
         self._send(status, {"ok": True, "merged": merged, **self._account_payload()},
                    cookie=accounts.session_cookie(token))
 

@@ -50,11 +50,12 @@ class PricingConsistency(unittest.TestCase):
         self.assertNotIn("promoEnds", JS)
         self.assertNotIn("promo-ends", HTML)
         self.assertNotIn("โปรถึง", HTML)
-        self.assertIn("ราคาใหม่ ถูกลงถาวร · เริ่ม 9 บาท", HTML)
-        self.assertIn("ไพ่ทาโรต์เปิดได้ถึง 5 ใบ", HTML)
-        self.assertIn("ราคาใหม่ถูกลงถาวร เริ่มต้น 9 บาท · 20 เครดิต 70 บาท", HTML)
-        self.assertIn("moon-price-notice", JS)
-        self.assertIn("2026-12-07T00:00:00+07:00", JS)
+        self.assertNotIn("ราคาใหม่", HTML)
+        self.assertNotIn("ราคาใหม่", JS)
+        self.assertNotIn("moon-price-notice", JS)
+        self.assertNotIn("return-notice", HTML)
+        self.assertNotIn("price-banner", HTML)
+        self.assertIn("เริ่ม 9 บาท ได้ 1 เครดิต", HTML)
         # Rendered badge text uses the live package totals.
         p = next(x for x in billing.current_packages() if x["bestValue"])
         badge = f"{p['price']} บาท ได้ {p['questions']} เครดิต"

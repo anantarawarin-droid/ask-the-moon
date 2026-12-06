@@ -670,56 +670,6 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
 }
 body[data-lang="en"] .pricing h2 { font-family: var(--font-display); letter-spacing: 0.06em; }
 .pricing-lede { max-width: 40rem; margin: 0 auto 2rem; color: var(--lilac); }
-.home-banners {
-  display: grid;
-  gap: 0.4rem;
-  max-width: 36rem;
-  margin: 0.85rem auto 0;
-}
-.home-banner {
-  margin: 0;
-  padding: 0.42rem 0.95rem;
-  text-align: center;
-  font-size: 0.84rem;
-  line-height: 1.45;
-  color: var(--gold-soft);
-  border: 1px solid rgba(212, 175, 55, 0.35);
-  border-radius: 999px;
-  background: rgba(212, 175, 55, 0.08);
-}
-.home-banner-sep { margin: 0 0.28rem; opacity: 0.65; }
-.return-notice {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  max-width: 36rem;
-  margin: 0.4rem auto 0;
-  padding: 0.32rem 0.45rem 0.32rem 0.9rem;
-  text-align: center;
-  font-size: 0.78rem;
-  line-height: 1.4;
-  color: var(--lavender);
-  border: 1px solid rgba(201, 182, 255, 0.28);
-  border-radius: 999px;
-  background: rgba(107, 63, 160, 0.22);
-}
-.return-notice[hidden] { display: none; }
-.return-notice-x {
-  flex: 0 0 auto;
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 1.05rem;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0.05rem 0.35rem;
-}
-.return-notice-x:hover { color: var(--gold-soft); }
-@media (max-width: 520px) {
-  .home-banner, .return-notice { border-radius: 14px; font-size: 0.76rem; }
-}
 
 .price-grid {
   display: grid;

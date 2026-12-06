@@ -104,9 +104,6 @@ const I18N = {
     chargedFree: "ใช้คำถามฟรีแล้ว · เติมเครดิตเพื่อปลดล็อกบทอ่านลึก",
     pricingEyebrow: "แพ็กเกจเครดิต · เติมผ่านพร้อมเพย์",
     pricingTitle: "เติมพลังจันทร์ ถามได้มากขึ้น",
-    priceBanner: "ราคาใหม่ ถูกลงถาวร · เริ่ม 9 บาท",
-    priceBannerCards: "ไพ่ทาโรต์เปิดได้ถึง 5 ใบ",
-    returnNotice: "ราคาใหม่ถูกลงถาวร เริ่มต้น 9 บาท · 20 เครดิต 70 บาท",
     pricingLede: "เริ่ม 9 บาท ได้ 1 เครดิต · 70 บาท ได้ 20 เครดิต",
     how1: "เลือกแพ็กเกจ แล้วสแกน QR พร้อมเพย์ด้วยแอปธนาคาร",
     how2: "อัปโหลดสลิปบนหน้านี้ ระบบตรวจสอบให้อัตโนมัติ",
@@ -390,9 +387,6 @@ const I18N = {
     chargedFree: "Free question used · top up to unlock the deep reading",
     pricingEyebrow: "Credit packages · PromptPay",
     pricingTitle: "Charge the moon, ask more",
-    priceBanner: "New prices, permanently lower · from 9 THB",
-    priceBannerCards: "Tarot draws up to 5 cards",
-    returnNotice: "New lower prices are permanent, from 9 THB · 20 credits for 70 THB",
     pricingLede: "From 9 THB for 1 credit · 70 THB for 20 credits",
     how1: "Pick a package and scan the PromptPay QR with your banking app.",
     how2: "Upload your slip on this page and it's verified automatically.",
@@ -2317,36 +2311,7 @@ function setupPricing() {
 }
 
 // ---- accounts ------------------------------------------------------------
-// One-time note for accounts that existed before the permanent prices.
-// Dismissal is localStorage only; nothing about it is stored on the server.
-const RETURN_NOTICE_KEY = "moon-price-notice";
-const RETURN_NOTICE_BEFORE = Date.parse("2026-12-07T00:00:00+07:00");
-
-function returnNoticeDismissed() {
-  try { return localStorage.getItem(RETURN_NOTICE_KEY) === "1"; } catch (_) { return false; }
-}
-
-function accountPredatesPrices(account) {
-  if (!account) return false;
-  if (!account.createdAt) return true;
-  const created = Date.parse(account.createdAt);
-  return !Number.isFinite(created) || created < RETURN_NOTICE_BEFORE;
-}
-
-function renderReturnNotice() {
-  const el = document.getElementById("return-notice");
-  if (!el) return;
-  el.hidden = !(accountPredatesPrices(state.account) && !returnNoticeDismissed());
-}
-
-function dismissReturnNotice() {
-  try { localStorage.setItem(RETURN_NOTICE_KEY, "1"); } catch (_) {}
-  const el = document.getElementById("return-notice");
-  if (el) el.hidden = true;
-}
-
 function renderAccountButton() {
-  renderReturnNotice();
   const label = document.getElementById("account-label");
   const btn = document.getElementById("account-btn");
   if (!label) return;
@@ -2813,8 +2778,6 @@ function setup() {
   syncCount();
   setupPricing();
   setupAccount();
-  const returnNoticeX = document.getElementById("return-notice-x");
-  if (returnNoticeX) returnNoticeX.addEventListener("click", dismissReturnNotice);
   setupShare();
   setupOwn();
   setupPick();
