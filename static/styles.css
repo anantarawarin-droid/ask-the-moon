@@ -990,11 +990,11 @@ body[data-lang="en"] .pricing h2 { font-family: var(--font-display); letter-spac
 
 .card-count { display: grid; justify-items: center; gap: 0.3rem; margin: 0 0 0.75rem; text-align: center; }
 .card-count-label { margin: 0; font-size: 0.82rem; color: var(--lavender); line-height: 1.45; }
-.card-count-options { display: flex; justify-content: center; gap: 0.4rem; }
+.card-count-options { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; max-width: 100%; }
 .card-count-btn {
-  appearance: none; min-width: 3.6rem; padding: 0.32rem 0.75rem; border-radius: 999px;
+  appearance: none; min-width: 3.15rem; padding: 0.32rem 0.7rem; border-radius: 999px;
   border: 1px solid var(--card-border); background: rgba(10, 6, 20, 0.5);
-  color: var(--text); font: 600 0.82rem var(--font-sans); cursor: pointer;
+  color: var(--text); font: 600 0.82rem var(--font-sans); cursor: pointer; white-space: nowrap;
   transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
 .card-count-btn.is-on { border-color: var(--gold); background: rgba(212, 175, 55, 0.12); color: var(--gold-soft);
@@ -1257,7 +1257,8 @@ input[type="search"].own-search { width: 100%; border-radius: 12px; border: 1px 
 .own-banner[hidden] { display: none; }
 .tarot-row.is-flex { display: flex; flex-wrap: wrap; justify-content: center; }
 .tarot-row.is-flex .tcard { flex: 0 0 calc((100% - 2 * clamp(8px, 2.6vw, 18px)) / 3); }
-/* 12-card deep reading: a compact 6×2 strip of thumbnails. 1–3 card results are unchanged. */
+/* 12-card deep reading: a compact 6×2 strip of thumbnails.
+   1, 2, 4 and 5 card results use the same centered wrap as an own-cards spread (3 per row). */
 .tarot-row.is-deep {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1274,13 +1275,16 @@ input[type="search"].own-search { width: 100%; border-radius: 12px; border: 1px 
 }
 .tarot-row.is-deep .tcard-back { outline-offset: -3px; }
 @media (max-width: 420px) {
+  .form-panel { padding: 1.15rem 0.9rem 1.15rem; }
+  .card-count-options { gap: 0.28rem; }
+  .card-count-btn { min-width: 2.45rem; padding: 0.28rem 0.42rem; font-size: 0.75rem; }
   .choice-grid { gap: 0.4rem; }
   .deck-btn { padding: 0.5rem 0.55rem; }
   .deck-btn b { font-size: 0.88rem; line-height: 1.45; }
   .deck-btn small { font-size: 0.7rem; line-height: 1.45; }
   .oracle-theme { font-size: 0.74rem; margin: -0.05rem 0 0.65rem; }
   .pick-fan { gap: 0.32rem 0.22rem; }
-  .pick-table { padding: 0.8rem; }
+  .pick-table { padding: 0.75rem 0.5rem; }
   .own-picker { padding: 0.8rem; }
   .own-sel { grid-template-columns: auto 30px 1fr auto auto; gap: 0.4rem; }
   .own-sel img { width: 30px; }

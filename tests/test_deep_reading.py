@@ -52,7 +52,7 @@ class Constants(unittest.TestCase):
         self.assertEqual(app.DEEP_COST, 20)
         self.assertEqual(app.DEEP_COUNT, 12)
         self.assertEqual(app.reading_cost(12), 20)
-        for n in (1, 2, 3, 5):
+        for n in (1, 2, 3, 4, 5):
             self.assertEqual(app.reading_cost(n), 1)
 
 
@@ -62,7 +62,9 @@ class Validation(unittest.TestCase):
         self.assertEqual(app.parse_reading_request({**BASE, "cardCount": "12"})["cardCount"], 12)
         with self.assertRaises(ValueError):
             app.parse_reading_request({**BASE, "cardCount": 12, "deck": "oracle"})
-        for bad in (0, 4, 5, 6, 11, 13, 24, "12.0", 12.0, True):
+        for n in (4, 5):
+            self.assertEqual(app.parse_reading_request({**BASE, "cardCount": n})["cardCount"], n)
+        for bad in (0, 6, 11, 13, 24, "12.0", 12.0, True):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 app.parse_reading_request({**BASE, "cardCount": bad})
 
@@ -204,7 +206,7 @@ class ModelSelection(unittest.TestCase):
         return out, seen
 
     def test_normal_readings_use_normal_model_and_3072(self):
-        for n in (1, 2, 3):
+        for n in (1, 2, 3, 4, 5):
             _, seen = self.call(tarot.draw(n))
             self.assertEqual(seen["payload"]["model"], "gemini-lite-x")
             self.assertEqual(seen["payload"]["max_tokens"], 3072)

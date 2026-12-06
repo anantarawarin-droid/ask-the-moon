@@ -33,11 +33,13 @@ def _forms(card):
 class PromptRule(unittest.TestCase):
     def _cases(self):
         out = []
-        for n in (1, 2, 3):
+        for n in (1, 2, 3, 4, 5):
             for lang in ("th", "en"):
                 cards = tarot.draw(n)
                 out.append((f"tarot-{n}", lang, cards,
                             app.build_prompt("น้ำเพชร", "", "จะได้งานไหม", lang, cards)))
+        for n in (1, 2, 3):
+            for lang in ("th", "en"):
                 ocards = oracle.draw(n)
                 out.append((f"oracle-{n}", lang, ocards,
                             app.build_oracle_prompt("น้ำเพชร", "", "เขาจะกลับมาไหม", lang, ocards)))
@@ -131,7 +133,7 @@ class FallbackOmitsNames(unittest.TestCase):
                 self.assertNotIn(f"ไพ่{short}", text)
 
     def test_tarot_fallback_any_count(self):
-        for n in (1, 2, 3, 12):
+        for n in (1, 2, 3, 4, 5, 12):
             cards = tarot.draw(n)
             for lang in ("th", "en"):
                 text = tarot.fallback_reading("น้ำเพชร", "จะได้งานไหม", "", "", cards, lang)

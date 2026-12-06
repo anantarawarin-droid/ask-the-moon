@@ -5,7 +5,7 @@ const I18N = {
     brandSub: "Ask the Moon",
     footBrand: "ถามจันทร์",
     heroTitle: "ถามจันทร์ · ดูดวงไพ่ทาโรต์ออนไลน์",
-    heroLede: "พิมพ์คำถาม เลือกไพ่ 1–3 ใบ ตอบตรง ๆ พร้อมเหตุผลและคำแนะนำ",
+    heroLede: "พิมพ์คำถาม เลือกไพ่ 1–5 ใบ ตอบตรง ๆ พร้อมเหตุผลและคำแนะนำ",
     navMeanings: "ความหมายไพ่",
     heroMeanings: "ความหมายไพ่",
     faqTitle: "คำถามที่พบบ่อย",
@@ -14,7 +14,7 @@ const I18N = {
     faqQ2: "ไพ่ยิปซีกับไพ่ทาโรต์ต่างกันไหม?",
     faqA2: "บนเว็บนี้ไพ่ยิปซีกับไพ่ทาโรต์หมายถึงสำรับเดียวกันทั้ง 78 ใบ (Rider-Waite-Smith) คนไทยมักเรียกว่าไพ่ยิปซี",
     faqQ3: "เปิดไพ่กี่ใบ?",
-    faqA3: "โหมดหลักเลือกได้ 1, 2 หรือ 3 ใบ (ค่าเริ่มต้น 3 ใบ) ถ้ามีไพ่ทาโรต์อยู่แล้วจากสำรับที่บ้าน เลือกบนเว็บได้ 1–5 ใบ",
+    faqA3: "โหมดหลักเลือกได้ 1–5 ใบ (ค่าเริ่มต้น 3 ใบ) ราคาเท่ากัน 1 เครดิต ถ้ามีไพ่ทาโรต์อยู่แล้วจากสำรับที่บ้าน ก็เลือกบนเว็บได้ 1–5 ใบเหมือนกัน",
     faqQOracle: "ไพ่ออราเคิล 30 ใบคืออะไร?",
     faqAOracle: "เป็นสำรับของถามจันทร์เอง 30 ใบ ธีมคริสต์มาส ชื่อบนไพ่เป็นภาษาอังกฤษ ชื่อไทยและความหมายอยู่ในคำทำนายหลังจั่วไพ่ แต่ละคำถามเลือกได้ 1–3 ใบจากทั้งสำรับ ใช้เครดิตเหมือนการถามไพ่ทาโรต์",
     faqQ4: "คำตอบจากไพ่ใช้ตัดสินใจเรื่องสำคัญได้ไหม?",
@@ -241,7 +241,7 @@ const I18N = {
     oracleTheme: "ไพ่ออราเคิลคริสต์มาส 30 ใบ",
     modeLabel: "วิธีเปิดไพ่",
     modeDraw: "เลือกไพ่",
-    modeDrawSub: "แตะเลือก 3 ใบ",
+    modeDrawSub: "แตะเลือก 1–5 ใบ",
     modeOwn: "มีไพ่อยู่แล้ว",
     modeOwnSub: "เลือกไพ่ที่คุณเปิดจากสำรับคุณ 1–5 ใบ",
     cardCountLabel: "จำนวนใบ",
@@ -287,12 +287,12 @@ const I18N = {
     shareOwnEyebrow: "ไพ่ที่เปิดเอง",
   },
   en: {
-    docTitle: "Ask the Moon — 1–3 card tarot, straight answers | ถามจันทร์",
+    docTitle: "Ask the Moon — 1–5 card tarot, straight answers | ถามจันทร์",
     brand: "Ask the Moon",
     brandSub: "ถามจันทร์",
     footBrand: "Ask the Moon",
     heroTitle: "Ask the Moon · Online Tarot",
-    heroLede: "Type a question. Choose 1–3 cards. The Moon answers straight, with reasons and advice.",
+    heroLede: "Type a question. Choose 1–5 cards. The Moon answers straight, with reasons and advice.",
     navMeanings: "Card meanings",
     heroMeanings: "Card meanings",
     faqTitle: "Frequently asked questions",
@@ -301,7 +301,7 @@ const I18N = {
     faqQ2: "Are ไพ่ยิปซี and tarot different?",
     faqA2: "On this site they mean the same 78-card Rider-Waite-Smith deck. In Thai people often call it ไพ่ยิปซี.",
     faqQ3: "How many cards are drawn?",
-    faqA3: "The main mode lets you choose 1, 2 or 3 cards (3 is the default). If you already drew tarot at home, you can enter 1–5 of those cards here.",
+    faqA3: "The main mode lets you choose 1–5 cards (3 is the default), all for 1 credit. If you already drew tarot at home, you can enter 1–5 of those cards here too.",
     faqQOracle: "What is the 30-card oracle?",
     faqAOracle: "It is Ask the Moon’s own 30-card Christmas oracle. English titles are on the cards; the Thai name and meaning are in the reading. Each question lets you choose 1–3 cards from the whole deck and uses the same question credits as tarot.",
     faqQ4: "Can I use a reading to make important decisions?",
@@ -528,7 +528,7 @@ const I18N = {
     oracleTheme: "Christmas oracle · 30 cards",
     modeLabel: "How to draw",
     modeDraw: "Pick cards",
-    modeDrawSub: "Tap 3 cards",
+    modeDrawSub: "Tap 1–5 cards",
     modeOwn: "Use my own cards",
     modeOwnSub: "1–5 cards you drew from your deck",
     cardCountLabel: "How many cards",
@@ -641,7 +641,7 @@ const state = {
   pick: [], // indexes into the facedown table, in tap order
   pickOrder: [], // visual permutation of the table slots
   pickTilts: [],
-  cardCount: 3, // 1, 2 or 3 (tarot also 12 = deep reading); default matches the previous fixed draw
+  cardCount: 3, // tarot 1–5 (also 12 = deep reading); oracle stays 1–3; default is 3
   cardBack: "/oracle/card-back.webp?v=1", // tarot keeps the shared navy back
   oracleBack: "/oracle/card-back-xmas.webp?v=2", // active oracle theme (Christmas); /api/oracle confirms it
 };
@@ -1016,8 +1016,9 @@ function setupPick() {
 }
 
 function setCardCount(n) {
-  const deepOk = state.deckKind !== "oracle"; // 12 cards is tarot only
-  const next = (n === 1 || n === 2 || n === 3 || (n === state.deepCount && deepOk)) ? n : 3;
+  const isOracle = state.deckKind === "oracle";
+  const allowed = isOracle ? [1, 2, 3] : [1, 2, 3, 4, 5, state.deepCount];
+  const next = allowed.includes(n) ? n : 3;
   if (next !== state.cardCount) {
     state.cardCount = next;
     if (state.pick.length > next) state.pick = state.pick.slice(0, next);
@@ -1033,14 +1034,14 @@ function renderCardCount() {
   const group = document.getElementById("card-count");
   if (group) group.setAttribute("aria-label", dict.cardCountLabel);
   const isOracle = state.deckKind === "oracle";
-  if (isOracle && state.cardCount === state.deepCount) {
+  if (isOracle && state.cardCount > 3) {
     state.cardCount = 3; // oracle stays 1/2/3
     state.pick = state.pick.slice(0, 3);
   }
   document.querySelectorAll("[data-count]").forEach((btn) => {
     const n = Number(btn.dataset.count);
     const on = n === state.cardCount;
-    btn.hidden = n === state.deepCount && isOracle;
+    btn.hidden = isOracle && (n === 4 || n === 5 || n === state.deepCount);
     btn.classList.toggle("is-on", on);
     btn.setAttribute("aria-checked", on ? "true" : "false");
     btn.textContent = dict.cardCountOpt(n);

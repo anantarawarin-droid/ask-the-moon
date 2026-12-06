@@ -274,12 +274,16 @@ def unnamed_reading_rule(cards: list[dict[str, Any]]) -> str:
 
 
 
+_COUNT_WORD = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}
+
+
 def _cards_ref(n: int) -> str:
     if n == 1:
         return "this card"
-    if n == 2:
-        return "these two cards"
-    return "these three cards"
+    word = _COUNT_WORD.get(n)
+    if word:
+        return f"these {word} cards"
+    return "these cards"
 
 
 def _tarot_card_intro(n: int) -> str:
@@ -289,7 +293,9 @@ def _tarot_card_intro(n: int) -> str:
     if n == 2:
         return ("The two Rider-Waite-Smith tarot cards drawn, in this order: the first is the situation, "
                 "the second is the advice. Also read them together as one short story:\n")
-    return "The three Rider-Waite-Smith tarot cards drawn (no positions; read them together as ONE flowing story):\n"
+    word = _COUNT_WORD.get(n)
+    label = f"The {word}" if word else "The"
+    return (f"{label} Rider-Waite-Smith tarot cards drawn (no positions; read them together as ONE flowing story):\n")
 
 
 def _tarot_explain(n: int) -> str:
@@ -300,6 +306,10 @@ def _tarot_explain(n: int) -> str:
         return ("2. Then briefly explain how the two meanings support that answer. "
                 "Treat the first as the situation and the second as the advice, told as one short story, "
                 "without naming either card or labeling a position.\n")
+    if n in (4, 5):
+        word = _COUNT_WORD[n]
+        return (f"2. Then briefly explain how the {word} meanings together support that answer. "
+                "Tell it as one story, not card by card, and do not name any card, number, or position.\n")
     return ("2. Then briefly explain how the meanings together support that answer. "
             "Tell it as one story, not card by card, and do not name any card.\n")
 
@@ -338,6 +348,10 @@ def build_prompt(name: str, topic: str, question: str, lang: str, cards: list[di
     elif n == 2:
         length = ("about 90–160 Thai words (2–3 short paragraphs)" if lang == "th"
                   else "about 80–140 words (2–3 short paragraphs)")
+    elif n >= 4:
+        # Same length as a 4–5 card own-cards reading: a little longer than three, not a deep reading.
+        length = ("about 150–260 Thai words (3 short paragraphs)" if lang == "th"
+                  else "about 130–220 words (3 short paragraphs)")
     else:
         length = ("about 120–220 Thai words (3 short paragraphs)" if lang == "th"
                   else "about 100–180 words (3 short paragraphs)")
@@ -369,7 +383,7 @@ def build_prompt(name: str, topic: str, question: str, lang: str, cards: list[di
         f"{_tarot_card_intro(n)}"
         f"{tarot.prompt_lines(cards)}\n"
         f"{unnamed_reading_rule(cards)}"
-        f"Overall lean of {'these cards' if n >= 3 else _cards_ref(n)} (from their upright/reversed balance): {tarot.VERDICT_HINT_EN[lean]}.\n\n"
+        f"Overall lean of {_cards_ref(n)} (from their upright/reversed balance): {tarot.VERDICT_HINT_EN[lean]}.\n\n"
         "Write the answer like this:\n"
         "1. First sentence: the clear answer (you may start it with the person's name, but no separate greeting "
         "sentence before it, no 'สวัสดี' / 'hello'). For a yes/no question say plainly yes, no, likely yes, likely no, "
@@ -794,17 +808,23 @@ def llm_generate(
 
 
 
-DRAW_COUNTS = (1, 2, 3)
+# Random tarot matches own-cards: 1–5 cards, still 1 credit. Oracle stays 1–3.
+TAROT_DRAW_COUNTS = tuple(range(tarot.OWN_MIN, tarot.OWN_MAX + 1))  # (1, 2, 3, 4, 5)
+ORACLE_DRAW_COUNTS = (1, 2, 3)
 DEEP_COUNT = tarot.DEEP_COUNT            # 12: tarot only (never oracle)
 DEEP_COST = billing.DEEP_READING_COST    # question credits for a 12-card reading
 DEFAULT_DRAW_COUNT = 3
 
 
 def parse_card_count(body: dict[str, Any], deck: str = "tarot") -> int:
-    """How many cards to draw: 1, 2 or 3 (default 3), plus 12 for the tarot deep reading.
-    Own-card mode does not use this."""
-    allowed = DRAW_COUNTS + ((DEEP_COUNT,) if deck == "tarot" else ())
-    msg = ("Please choose 1, 2, 3 or 12 cards." if deck == "tarot" else "Please choose 1, 2 or 3 cards.")
+    """How many cards to draw. Tarot: 1–5 (default 3) or 12 for the deep reading.
+    Oracle: 1, 2 or 3 (default 3). Own-card mode does not use this."""
+    if deck == "tarot":
+        allowed = TAROT_DRAW_COUNTS + (DEEP_COUNT,)
+        msg = "Please choose 1, 2, 3, 4, 5 or 12 cards."
+    else:
+        allowed = ORACLE_DRAW_COUNTS
+        msg = "Please choose 1, 2 or 3 cards."
     raw = body.get("cardCount", DEFAULT_DRAW_COUNT)
     if raw is None or raw == "":
         return DEFAULT_DRAW_COUNT

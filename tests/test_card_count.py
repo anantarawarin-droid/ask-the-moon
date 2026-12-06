@@ -1,4 +1,8 @@
-"""Customers can choose to draw 1, 2 or 3 cards for tarot and oracle readings."""
+"""Customers choose how many cards a reading draws.
+
+Random tarot is 1–5 cards (or 12 for the deep reading), still 1 credit.
+The oracle stays 1, 2 or 3.
+"""
 
 from __future__ import annotations
 
@@ -37,17 +41,24 @@ class ParseAndDraw(unittest.TestCase):
         self.assertEqual(params["cardCount"], 3)
         self.assertEqual(params["deck"], "tarot")
 
-    def test_accepts_1_2_3(self):
-        for n in (1, 2, 3):
+    def test_accepts_tarot_1_to_5_and_oracle_1_to_3(self):
+        for n in (1, 2, 3, 4, 5):
             params = app.parse_reading_request({**BASE, "cardCount": n})
             self.assertEqual(params["cardCount"], n)
+            params = app.parse_reading_request({**BASE, "cardCount": str(n)})
+            self.assertEqual(params["cardCount"], n)
+            self.assertEqual(app.reading_cost(n), 1)
+        for n in (1, 2, 3):
             params = app.parse_reading_request({**BASE, "cardCount": str(n), "deck": "oracle"})
             self.assertEqual(params["cardCount"], n)
 
     def test_rejects_bad_counts(self):
-        for bad in (0, 4, 5, -1, "two", 1.5, True):
+        for bad in (0, 6, -1, "two", 1.5, True):
             with self.assertRaises(ValueError):
                 app.parse_reading_request({**BASE, "cardCount": bad})
+        for bad in (0, 4, 5, 6, 12):
+            with self.assertRaises(ValueError):
+                app.parse_reading_request({**BASE, "cardCount": bad, "deck": "oracle"})
 
     def test_oracle_draw_honours_count(self):
         for n in (1, 2, 3):
@@ -57,7 +68,7 @@ class ParseAndDraw(unittest.TestCase):
             self.assertTrue(all(c["id"] in oracle.BY_ID for c in cards))
 
     def test_tarot_draw_honours_count(self):
-        for n in (1, 2, 3):
+        for n in (1, 2, 3, 4, 5):
             cards = tarot.draw(n)
             self.assertEqual(len(cards), n)
             self.assertEqual(len({c["id"] for c in cards}), n)
@@ -98,8 +109,8 @@ class VerdictScale(unittest.TestCase):
 class Generate(unittest.TestCase):
     def test_each_count_and_deck_draws_that_many(self):
         with mock.patch.object(app, "llm_generate", return_value=None):
-            for deck in ("tarot", "oracle"):
-                for n in (1, 2, 3):
+            for deck, counts in (("tarot", (1, 2, 3, 4, 5)), ("oracle", (1, 2, 3))):
+                for n in counts:
                     result = app.generate_reading(
                         app.parse_reading_request({**BASE, "deck": deck, "cardCount": n})
                     )
@@ -150,6 +161,84 @@ class Prompts(unittest.TestCase):
         self.assertIn("the three cards together", three)
         self.assertNotIn("the first is the situation", three)
 
+    def test_tarot_prompt_handles_four_and_five_without_naming_positions(self):
+        four = app.build_prompt("น้ำเพชร", "love", "เขาจะกลับมาไหม", "th", tarot.draw(4))[1]
+        self.assertIn("these four cards", four)
+        self.assertIn("The four Rider-Waite-Smith", four)
+        self.assertIn("ONE flowing story", four)
+        self.assertIn("no positions", four)
+        self.assertIn("do not name any card, number, or position", four)
+        self.assertIn("150–260", four)
+        self.assertNotIn("these three cards", four)
+        self.assertNotIn("the first is the situation", four)
+        self.assertIn(app.UNNAMED_RULE_EN, four)
+        self.assertIn(app.UNNAMED_RULE_TH, four)
+        cards = tarot.draw(5)
+        five = app.build_prompt("Nam", "love", "Will he come back?", "en", cards)[1]
+        self.assertIn("these five cards", five)
+        self.assertIn("The five Rider-Waite-Smith", five)
+        self.assertIn("how the five meanings together", five)
+        self.assertNotIn("these three cards", five)
+        self.assertNotIn("the first is the situation", five)
+        self.assertIn(tarot.VERDICT_HINT_EN[tarot.verdict_scaled(cards)], five)
+
+
+def _face(cid, reversed_=False):
+    card = tarot.BY_ID[cid]
+    return {"id": cid, "nameEn": card["nameEn"], "nameTh": card["nameTh"], "reversed": reversed_,
+            "meaningEn": card["revEn"] if reversed_ else card["upEn"],
+            "meaningTh": card["revTh"] if reversed_ else card["upTh"]}
+
+
+class ScaleAndFallback(unittest.TestCase):
+    def test_verdict_scaled_uses_the_three_card_thresholds_for_four_and_five(self):
+        # +1 +1 +1 −1 −1 = 1. Unscaled that is "likely"; scaled by 3/5 it is "not_yet".
+        cards = [_face(cid) for cid in ("wands-02", "wands-03", "wands-07")]
+        cards += [_face(cid, True) for cid in ("wands-08", "wands-09")]
+        raw = sum(tarot.card_score(c) for c in cards)
+        self.assertEqual(raw, 1)
+        self.assertEqual(tarot.verdict(cards), "likely")
+        self.assertEqual(tarot.verdict_scaled(cards), "not_yet")
+        self.assertEqual(tarot.verdict_scaled(cards), tarot.verdict_for_score(raw * tarot.DRAW_COUNT / 5))
+        four = cards[:4]
+        raw4 = sum(tarot.card_score(c) for c in four)
+        self.assertEqual(tarot.verdict_scaled(four), tarot.verdict_for_score(raw4 * tarot.DRAW_COUNT / 4))
+        # Three cards are unchanged by the scale.
+        self.assertEqual(tarot.verdict_scaled(cards[:3]), tarot.verdict(cards[:3]))
+
+    def test_fallback_handles_five_cards_and_uses_the_scaled_lean(self):
+        bright = [_face(cid) for cid in ("major-19", "major-21", "major-17", "cups-01", "cups-10")]
+        th = tarot.fallback_reading("น้ำเพชร", "เขาจะกลับมาไหม", "", "", bright, "th")
+        en = tarot.fallback_reading("Nam", "Will he come back?", "", "", bright, "en")
+        self.assertIn("ทั้งห้าใบ", th)
+        self.assertNotIn("ทั้งสามใบ", th)
+        self.assertIn("All five cards", en)
+        self.assertNotIn("All three cards", en)
+        for card in bright:
+            self.assertIn(card["meaningTh"], th)
+            self.assertIn(card["meaningEn"], en)
+            self.assertNotIn(card["nameEn"], th)
+            self.assertNotIn(card["nameEn"], en)
+        mixed = [_face(cid) for cid in ("wands-02", "wands-03", "wands-07")]
+        mixed += [_face(cid, True) for cid in ("wands-08", "wands-09")]
+        text = tarot.fallback_reading("น้ำเพชร", "เขาจะกลับมาไหม", "", "", mixed, "th")
+        self.assertIn("ยังไม่ใช่ตอนนี้", text)
+        self.assertNotIn("มีแนวโน้มสูงว่าใช่", text)
+        for card in mixed:
+            self.assertIn(card["meaningTh"], text)
+
+
+class PickerMarkup(unittest.TestCase):
+    def test_tarot_picker_offers_four_and_five_and_oracle_copy_stays_1_to_3(self):
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+        for n in ("1", "2", "3", "4", "5", "12"):
+            self.assertIn(f'data-count="{n}"', html)
+        self.assertIn("[1, 2, 3, 4, 5, state.deepCount]", js)
+        self.assertIn("isOracle && (n === 4 || n === 5 || n === state.deepCount)", js)
+        self.assertIn("โหมดหลักเลือกได้ 1–5 ใบ", html)
+        self.assertIn("เลือกได้ 1–3 ใบจากทั้งสำรับ", html)
+
 
 class Credits(unittest.TestCase):
     def setUp(self):
@@ -177,6 +266,22 @@ class Credits(unittest.TestCase):
         self.assertEqual(third["charge"], {"kind": "paid", "charged": True})
         self.assertEqual(len(second["tarot"]["cards"]), 1)
         self.assertEqual(len(third["tarot"]["cards"]), 3)
+        self.assertEqual(app.SERVICE.balance(vid)["credits"], 0)
+
+    def test_four_and_five_card_tarot_readings_cost_one_credit(self):
+        vid = VISITOR
+        with mock.patch.object(app, "llm_generate", return_value=("ok", {})):
+            first = app.paid_reading({**BASE, "cardCount": 4, "deck": "tarot"}, vid)
+            self.assertEqual(first["charge"], {"kind": "free", "charged": True})
+            self.assertEqual(len(first["tarot"]["cards"]), 4)
+            self.assertEqual(first["tarot"]["lean"], tarot.verdict_scaled(first["tarot"]["cards"]))
+            order = app.SERVICE.create_order(vid, 15)
+            app.SERVICE.approve(order["code"])
+            second = app.paid_reading({**BASE, "cardCount": 5, "deck": "tarot"}, vid)
+        self.assertEqual(second["charge"], {"kind": "paid", "charged": True})
+        self.assertNotIn("cost", second["charge"])  # 1 credit: the deep reading is the one that records a cost
+        self.assertEqual(len(second["tarot"]["cards"]), 5)
+        self.assertEqual(second["tarot"]["lean"], tarot.verdict_scaled(second["tarot"]["cards"]))
         self.assertEqual(app.SERVICE.balance(vid)["credits"], 0)
 
 
@@ -258,12 +363,34 @@ class Http(unittest.TestCase):
         self.signup()
         uid = self._user_id()
         before = app.SERVICE.balance(uid)
-        code, data, _ = self.req("POST", "/api/reading", {**BASE, "cardCount": 4})
+        for bad in (0, 6):
+            code, data, _ = self.req("POST", "/api/reading", {**BASE, "cardCount": bad})
+            self.assertEqual(code, 400, bad)
+            self.assertIn("1, 2, 3, 4, 5 or 12", data.get("error", ""))
+        code, data, _ = self.req("POST", "/api/reading", {**BASE, "deck": "oracle", "cardCount": 5})
         self.assertEqual(code, 400)
-        self.assertIn("1, 2, 3 or 12", data.get("error", ""))
+        self.assertIn("1, 2 or 3", data.get("error", ""))
         after = app.SERVICE.balance(uid)
         self.assertEqual(after["credits"], before["credits"])
         self.assertEqual(after["freeAvailable"], before["freeAvailable"])
+
+    def test_http_tarot_four_and_five_cost_one_credit(self):
+        self.signup()
+        uid = self._user_id()
+        with mock.patch.object(app, "llm_generate", return_value=("AI count test", {})):
+            # No purchased credits yet: the 4-card draw uses the free question.
+            code, data, _ = self.req("POST", "/api/reading", {**BASE, "cardCount": 4})
+            self.assertEqual(code, 200, data)
+            self.assertEqual(len(data["tarot"]["cards"]), 4)
+            self.assertEqual(data["charge"], {"kind": "free", "charged": True})
+            order = app.SERVICE.create_order(uid, 15)  # exactly 1 credit, promo or not
+            app.SERVICE.approve(order["code"])
+            code, data, _ = self.req("POST", "/api/reading", {**BASE, "cardCount": 5})
+            self.assertEqual(code, 200, data)
+            self.assertEqual(len(data["tarot"]["cards"]), 5)
+            self.assertEqual(data["charge"], {"kind": "paid", "charged": True})
+            self.assertEqual(data["tarot"]["lean"], tarot.verdict_scaled(data["tarot"]["cards"]))
+        self.assertEqual(app.SERVICE.balance(uid)["credits"], 0)
 
     def test_oracle_route_stays_404(self):
         status, body, headers = self.req("GET", "/oracle", raw=True)

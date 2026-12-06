@@ -2,7 +2,7 @@
 
 Card art: Pamela Colman Smith, 1909 (public domain), from Wikimedia Commons;
 see static/tarot/SOURCES.json for the file page of every card.
-Cards are drawn without positions: the three are read together as one story.
+Cards are drawn without positions: whatever the count, they are read together as one story.
 """
 
 from __future__ import annotations
@@ -328,7 +328,8 @@ def prompt_lines(cards: list[dict[str, Any]]) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Direct answers: how the three cards lean, used by the AI prompt and the fallback.
+# Direct answers: how the cards lean, used by the AI prompt and the fallback.
+# verdict_scaled maps any count onto the same thresholds as a 3-card draw.
 # ---------------------------------------------------------------------------
 STRONG_POSITIVE = {"major-19", "major-21", "major-17", "major-10", "major-06", "major-03",
                    "cups-01", "cups-02", "cups-09", "cups-10", "wands-01", "wands-04", "wands-06",
@@ -404,6 +405,27 @@ _YESNO_EN = ("will ", "is ", "are ", "should ", "can ", "could ", "does ", "do "
 def is_yes_no(question: str) -> bool:
     q = (question or "").strip().lower().rstrip("?？!. ")
     return any(q.endswith(e) for e in _YESNO_TH) or q.startswith(_YESNO_EN)
+
+
+def _yes_spread(n: int, lang: str) -> str:
+    """Yes line for a yes/no question. Names the spread size, never a card, a rank, or a position."""
+    if lang == "th":
+        clause = {
+            1: "ไพ่ใบนี้ไปในทางบวกชัดเจน",
+            2: "ไพ่ทั้งสองใบไปในทางบวกชัดเจน",
+            3: "ไพ่ทั้งสามใบไปในทางบวกชัดเจน",
+            4: "ไพ่ทั้งสี่ใบไปในทางบวกชัดเจน",
+            5: "ไพ่ทั้งห้าใบไปในทางบวกชัดเจน",
+        }.get(n, "ไพ่ไปในทางบวกชัดเจน")
+        return f"คำตอบคือ ใช่ค่ะ {clause}"
+    clause = {
+        1: "This card leans clearly positive.",
+        2: "Both cards lean clearly positive.",
+        3: "All three cards lean clearly positive.",
+        4: "All four cards lean clearly positive.",
+        5: "All five cards lean clearly positive.",
+    }.get(n, "The cards lean clearly positive.")
+    return f"The answer is yes. {clause}"
 
 
 ANSWER_TH = {
@@ -502,14 +524,16 @@ def dominant_suit(cards: list[dict[str, Any]]) -> str:
 def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
                      cards: list[dict[str, Any]], lang: str, lean: str | None = None) -> str:
     """Direct, cards-only answer used when the AI is unavailable."""
-    v = lean or verdict(cards)
+    v = lean or verdict_scaled(cards)
     yn = is_yes_no(question)
     best, worst = best_and_worst(cards)
     act_th, act_en = ACTION[suit_of(best["id"])]
     th = lang == "th"
+    answer_th = _yes_spread(len(cards), "th") if yn and v == "yes" else ANSWER_TH[yn][v]
+    answer_en = _yes_spread(len(cards), "en") if yn and v == "yes" else ANSWER_EN[yn][v]
     if th:
         about = f"เรื่อง «{question}»" if question else "ในภาพรวมตอนนี้"
-        p1 = f"{name}ค่ะ {about} — {ANSWER_TH[yn][v]}"
+        p1 = f"{name}ค่ะ {about} — {answer_th}"
         story = " และ ".join(c["meaningTh"] for c in cards)
         if v in ("yes", "likely"):
             link = f"แรงหนุนหลักคือ{best['meaningTh']} ซึ่งชี้ว่าคุณมีโอกาสจริง"
@@ -527,7 +551,7 @@ def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
         p3 = f"คำแนะนำ: 1) {act_th} 2) {caution}."
         return "\n\n".join([p1, p2, p3])
     about = f"about “{question}”" if question else "about your life right now"
-    p1 = f"{name}, {about}: {ANSWER_EN[yn][v]}"
+    p1 = f"{name}, {about}: {answer_en}"
     parts = [c["meaningEn"] for c in cards]
     if len(parts) == 1:
         story = parts[0]
