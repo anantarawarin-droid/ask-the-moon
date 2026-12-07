@@ -683,7 +683,6 @@ function applyLang() {
   renderCardCount();
   if (state.order) renderPayModal();
   if (state.last) renderResult(state.last);
-  renderMoonPoll();
   renderAccountButton();
   const accModal = document.getElementById("account-modal");
   if (accModal && !accModal.hidden) renderAccountModal();
@@ -1600,11 +1599,6 @@ function renderResult(data) {
     <p>${escapeHtml(prem.forecast || "")}</p>
   `;
   result.hidden = false;
-  if (!pollView.resultSeen) {
-    pollView.resultSeen = true;
-    pollView.hadVoteAtResult = pollView.voted || Boolean(readPollFlag());
-  }
-  renderMoonPoll();
 }
 
 async function onSubmit(event) {
@@ -2788,7 +2782,6 @@ function setup() {
   setupOwn();
   setupPick();
   setupFeedback();
-  setupMoonPoll();
   loadAuthConfig().then(maybeResumeLogin);
   applyLang();
   paintStars();
@@ -2797,136 +2790,6 @@ function setup() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) resumeJob(); });
   window.addEventListener("pageshow", (e) => { if (e.persisted) resumeJob(); });
   resumeJob();
-}
-
-const POLL_VOTE_KEY = "moon-poll-vote";
-const pollView = {
-  ready: false,
-  open: false,
-  voted: false,
-  choice: "",
-  data: null,
-  resultSeen: false,
-  hadVoteAtResult: false,
-  askedAfterResult: false,
-  busy: false,
-};
-
-function readPollFlag() {
-  try {
-    const v = localStorage.getItem(POLL_VOTE_KEY);
-    return v === "yes" || v === "no" ? v : "";
-  } catch (_) { return ""; }
-}
-
-function writePollFlag(choice) {
-  try { localStorage.setItem(POLL_VOTE_KEY, choice); } catch (_) {}
-}
-
-function pollText(map) {
-  if (!map) return "";
-  return state.lang === "en" ? (map.en || map.th || "") : (map.th || map.en || "");
-}
-
-function pollCardHtml() {
-  const data = pollView.data || {};
-  const voted = pollView.voted || Boolean(readPollFlag());
-  if (!voted) {
-    const buttons = (data.options || []).map((o) =>
-      `<button type="button" data-poll="${escapeHtml(o.id)}"${pollView.busy ? " disabled" : ""}>${escapeHtml(pollText(o.label))}</button>`
-    ).join("");
-    return `<p class="poll-q">${escapeHtml(pollText(data.question))}</p><div class="poll-options">${buttons}</div>`;
-  }
-  const choice = pollView.choice || readPollFlag();
-  const thanks = pollText(data.thanks) || (state.lang === "en" ? "Thank you" : "ขอบคุณค่ะ");
-  const bars = ((data.results && data.results.options) || []).map((o) => {
-    const pct = Math.max(0, Math.min(100, Number(o.percent) || 0));
-    const mine = o.id === choice ? " is-mine" : "";
-    return `<li><span class="poll-bar-label${mine}"><span>${escapeHtml(pollText(o.label))}</span><span>${pct}%</span></span><span class="poll-track"><i style="width:${pct}%"></i></span></li>`;
-  }).join("");
-  return `<p class="poll-thanks">${escapeHtml(thanks)}</p>${bars ? `<ul class="poll-bars">${bars}</ul>` : ""}`;
-}
-
-function renderMoonPoll() {
-  const home = document.getElementById("poll-home");
-  const after = document.getElementById("poll-result");
-  const votedNow = pollView.voted || Boolean(readPollFlag());
-  if (pollView.resultSeen && votedNow && !pollView.askedAfterResult) pollView.hadVoteAtResult = true;
-  const showHome = pollView.ready && pollView.open;
-  const showAfter = showHome && pollView.resultSeen && !pollView.hadVoteAtResult;
-  if (showAfter && !votedNow) pollView.askedAfterResult = true;
-  for (const [el, show] of [[home, showHome], [after, showAfter]]) {
-    if (!el) continue;
-    el.hidden = !show;
-    el.innerHTML = show ? pollCardHtml() : "";
-  }
-}
-
-async function loadMoonPoll() {
-  try {
-    const { response, data } = await api("/api/poll");
-    pollView.ready = true;
-    if (!response.ok || !data || data.open !== true) {
-      pollView.open = false;
-      renderMoonPoll();
-      return;
-    }
-    pollView.open = true;
-    pollView.data = data;
-    if (data.voted && (data.choice === "yes" || data.choice === "no")) {
-      pollView.voted = true;
-      pollView.choice = data.choice;
-      writePollFlag(data.choice);
-    } else if (readPollFlag()) {
-      pollView.voted = true;
-      pollView.choice = readPollFlag();
-    }
-  } catch (_) {
-    pollView.ready = true;
-    pollView.open = false;
-  }
-  renderMoonPoll();
-}
-
-async function castMoonPoll(option) {
-  if ((option !== "yes" && option !== "no") || pollView.busy || pollView.voted || readPollFlag()) return;
-  pollView.busy = true;
-  renderMoonPoll();
-  try {
-    const { response, data } = await api("/api/poll", {
-      method: "POST",
-      body: JSON.stringify({ option }),
-    });
-    if (data && data.open === false) {
-      pollView.open = false;
-      return;
-    }
-    if ((response.ok && data && data.ok) || response.status === 409) {
-      pollView.voted = true;
-      pollView.choice = (data && (data.choice === "yes" || data.choice === "no")) ? data.choice : option;
-      pollView.data = pollView.data || {};
-      if (data && data.thanks) pollView.data.thanks = data.thanks;
-      if (data && data.results) pollView.data.results = data.results;
-      writePollFlag(pollView.choice);
-    }
-  } catch (_) { /* leave the question in place */ }
-  finally {
-    pollView.busy = false;
-    renderMoonPoll();
-  }
-}
-
-function setupMoonPoll() {
-  const onClick = (event) => {
-    const btn = event.target.closest("[data-poll]");
-    if (!btn) return;
-    castMoonPoll(btn.getAttribute("data-poll"));
-  };
-  const home = document.getElementById("poll-home");
-  const after = document.getElementById("poll-result");
-  if (home) home.addEventListener("click", onClick);
-  if (after) after.addEventListener("click", onClick);
-  loadMoonPoll();
 }
 
 function setupFeedback() {
