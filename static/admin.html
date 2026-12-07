@@ -64,6 +64,8 @@
     .credits-left { display:block; font-size:.75rem; color: var(--muted); }
     #summary { margin: 0 0 .6rem; font-size: .9rem; }
     .revoke { background: rgba(255,180,180,.08); color:#ffb4b4; border:1px solid rgba(255,180,180,.4); margin-top:.3rem; }
+    .poll-track { display:block; height:4px; margin:.2rem 0 .55rem; border-radius:99px; background:rgba(201,182,255,.15); overflow:hidden; }
+    .poll-track i { display:block; height:100%; border-radius:99px; background:var(--gold); }
   </style>
 </head>
 <body>
@@ -93,6 +95,12 @@
         <button class="ghost" id="refresh">รีเฟรช</button>
         <button class="ghost" id="logout">ออกจากระบบ</button>
       </div>
+    </div>
+    <div class="card" id="poll-card">
+      <h3 style="margin:0 0 .4rem">โพล · บันทึกประวัติการดูดวง <small id="poll-state" style="color:var(--muted);font-weight:400"></small></h3>
+      <p class="sub" id="poll-q" style="margin:0 0 .35rem"></p>
+      <p id="poll-total" style="margin:0 0 .45rem"></p>
+      <div id="poll-bars"></div>
     </div>
     <div class="card" id="feedback-card">
       <h3 style="margin:0 0 .4rem">ข้อความจากผู้เข้าชม · Notes <small id="fb-count" style="color:var(--muted)"></small></h3>
@@ -217,6 +225,28 @@
 
   let googleMode = false;
   const PAGE_TH = { home: "หน้าแรก", reading: "คำทำนาย", pricing: "แพ็กเกจ", faq: "คำถามที่พบบ่อย" };
+  async function loadPoll() {
+    try {
+      const data = await call("/api/admin/poll");
+      const q = data.question && data.question.th ? data.question.th : "";
+      $("poll-q").textContent = q;
+      const when = fmt(data.closesAt);
+      $("poll-state").textContent = data.open ? `(เปิดอยู่ · ปิด ${when})` : `(ปิดแล้ว · ${when})`;
+      const results = data.results || { total: 0, options: [] };
+      $("poll-total").textContent = `ทั้งหมด ${results.total} โหวต`;
+      $("poll-bars").innerHTML = (results.options || []).map((o) => {
+        const pct = Math.max(0, Math.min(100, Number(o.percent) || 0));
+        const label = (o.label && o.label.th) || o.id || "";
+        return `<div><div class="fb-meta"><span>${esc(label)}</span><b>${esc(o.count)} · ${pct}%</b></div><span class="poll-track"><i style="width:${pct}%"></i></span></div>`;
+      }).join("");
+    } catch (err) {
+      $("poll-q").textContent = "";
+      $("poll-total").textContent = "";
+      $("poll-bars").innerHTML = `<p class="err">โหลดโพลไม่สำเร็จ: ${esc(err.message)}</p>`;
+      throw err;
+    }
+  }
+
   async function loadFeedback() {
     try {
       const data = await call("/api/admin/feedback");
@@ -259,6 +289,7 @@
   async function load() {
     loadUsers().catch(() => {});
     loadFeedback().catch(() => {});
+    loadPoll().catch(() => {});
     const seq = ++loadSeq;
     $("panel-err").hidden = true;
     const data = await call("/api/admin/orders" + (status ? "?status=" + status : ""));

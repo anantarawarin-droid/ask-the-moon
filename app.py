@@ -39,6 +39,7 @@ import accounts
 import birthprofile
 import google_auth
 import feedback as moon_feedback
+import poll as moon_poll
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
@@ -1771,6 +1772,25 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send(200, {"ok": True, "items": items})
             self._handle(run)
             return
+        if route == "/api/admin/poll":
+            def run() -> None:
+                if not self._admin_check():
+                    return
+                self._send(200, moon_poll.admin_payload(SERVICE.poll_counts()))
+            self._handle(run)
+            return
+        if route == "/api/poll":
+            def run() -> None:
+                # Anonymous totals only. Never read the visitor id, account, or client IP.
+                if not moon_poll.is_open():
+                    self._send(200, moon_poll.public_payload(None, None))
+                    return
+                token = moon_poll.read_voter_cookie(self.headers.get("Cookie"))
+                choice = SERVICE.poll_choice(moon_poll.voter_hash(token)) if token else None
+                counts = SERVICE.poll_counts() if choice else None
+                self._send(200, moon_poll.public_payload(choice, counts))
+            self._handle(run)
+            return
         if route.startswith("/api/"):
             self._send(404, {"ok": False, "error": "Not found."})
             return
@@ -1874,6 +1894,28 @@ class Handler(SimpleHTTPRequestHandler):
                 status, payload = verify_slip(slip_match.group(1), vid, image,
                                               slips.clean_qr(self.headers.get("X-Slip-QR")))
                 self._send(status, payload)
+            self._handle(run)
+            return
+        if route == "/api/poll":
+            def run() -> None:
+                # Stores option + timestamp + hash of a random cookie. Nothing else.
+                if not moon_poll.is_open():
+                    self._send(403, {"ok": False, "open": False, "code": "closed"})
+                    return
+                body = self._json_body()
+                option = body.get("option")
+                if option not in moon_poll.OPTION_IDS:
+                    raise billing.PaymentError("Unknown option.", 400, "bad_option")
+                token = moon_poll.read_voter_cookie(self.headers.get("Cookie"))
+                cookie = None
+                if not token:
+                    token = moon_poll.new_voter_token()
+                    cookie = moon_poll.voter_cookie(
+                        token, secure=moon_poll.cookie_secure_for_host(self._request_host()))
+                result = SERVICE.cast_poll_vote(moon_poll.voter_hash(token), option)
+                status = 200 if result["created"] else 409
+                self._send(status, moon_poll.vote_payload(result["created"], result["option"], result["counts"]),
+                           cookie=cookie)
             self._handle(run)
             return
         if route == "/api/feedback":

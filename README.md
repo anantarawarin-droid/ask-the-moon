@@ -31,6 +31,7 @@ Optional environment variables:
 | `SLIPOK_BRANCH_ID`, `SLIPOK_API_KEY` | SlipOK branch + API key for automatic slip checks. Unset = no upload box (QR + LINE flow only) |
 | `DATABASE_URL` | Postgres URL (e.g. Neon). When set, balances and orders live in Postgres and survive redeploys. TLS is required by default |
 | `DATA_DIR` | JSON fallback location when there is no `DATABASE_URL` (default `./data`) |
+| `POLL_CLOSES_AT` | When the anonymous poll closes (ISO-8601). Default `2026-12-10T09:00:00+00:00` (16:00 Asia/Bangkok). After that the poll is hidden |
 
 ## Pricing and credits
 

@@ -265,6 +265,7 @@ class JsonStore:
         data.setdefault("sessions", {})
         data.setdefault("feedback", {})
         data.setdefault("reservations", {})
+        data.setdefault("pollVotes", {})
         return data
 
     def _save(self) -> None:
@@ -766,6 +767,30 @@ class CreditService:
                 raise PaymentError("Message not found.", 404, "not_found")
             return {"id": item["id"]}
 
+    # -- anonymous poll (option + time + voter hash only) --------------------
+    def cast_poll_vote(self, voter_hash: str, option: str) -> dict[str, Any]:
+        _poll_vote_ok(voter_hash, option)
+        with self.store.transaction() as data:
+            votes = data.setdefault("pollVotes", {})
+            existing = votes.get(voter_hash)
+            if isinstance(existing, dict) and existing.get("option") in ("yes", "no"):
+                return {"created": False, "option": existing["option"], "counts": _poll_tally(votes)}
+            votes[voter_hash] = {"option": option, "createdAt": _now()}
+            return {"created": True, "option": option, "counts": _poll_tally(votes)}
+
+    def poll_choice(self, voter_hash: str) -> str | None:
+        if not _poll_hash_ok(voter_hash):
+            return None
+        with self.store.read() as data:
+            item = (data.get("pollVotes") or {}).get(voter_hash)
+        if isinstance(item, dict) and item.get("option") in ("yes", "no"):
+            return item["option"]
+        return None
+
+    def poll_counts(self) -> dict[str, int]:
+        with self.store.read() as data:
+            return _poll_tally(data.get("pollVotes") or {})
+
     # -- slips ----------------------------------------------------------------
     def begin_slip_check(self, code: str, visitor_id: str, max_attempts: int) -> dict[str, Any]:
         with self.store.transaction() as data:
@@ -1036,6 +1061,11 @@ CREATE TABLE IF NOT EXISTS moon_reservations (
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS moon_reservations_open_idx ON moon_reservations (state, deadline);
+CREATE TABLE IF NOT EXISTS moon_poll_votes (
+    voter_hash  TEXT PRIMARY KEY,
+    option      TEXT NOT NULL CHECK (option IN ('yes', 'no')),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
 
 
@@ -1809,6 +1839,67 @@ class PostgresCreditService:
                 raise PaymentError("Message not found.", 404, "not_found")
             return {"id": row[0]}
         return self._run(fn)
+
+    # -- anonymous poll (option + time + voter hash only) --------------------
+    def cast_poll_vote(self, voter_hash: str, option: str) -> dict[str, Any]:
+        _poll_vote_ok(voter_hash, option)
+
+        def fn(cur):
+            cur.execute(
+                "INSERT INTO moon_poll_votes (voter_hash, option) VALUES (%s, %s) "
+                "ON CONFLICT (voter_hash) DO NOTHING RETURNING option",
+                (voter_hash, option),
+            )
+            row = cur.fetchone()
+            if row is None:
+                cur.execute("SELECT option FROM moon_poll_votes WHERE voter_hash = %s", (voter_hash,))
+                stored = cur.fetchone()
+                choice = stored[0] if stored else option
+                return {"created": False, "option": choice, "counts": _poll_counts_sql(cur)}
+            return {"created": True, "option": option, "counts": _poll_counts_sql(cur)}
+        return self._run(fn)
+
+    def poll_choice(self, voter_hash: str) -> str | None:
+        if not _poll_hash_ok(voter_hash):
+            return None
+
+        def fn(cur):
+            cur.execute("SELECT option FROM moon_poll_votes WHERE voter_hash = %s", (voter_hash,))
+            row = cur.fetchone()
+            return row[0] if row and row[0] in ("yes", "no") else None
+        return self._run(fn)
+
+    def poll_counts(self) -> dict[str, int]:
+        def fn(cur):
+            return _poll_counts_sql(cur)
+        return self._run(fn)
+
+
+def _poll_hash_ok(voter_hash: str) -> bool:
+    return isinstance(voter_hash, str) and len(voter_hash) == 64 and all(c in "0123456789abcdef" for c in voter_hash)
+
+
+def _poll_vote_ok(voter_hash: str, option: str) -> None:
+    if option not in ("yes", "no") or not _poll_hash_ok(voter_hash):
+        raise PaymentError("Unknown option.", 400, "bad_option")
+
+
+def _poll_tally(votes: dict[str, Any]) -> dict[str, int]:
+    counts = {"yes": 0, "no": 0}
+    for item in votes.values():
+        opt = item.get("option") if isinstance(item, dict) else None
+        if opt in counts:
+            counts[opt] += 1
+    return counts
+
+
+def _poll_counts_sql(cur) -> dict[str, int]:
+    cur.execute("SELECT option, COUNT(*) FROM moon_poll_votes GROUP BY option")
+    counts = {"yes": 0, "no": 0}
+    for opt, n in cur.fetchall():
+        if opt in counts:
+            counts[opt] = int(n)
+    return counts
 
 
 def _safe_msg(exc: Exception, cfg: dict[str, Any]) -> str:
