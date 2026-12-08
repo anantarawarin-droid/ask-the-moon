@@ -263,6 +263,9 @@ def new_review_id() -> str:
     return "rv_" + secrets.token_hex(8)
 
 
+REVIEW_REWARD = 3
+
+
 def _public_review(row: dict[str, Any]) -> dict[str, Any]:
     return {"id": row["id"], "url": row["url"], "status": row["status"], "createdAt": row.get("createdAt")}
 
@@ -941,7 +944,7 @@ class CreditService:
         return out
 
     def approve_review(self, review_id: str) -> dict[str, Any]:
-        """Grant exactly 1 credit once. A second approve does not add another."""
+        """Grant exactly REVIEW_REWARD credits once. A second approve does not add another."""
         with self.store.transaction() as data:
             row = (data.get("reviews") or {}).get(review_id)
             if row is None:
@@ -953,7 +956,7 @@ class CreditService:
                 raise PaymentError("Only a pending review can be approved.", 409, "not_pending")
             row["status"] = "approved"
             row["reviewedAt"] = _now()
-            wallet["credits"] = int(wallet["credits"]) + 1
+            wallet["credits"] = int(wallet["credits"]) + REVIEW_REWARD
             return {"review": _public_review(row), "alreadyApproved": False, "credits": int(wallet["credits"])}
 
     def reject_review(self, review_id: str) -> dict[str, Any]:
@@ -2131,9 +2134,9 @@ class PostgresCreditService:
                         "RETURNING id, user_id, url, status, created_at, reviewed_at", (review_id,))
             row = self._review_from_row(cur.fetchone())
             cur.execute(
-                "INSERT INTO moon_visitors (id, credits) VALUES (%s, 1) "
-                "ON CONFLICT (id) DO UPDATE SET credits = moon_visitors.credits + 1 RETURNING credits",
-                (row["userId"],),
+                "INSERT INTO moon_visitors (id, credits) VALUES (%s, %s) "
+                "ON CONFLICT (id) DO UPDATE SET credits = moon_visitors.credits + %s RETURNING credits",
+                (row["userId"], REVIEW_REWARD, REVIEW_REWARD),
             )
             credits_now = int(cur.fetchone()[0])
             return {"review": _public_review(row), "alreadyApproved": False, "credits": credits_now}

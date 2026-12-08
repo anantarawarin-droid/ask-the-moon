@@ -108,8 +108,8 @@
       <p class="err" id="panel-err" hidden></p>
     </div>
     <div class="card" id="reviews-card" style="margin-top:1rem">
-      <h3 style="margin:0 0 .4rem">รีวิวรับเครดิต · Review credits <small id="review-count" style="color:var(--muted)"></small></h3>
-      <p class="sub" style="margin:0 0 .6rem">ตรวจว่าโพสต์สาธารณะและมีลิงก์ foolmoon.lol แล้วกดอนุมัติ 1 ครั้ง · ได้ 1 เครดิต ซ้ำไม่ได้</p>
+      <h3 style="margin:0 0 .4rem">รีวิวรับ 3 เครดิต · Review credits <small id="review-count" style="color:var(--muted)"></small></h3>
+      <p class="sub" style="margin:0 0 .6rem">ตรวจว่าโพสต์สาธารณะและมีลิงก์ foolmoon.lol แล้วกดอนุมัติ · ได้ 3 เครดิต ซ้ำไม่ได้</p>
       <table>
         <thead><tr><th>บัญชี</th><th>ลิงก์</th><th>เวลา (เวลาไทย)</th><th></th></tr></thead>
         <tbody id="review-rows"></tbody>
@@ -382,7 +382,7 @@
     b.disabled = true;
     try {
       await call(`/api/admin/reviews/${b.dataset.review}/${b.dataset.reviewAct}`, "POST", {});
-      notice(b.dataset.reviewAct === "approve" ? "เติม 1 เครดิตแล้ว" : "ปฏิเสธรีวิวแล้ว", "ok");
+      notice(b.dataset.reviewAct === "approve" ? "เติม 3 เครดิตแล้ว" : "ปฏิเสธรีวิวแล้ว", "ok");
       await loadReviews();
     } catch (err) {
       b.disabled = false;

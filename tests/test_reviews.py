@@ -24,7 +24,8 @@ class ReviewRulesOnThePage(unittest.TestCase):
             "โพสต์หรือสตอรี่บนโซเชียลไหนก็ได้ แต่ต้องตั้งเป็นสาธารณะ",
             "ในโพสต์ต้องมีลิงก์ foolmoon.lol",
             "ถ้าเป็นสตอรี่ให้ส่งตอนที่ยังไม่หมด 24 ชม.",
-            "แอดมินจะตรวจและเติมเครดิตให้ภายใน 24 ชม.",
+            "แอดมินจะตรวจและเติม 3 เครดิตให้ภายใน 24 ชม.",
+            "รีวิวรับ 3 เครดิต",
             "รับได้บัญชีละ 1 ครั้ง",
         ):
             self.assertIn(line, JS, line)
@@ -38,7 +39,7 @@ class ReviewHttp(tc.Http):
         self.signup(visitor, username)
         return {"X-Visitor-Id": visitor, "Cookie": self.sessions[visitor].split(";")[0]}
 
-    def test_login_reading_url_and_one_credit(self):
+    def test_login_reading_url_and_three_credits(self):
         code, data, _ = self.raw("POST", "/api/review", {"url": URL}, {})
         self.assertEqual((code, data["code"]), (401, "login_required"))
 
@@ -80,14 +81,15 @@ class ReviewHttp(tc.Http):
         code, approved, _ = self.raw("POST", f"/api/admin/reviews/{mine['id']}/approve", {}, ADMIN)
         self.assertEqual(code, 200, approved)
         self.assertFalse(approved["alreadyApproved"])
-        self.assertEqual(approved["credits"], before + 1)
-        self.assertEqual(app.SERVICE.balance(uid)["credits"], before + 1)
+        self.assertEqual(billing.REVIEW_REWARD, 3)
+        self.assertEqual(approved["credits"], before + 3)
+        self.assertEqual(app.SERVICE.balance(uid)["credits"], before + 3)
         self.assertTrue(app.SERVICE.balance(uid)["freeAvailable"])
 
         again = self.raw("POST", f"/api/admin/reviews/{mine['id']}/approve", {}, ADMIN)[1]
         self.assertTrue(again["alreadyApproved"])
-        self.assertEqual(again["credits"], before + 1)
-        self.assertEqual(app.SERVICE.balance(uid)["credits"], before + 1)
+        self.assertEqual(again["credits"], before + 3)
+        self.assertEqual(app.SERVICE.balance(uid)["credits"], before + 3)
         code, data, _ = self.raw("POST", "/api/review", {"url": URL}, headers)
         self.assertEqual((code, data["code"]), (409, "already_approved"))
 
