@@ -48,7 +48,7 @@ CANONICAL_HOST = "foolmoon.lol"
 # Render healthCheckPath is empty (TCP bind only). If a path is added later,
 # /api/health on a non-canonical host must still return 200, not a 301.
 HEALTH_EXEMPT_PATHS = frozenset({"/api/health"})
-PUBLIC_PAGES = ("/", "/privacy", "/terms", *tarot_pages.PATHS)
+PUBLIC_PAGES = ("/", "/privacy", "/terms", *tarot_pages.PATHS, *tarot_pages.EN_PATHS)
 PORT = int(os.environ.get("PORT", "5050"))
 HOST = os.environ.get("HOST", "0.0.0.0")
 DATA_DIR = os.environ.get("DATA_DIR") or str(ROOT / "data")
@@ -1298,6 +1298,7 @@ def sitemap_lastmod() -> str:
         STATIC / "terms.html",
         ROOT / "tarot_pages.py",
         ROOT / "tarot_meanings.py",
+        ROOT / "tarot_meanings_en.py",
     ):
         try:
             newest = max(newest, path.stat().st_mtime)
@@ -1324,7 +1325,7 @@ def sitemap_xml() -> bytes:
 
 
 REVALIDATE_PATHS = frozenset({"/index.html", "/"})
-SHORT_CACHE_PATHS = frozenset({"/robots.txt", "/sitemap.xml", "/privacy", "/terms", "/tarot"})
+SHORT_CACHE_PATHS = frozenset({"/robots.txt", "/sitemap.xml", "/privacy", "/terms", "/tarot", "/en/tarot"})
 LONG_CACHE = "public, max-age=31536000, immutable"
 LONG_CACHE_EXT = frozenset({
     ".webp", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico",
@@ -1350,7 +1351,9 @@ def cache_control_for(route: str, query: str = "") -> str | None:
     """HTML stays no-cache; versioned CSS/JS and static images get a long immutable cache."""
     if route in REVALIDATE_PATHS:
         return "no-cache, must-revalidate"
-    if route in SHORT_CACHE_PATHS or (route.startswith("/tarot/") and Path(route).suffix == ""):
+    if route in SHORT_CACHE_PATHS or (
+            (route.startswith("/tarot/") or route.startswith("/en/tarot/")) and Path(route).suffix == ""
+    ):
         return "public, max-age=600"
     if route.startswith("/api/") or route == "/admin":
         return None
@@ -1674,11 +1677,14 @@ class Handler(SimpleHTTPRequestHandler):
         if route == "/admin":
             self._serve_admin_page()
             return
-        if route == "/tarot":
-            self._serve_bytes(tarot_pages.render_index(), "text/html; charset=utf-8")
-            return
-        if route.startswith("/tarot/") and route[7:] in tarot_pages.BY_SLUG:
-            self._serve_bytes(tarot_pages.render_card(route[7:]), "text/html; charset=utf-8")
+        meaning = tarot_pages.parse_meaning_route(route)
+        if meaning:
+            lang, slug = meaning
+            page = tarot_pages.render_card(slug, lang) if slug else tarot_pages.render_index(lang)
+            if page is None:
+                self._serve_404()
+            else:
+                self._serve_bytes(page, "text/html; charset=utf-8")
             return
         if route == "/oracle":
             self._serve_404()
@@ -1780,8 +1786,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self._maybe_canonical_redirect():
             return
         route = self._route()
-        if route in ("/", "/robots.txt", "/sitemap.xml", "/tarot", "/oracle", "/og-image.png") or (
-                route.startswith("/tarot/") and route[7:] in tarot_pages.BY_SLUG):
+        if route in ("/", "/robots.txt", "/sitemap.xml", "/oracle", "/og-image.png") or tarot_pages.parse_meaning_route(route):
             self.do_GET()  # _serve_bytes skips the body for HEAD
             return
         super().do_HEAD()

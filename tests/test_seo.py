@@ -76,7 +76,9 @@ class HomepageSeo(unittest.TestCase):
     def test_drawn_card_names_link_in_new_tab(self):
         self.assertIn("function cardMeaningSlug", JS)
         self.assertIn('target="_blank"', JS)
-        self.assertIn('href="/tarot/${escapeHtml(slug)}"', JS)
+        self.assertIn('state.lang === "en" ? "/en" : ""}/tarot/${escapeHtml(slug)}"', JS)
+        self.assertIn("function syncMeaningsLinks()", JS)
+        self.assertIn("[data-meanings]", JS)
         # Share-image rendering still paints the name as canvas text, not a DOM link.
         share = JS[JS.index("function buildShareCard"):JS.index("function shareCanvasBlob")]
         self.assertNotIn("tcard-link", share)
@@ -122,6 +124,8 @@ class CanonicalRedirects(unittest.TestCase):
             ("/", "https://foolmoon.lol/"),
             ("/tarot", "https://foolmoon.lol/tarot"),
             ("/tarot/the-fool", "https://foolmoon.lol/tarot/the-fool"),
+            ("/en/tarot", "https://foolmoon.lol/en/tarot"),
+            ("/en/tarot/the-fool", "https://foolmoon.lol/en/tarot/the-fool"),
             ("/index.html", "https://foolmoon.lol/"),
             ("/tarot/?x=1", "https://foolmoon.lol/tarot?x=1"),
             ("/sitemap.xml", "https://foolmoon.lol/sitemap.xml"),
@@ -141,6 +145,12 @@ class CanonicalRedirects(unittest.TestCase):
         status, location, _, _ = self._req("/tarot/the-fool/")
         self.assertEqual(status, 301)
         self.assertEqual(location, "/tarot/the-fool")
+        status, location, _, _ = self._req("/en/tarot/")
+        self.assertEqual(status, 301)
+        self.assertEqual(location, "/en/tarot")
+        status, location, _, _ = self._req("/en/tarot/the-fool/")
+        self.assertEqual(status, 301)
+        self.assertEqual(location, "/en/tarot/the-fool")
         # Root must not redirect.
         status, _, ctype, body = self._req("/")
         self.assertEqual(status, 200)
@@ -235,7 +245,7 @@ class CacheHeaders(unittest.TestCase):
             "/tarot/major-00.webp?v=3",
             "/tarot/major-00-thumb.webp?v=1",
             "/og-image.jpg",
-            "/meanings.css?v=05c85a878e",
+            "/meanings.css?v=197a07dbd4",
             "/favicon.svg",
         ):
             r = self._get(path)
