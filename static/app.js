@@ -676,6 +676,7 @@ function applyLang() {
   });
   document.getElementById("lang-th").classList.toggle("is-on", state.lang === "th");
   document.getElementById("lang-en").classList.toggle("is-on", state.lang === "en");
+  syncMeaningsLinks();
   renderBalance();
   renderPricing();
   renderOwn();
@@ -686,6 +687,13 @@ function applyLang() {
   renderAccountButton();
   const accModal = document.getElementById("account-modal");
   if (accModal && !accModal.hidden) renderAccountModal();
+}
+
+function syncMeaningsLinks() {
+  const prefix = state.lang === "en" ? "/en" : "";
+  document.querySelectorAll("[data-meanings]").forEach((el) => {
+    el.setAttribute("href", prefix + "/tarot");
+  });
 }
 
 function setLang(lang) {
@@ -786,7 +794,7 @@ function renderTarot(tarot) {
       const nameHtml = oracleCard
         ? escapeHtml(name)
         : slug
-        ? `<a class="tcard-link" href="/tarot/${escapeHtml(slug)}" target="_blank" rel="noopener">${escapeHtml(name)}</a>`
+        ? `<a class="tcard-link" href="${state.lang === "en" ? "/en" : ""}/tarot/${escapeHtml(slug)}" target="_blank" rel="noopener">${escapeHtml(name)}</a>`
         : escapeHtml(name);
       const pos = (c.category === "christmas")
         ? ""
