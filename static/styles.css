@@ -15,6 +15,8 @@
   --font-display: "Cinzel", "Noto Serif Thai", serif;
   --font-serif: "Cormorant Garamond", "Noto Serif Thai", serif;
   --font-sans: "Noto Sans Thai", "Cormorant Garamond", sans-serif;
+  --font-en-sans: "Source Sans 3", "Noto Sans Thai", sans-serif;
+  --font-en-serif: "Lora", Georgia, serif;
   --lavender: #d9c8ff;
   --pink: #f5a3d0;
   --plum: #6b3fa0;
@@ -90,9 +92,11 @@ body[data-lang="en"] .modal-card h3 {
   color: var(--gold-soft);
 }
 body[data-lang="en"] .brand strong {
-  font-size: 0.98rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-family: var(--font-en-serif);
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 .brand small {
   display: block;
@@ -238,8 +242,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 6vw 4rem; }
   color: var(--gold-soft);
 }
 body[data-lang="en"] .ad-heading {
-  font-family: var(--font-display);
-  letter-spacing: 0.04em;
+  font-family: var(--font-en-serif);
+  letter-spacing: 0.01em;
 }
 .ad-line {
   margin: 0.15rem 0 0;
@@ -429,7 +433,7 @@ input:focus, textarea:focus {
   color: #f4ecdc;
   white-space: pre-wrap;
 }
-body[data-lang="en"] .reading-body { font-family: var(--font-serif); font-size: 1.18rem; }
+body[data-lang="en"] .reading-body { font-family: var(--font-en-sans); font-size: 1.05rem; line-height: 1.7; }
 .source { margin: 1rem 0 0; color: var(--muted); font-size: 0.8rem; }
 
 .premium { position: relative; overflow: hidden; }
@@ -668,7 +672,7 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
   background: linear-gradient(90deg, var(--lavender), #fbd3ea 45%, var(--gold-soft));
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-body[data-lang="en"] .pricing h2 { font-family: var(--font-display); letter-spacing: 0.06em; }
+body[data-lang="en"] .pricing h2 { font-family: var(--font-en-serif); letter-spacing: 0.01em; }
 .pricing-lede { max-width: 40rem; margin: 0 auto 2rem; color: var(--lilac); }
 
 .price-grid {
@@ -1329,6 +1333,39 @@ input[type="search"].own-search { width: 100%; border-radius: 12px; border: 1px 
   line-height: 1.7;
 }
 
+/* English copy: Source Sans for UI and body, Lora for headings. Thai keeps Noto. */
+body[data-lang="en"] {
+  font-family: var(--font-en-sans);
+}
+body[data-lang="en"] .hero h1,
+body[data-lang="en"] .form-panel h2,
+body[data-lang="en"] .reading-card h3,
+body[data-lang="en"] .lock-title,
+body[data-lang="en"] .modal-card h3,
+body[data-lang="en"] .faq h2,
+body[data-lang="en"] .pick-title,
+body[data-lang="en"] .badge b {
+  font-family: var(--font-en-serif);
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+body[data-lang="en"] .btn,
+body[data-lang="en"] button,
+body[data-lang="en"] input,
+body[data-lang="en"] textarea,
+body[data-lang="en"] .lang-btn,
+body[data-lang="en"] .lede,
+body[data-lang="en"] .blurred,
+body[data-lang="en"] label,
+body[data-lang="en"] .faq summary,
+body[data-lang="en"] .faq details p {
+  font-family: var(--font-en-sans);
+}
+.legal [lang="en"] { font-family: var(--font-en-sans); }
+.legal [lang="en"] h2,
+.legal [lang="en"] h3 { font-family: var(--font-en-serif); letter-spacing: 0; }
+.lede[lang="en"] { font-family: var(--font-en-sans); }
+
 /* ---- small phones: keep the header inside the screen (logged in or out) ---- */
 @media (max-width: 720px) {
   .meanings-nav { display: none; }
@@ -1343,7 +1380,7 @@ input[type="search"].own-search { width: 100%; border-radius: 12px; border: 1px 
   .brand { gap: 0.45rem; min-width: 0; flex: 0 1 auto; }
   .brand > span:last-child { min-width: 0; }
   .brand strong { font-size: 1.02rem; letter-spacing: 0.02em; white-space: nowrap; }
-  body[data-lang="en"] .brand strong { font-size: 0.82rem; letter-spacing: 0.08em; white-space: normal; line-height: 1.45; }
+  body[data-lang="en"] .brand strong { font-size: 0.9rem; letter-spacing: 0; white-space: nowrap; line-height: 1.2; }
   .brand small { font-size: 0.7rem; white-space: nowrap; }
   .sigil { width: 2rem; height: 2rem; }
   .top-actions { gap: 0.3rem; min-width: 0; flex: 0 1 auto; }
@@ -1353,6 +1390,18 @@ input[type="search"].own-search { width: 100%; border-radius: 12px; border: 1px 
   .lang-btn { padding: 0.38rem 0.5rem; font-size: 0.78rem; }
   .lang-globe { padding: 0 0.05rem 0 0.4rem; }
   .lang-globe svg { width: 12px; height: 12px; }
+}
+@media (max-width: 430px) {
+  body[data-lang="en"] .top { padding-left: 0.5rem; padding-right: 0.5rem; gap: 0.3rem; }
+  body[data-lang="en"] .sigil { width: 1.6rem; height: 1.6rem; }
+  body[data-lang="en"] .brand { gap: 0.3rem; }
+  body[data-lang="en"] .brand strong { font-size: 0.84rem; letter-spacing: 0; white-space: nowrap; line-height: 1.2; }
+  body[data-lang="en"] .brand small { display: none; }
+  body[data-lang="en"] .lang { flex: 0 0 auto; }
+  body[data-lang="en"] .lang-globe { display: none; }
+  body[data-lang="en"] .lang-btn { padding: 0.3rem 0.42rem; }
+  body[data-lang="en"] .balance-label { display: none; }
+  body[data-lang="en"] .account-btn { max-width: none; padding: 0.3rem 0.45rem; }
 }
 @media (max-width: 380px) {
   .account-ico { display: none; }

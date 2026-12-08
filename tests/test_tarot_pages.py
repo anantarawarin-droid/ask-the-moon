@@ -277,6 +277,11 @@ class EnglishPagesOverHttp(unittest.TestCase):
         self.assertIn("Pentacles", html)
         self.assertIn('class="m-lang"', html)
         self.assertIn('data-set-lang="en"', html)
+        self.assertIn("Source+Sans+3", html)
+        self.assertIn("family=Lora", html)
+        self.assertIn('class="m-ask-full">Ask the cards</span>', html)
+        self.assertIn('class="m-ask-short">Ask</span>', html)
+        self.assertIn('class="lang-en"', html)
         self.assertEqual(len(set(re.findall(r'href="/en/tarot/([a-z0-9-]+)"', html))), 78)
         self.assertNotIn("ความหมายไพ่ทาโรต์และไพ่ยิปซี", html)
         # Thai URLs stay the indexed default and keep their own canonical.
@@ -285,6 +290,8 @@ class EnglishPagesOverHttp(unittest.TestCase):
         self.assertIn('<link rel="canonical" href="https://foolmoon.lol/tarot" />', thai)
         self.assertIn('<link rel="alternate" hreflang="en" href="https://foolmoon.lol/en/tarot" />', thai)
         self.assertIn("สำรับเดียวกันทั้ง 78 ใบ", thai)
+        self.assertIn(">ถามไพ่</a>", thai)
+        self.assertNotIn("m-ask-short", thai)
 
     def test_english_card_page(self):
         status, ctype, body = self._req("/en/tarot/the-fool")
