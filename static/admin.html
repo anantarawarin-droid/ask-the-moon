@@ -107,6 +107,14 @@
       </table>
       <p class="err" id="panel-err" hidden></p>
     </div>
+    <div class="card" id="reviews-card" style="margin-top:1rem">
+      <h3 style="margin:0 0 .4rem">รีวิวรับ 3 เครดิต · Review credits <small id="review-count" style="color:var(--muted)"></small></h3>
+      <p class="sub" style="margin:0 0 .6rem">ตรวจว่าโพสต์สาธารณะและมีลิงก์ foolmoon.lol แล้วกดอนุมัติ · ได้ 3 เครดิต ซ้ำไม่ได้</p>
+      <table>
+        <thead><tr><th>บัญชี</th><th>ลิงก์</th><th>เวลา (เวลาไทย)</th><th></th></tr></thead>
+        <tbody id="review-rows"></tbody>
+      </table>
+    </div>
     <div class="card" id="streak-card" style="margin-top:1rem">
       <h3 style="margin:0 0 .4rem">เครดิตจากสตรีค 7 วัน · Streak credits <small id="streak-count" style="color:var(--muted)"></small></h3>
       <p class="sub" style="margin:0 0 .6rem">ให้ 1 เครดิตเมื่อเช็คอินครบ 7 วันติดต่อกัน (เวลาไทย) ซ้ำในวันเดียวกันไม่ได้ เครดิตเข้ากระเป๋าเดียวกับที่ซื้อ</p>
@@ -263,6 +271,27 @@
     }
   }
 
+  async function loadReviews() {
+    try {
+      const data = await call("/api/admin/reviews?status=pending");
+      const items = data.reviews || [];
+      $("review-count").textContent = `(${items.length})`;
+      $("review-rows").innerHTML = items.map((r) => `
+        <tr>
+          <td><b class="uname">${esc(r.email || r.username || "—")}</b></td>
+          <td><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a></td>
+          <td data-label="เวลา">${esc(fmt(r.createdAt))}</td>
+          <td class="row">
+            <button class="ok mini" data-review="${esc(r.id)}" data-review-act="approve">อนุมัติ</button>
+            <button class="no mini" data-review="${esc(r.id)}" data-review-act="reject">ปฏิเสธ</button>
+          </td>
+        </tr>`).join("") || `<tr><td colspan="4" class="empty">ไม่มีรีวิวรอตรวจ</td></tr>`;
+    } catch (err) {
+      $("review-count").textContent = "";
+      $("review-rows").innerHTML = `<tr><td colspan="4" class="err">โหลดไม่สำเร็จ: ${esc(err.message)}</td></tr>`;
+    }
+  }
+
   async function loadUsers() {
     const data = await call("/api/admin/users");
     googleMode = data.mode === "google";
@@ -287,6 +316,7 @@
     loadUsers().catch(() => {});
     loadFeedback().catch(() => {});
     loadStreakGrants().catch(() => {});
+    loadReviews().catch(() => {});
     const seq = ++loadSeq;
     $("panel-err").hidden = true;
     const data = await call("/api/admin/orders" + (status ? "?status=" + status : ""));
@@ -346,6 +376,19 @@
     if (armed) { armed.btn.classList.remove("armed"); armed.btn.textContent = armed.label; clearTimeout(armed.timer); }
     armed = null;
   }
+  $("review-rows").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-review-act]");
+    if (!b || b.disabled) return;
+    b.disabled = true;
+    try {
+      await call(`/api/admin/reviews/${b.dataset.review}/${b.dataset.reviewAct}`, "POST", {});
+      notice(b.dataset.reviewAct === "approve" ? "เติม 3 เครดิตแล้ว" : "ปฏิเสธรีวิวแล้ว", "ok");
+      await loadReviews();
+    } catch (err) {
+      b.disabled = false;
+      notice(err.message, "bad");
+    }
+  });
   $("rows").addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-act]");
     if (!b || b.disabled) return;
