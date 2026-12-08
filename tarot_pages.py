@@ -248,7 +248,11 @@ def _head(title: str, desc: str, path: str, image: str, ld: list[dict[str, Any]]
     alt_locale = "th_TH" if lang == "en" else "en_US"
     site_name = "Ask the Moon · foolmoon.lol" if lang == "en" else "ถามจันทร์ · foolmoon.lol"
     brand = "Ask the Moon" if lang == "en" else "ถามจันทร์"
-    ask = "Ask the cards" if lang == "en" else "ถามไพ่"
+    # Phones use the short label so the pill stays one line and the same height as the language toggle.
+    if lang == "en":
+        ask_html = '<span class="m-ask-full">Ask the cards</span><span class="m-ask-short">Ask</span>'
+    else:
+        ask_html = "ถามไพ่"
     ask_href = "/?lang=en#oracle" if lang == "en" else "/#oracle"
     body = ' class="lang-en"' if lang == "en" else ""
     return f"""<!DOCTYPE html>
@@ -277,7 +281,7 @@ def _head(title: str, desc: str, path: str, image: str, ld: list[dict[str, Any]]
   <meta name="twitter:image" content="{SITE}{image}" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Cormorant+Garamond:wght@500;600&family=Noto+Sans+Thai:wght@400;500;600;700&family=Noto+Serif+Thai:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Cinzel:wght@400;600&family=Cormorant+Garamond:wght@500;600&family=Noto+Sans+Thai:wght@400;500;600;700&family=Noto+Serif+Thai:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/meanings.css?v={_asset_v('meanings.css')}" />
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -290,7 +294,7 @@ def _head(title: str, desc: str, path: str, image: str, ld: list[dict[str, Any]]
     <a class="m-brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34" /> <span>{brand}</span> <small>foolmoon.lol</small></a>
     <div class="m-tools">
       {_lang_switch(lang, th_path, en_path)}
-      <a class="m-ask" href="{ask_href}">{ask}</a>
+      <a class="m-ask" href="{ask_href}">{ask_html}</a>
     </div>
   </header>
   <main class="m-main">

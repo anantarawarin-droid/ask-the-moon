@@ -16,11 +16,23 @@ a { color:var(--gold-soft); }
 .m-lang { display:inline-flex; border:1px solid rgba(212,175,55,.55); border-radius:999px; overflow:hidden; background:rgba(10,6,20,.55); }
 .m-lang-btn { text-decoration:none; color:var(--lilac); padding:.38rem .75rem; font:600 .82rem "Noto Sans Thai", sans-serif; }
 .m-lang-btn.is-on { background:linear-gradient(180deg,#d4af37,#a4842a); color:#1a1004; }
-body.lang-en { font-family:"Cormorant Garamond", "Noto Sans Thai", serif; font-size:1.15rem; }
-body.lang-en h1, body.lang-en h2, body.lang-en h3, body.lang-en .m-brand span, body.lang-en .m-cta-title {
-  font-family:"Cinzel", "Noto Serif Thai", serif; letter-spacing:.03em;
+body.lang-en {
+  font-family:"Source Sans 3", "Noto Sans Thai", sans-serif;
+  font-size:1.0625rem;
+  line-height:1.65;
 }
-body.lang-en .m-grid b { font-family:"Cormorant Garamond", serif; font-size:1.05rem; }
+body.lang-en h1, body.lang-en h2, body.lang-en h3, body.lang-en .m-cta-title,
+body.lang-en .m-brand span, body.lang-en .m-grid b {
+  font-family:"Lora", Georgia, serif;
+  font-weight:600;
+  letter-spacing:0;
+}
+body.lang-en .m-grid b { font-size:0.98rem; line-height:1.35; }
+body.lang-en .m-brand small {
+  font-family:"Source Sans 3", "Noto Sans Thai", sans-serif;
+  font-size:0.78rem;
+  letter-spacing:0.01em;
+}
 .m-ask { padding:.45rem 1.1rem; font-size:.92rem; }
 .m-btn { padding:.85rem 1.6rem; font-size:1.02rem; margin-top:.4rem; }
 .m-main { max-width:62rem; margin:0 auto; padding:0 5vw 2rem; }
@@ -82,4 +94,58 @@ h3 { font-size:1.08rem; margin:0 0 .35rem; }
 .m-en { color:var(--muted); font-size:.95rem; }
 @media (max-width:560px) {
   .m-oracle { grid-template-columns:5.6rem 1fr; gap:.75rem .85rem; padding:.85rem .8rem; }
+}
+
+/* English header: the CTA matches the language toggle (one line, same height and type size). */
+body.lang-en .m-top { flex-wrap:nowrap; align-items:center; }
+body.lang-en .m-brand { min-width:0; }
+body.lang-en .m-brand span { font-size:1.05rem; line-height:1.2; white-space:nowrap; }
+body.lang-en .m-tools { flex:0 0 auto; align-items:center; gap:0.45rem; }
+body.lang-en .m-lang {
+  flex:0 0 auto;
+  display:inline-flex;
+  align-items:stretch;
+  height:1.85rem;
+  min-width:max-content;
+}
+body.lang-en .m-lang-btn,
+body.lang-en .m-ask {
+  font:600 0.8125rem/1 "Source Sans 3", "Noto Sans Thai", sans-serif;
+  white-space:nowrap;
+  box-sizing:border-box;
+}
+body.lang-en .m-lang-btn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  height:auto;
+  align-self:stretch;
+  padding:0 0.65rem;
+  flex:0 0 auto;
+}
+body.lang-en .m-ask {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  height:1.85rem;
+  width:auto;
+  padding:0 0.75rem;
+  flex:0 0 auto;
+}
+body.lang-en .m-ask-short { display:none; }
+@media (max-width:430px) {
+  body.lang-en .m-top { gap:0.4rem; padding:0.6rem 0.55rem; }
+  body.lang-en .m-brand { gap:0.35rem; flex:1 1 auto; }
+  body.lang-en .m-brand img { width:28px; height:28px; }
+  body.lang-en .m-brand span { font-size:0.95rem; }
+  body.lang-en .m-brand small { display:none; }
+  body.lang-en .m-tools { gap:0.35rem; }
+  body.lang-en .m-lang,
+  body.lang-en .m-ask { height:1.75rem; }
+  body.lang-en .m-lang-btn,
+  body.lang-en .m-ask { font-size:0.75rem; }
+  body.lang-en .m-lang-btn { padding:0 0.5rem; }
+  body.lang-en .m-ask { padding:0 0.62rem; }
+  body.lang-en .m-ask-full { display:none; }
+  body.lang-en .m-ask-short { display:inline; }
 }
