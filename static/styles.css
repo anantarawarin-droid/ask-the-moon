@@ -1403,6 +1403,8 @@ body[data-lang="en"] .faq details p {
   .top-actions { gap: 0.25rem; }
 }
 
+html[data-daily-hidden] #daily,
+.daily.is-hidden { display: none; }
 .daily { max-width: 26rem; margin: 0.15rem auto 0.65rem; }
 .daily-panel { padding: 0.65rem 0.75rem 0.6rem; text-align: center; }
 .daily-kicker {
@@ -1506,3 +1508,102 @@ body[data-lang="en"] .daily-panel h2 {
 .streak-note { margin: 0; color: var(--muted); font-size: 0.75rem; line-height: 1.35; }
 .streak-note.is-grant { color: var(--gold-soft); }
 #daily-error { margin: 0.35rem 0 0; font-size: 0.78rem; }
+
+.daily-bar { display: none; }
+.daily.is-drawn .daily-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  height: 42px;
+  padding: 0 0.1rem 0 0.4rem;
+}
+.daily.is-drawn .daily-panel { padding: 0 0 0.5rem; }
+.daily.is-drawn:not(.is-open) .daily-panel {
+  padding: 0;
+  height: 44px;
+  overflow: hidden;
+}
+.daily.is-drawn:not(.is-open) .daily-intro,
+.daily.is-drawn:not(.is-open) #daily-detail { display: none; }
+.daily.is-drawn.is-open .daily-intro { display: none; }
+.daily.is-drawn.is-open .daily-bar {
+  border-bottom: 1px solid rgba(212, 175, 55, 0.18);
+}
+.daily-bar-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.daily-thumb {
+  width: 18px;
+  height: 26px;
+  object-fit: cover;
+  border-radius: 3px;
+  flex: 0 0 auto;
+  background: #f4ead2;
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.65);
+}
+.daily-thumb.is-reversed { transform: rotate(180deg); }
+.daily-bar-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--gold-soft);
+  font-size: 0.82rem;
+  line-height: 1.2;
+}
+.daily-bar-rev {
+  flex: 0 0 auto;
+  color: var(--pink);
+  font-size: 0.62rem;
+  line-height: 1.2;
+  padding: 0 0.32rem;
+  border: 1px solid rgba(245, 163, 208, 0.45);
+  border-radius: 999px;
+}
+.daily-bar-streak {
+  flex: 0 0 auto;
+  color: var(--gold);
+  font-size: 0.75rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.daily-hide {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(183, 168, 201, 0.85);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.daily-hide:hover,
+.daily-hide:focus-visible {
+  color: var(--gold-soft);
+  outline: 1px solid rgba(212, 175, 55, 0.45);
+  outline-offset: 1px;
+}
+.daily-bar-main:focus-visible {
+  outline: 1px solid rgba(212, 175, 55, 0.55);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
