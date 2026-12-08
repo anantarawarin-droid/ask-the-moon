@@ -72,6 +72,37 @@ class Deck(unittest.TestCase):
         self.assertEqual(orient, {True, False})
         self.assertGreater(len(seen), 70)
 
+    def test_reversed_chance_is_one_in_five(self):
+        self.assertEqual(tarot.REVERSED_CHANCE, 0.20)
+
+        class Scripted:
+            def __init__(self, rolls):
+                self._rolls = list(rolls)
+
+            def random(self):
+                return self._rolls.pop(0)
+
+            def sample(self, deck, count):
+                return list(deck[:count])
+
+        scripted = Scripted([0.0, 0.199999, 0.20, 0.5, 0.99, 0.19])
+        self.assertEqual(
+            [tarot.is_reversed(scripted) for _ in range(3)],
+            [True, True, False],
+        )
+        with mock.patch.object(tarot, "_RNG", scripted):
+            drawn = tarot.draw(3)
+        self.assertEqual([c["reversed"] for c in drawn], [False, False, True])
+        self.assertEqual([c["id"] for c in drawn], [c["id"] for c in tarot.DECK[:3]])
+
+        flips = [tarot.is_reversed() for _ in range(6000)]
+        rate = sum(flips) / len(flips)
+        self.assertGreater(rate, 0.16)
+        self.assertLess(rate, 0.24)
+        # The deck itself is not tilted toward gloomy cards: every id can still appear.
+        seen = {c["id"] for _ in range(40) for c in tarot.draw(5)}
+        self.assertGreater(len(seen), 60)
+
 
 class Reading(unittest.TestCase):
     def test_fallback_includes_cards(self):

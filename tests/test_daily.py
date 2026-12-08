@@ -1,10 +1,12 @@
 """Daily card (one per Bangkok day) and the 7-day check-in credit."""
 
+import secrets
 import sys
 import threading
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -119,6 +121,21 @@ class DailyCopy(unittest.TestCase):
         self.assertIn(".daily.is-drawn:not(.is-open) .daily-panel", css)
         self.assertIn("height: 42px", css)
         self.assertIn("text-overflow: ellipsis", css)
+
+    def test_daily_draw_uses_the_shared_reversed_chance(self):
+        self.assertEqual(tarot.REVERSED_CHANCE, 0.20)
+        with mock.patch.object(tarot, "is_reversed", return_value=True) as flipped:
+            card_id, reversed_ = daily.draw_one()
+        self.assertTrue(reversed_)
+        self.assertIn(card_id, tarot.BY_ID)
+        self.assertIsInstance(flipped.call_args.args[0], secrets.SystemRandom)
+        flips = []
+        for _ in range(4000):
+            _, rev = daily.draw_one()
+            flips.append(rev)
+        rate = sum(flips) / len(flips)
+        self.assertGreater(rate, 0.16)
+        self.assertLess(rate, 0.24)
 
 
 class DailyCard(unittest.TestCase):

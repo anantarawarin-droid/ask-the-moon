@@ -240,6 +240,15 @@ DECK: list[dict[str, Any]] = _build_deck()
 BY_ID = {c["id"]: c for c in DECK}
 _RNG = secrets.SystemRandom()
 
+# About one card in five is reversed. Which card is drawn stays uniform across the deck.
+REVERSED_CHANCE = 0.20
+
+
+def is_reversed(rng: secrets.SystemRandom | None = None) -> bool:
+    """Whether a randomly drawn card is reversed. Identity is chosen separately."""
+    rng = rng or _RNG
+    return rng.random() < REVERSED_CHANCE
+
 
 IMAGE_VERSION = "3"  # bump when the card art changes, so browsers fetch the new files
 THUMB_VERSION = "1"  # bump when the thumbnail files are regenerated
@@ -255,10 +264,10 @@ def thumb_path(card_id: str) -> str:
 
 
 def draw(count: int = DRAW_COUNT) -> list[dict[str, Any]]:
-    """Draw distinct cards with OS randomness; each is upright or reversed. No positions."""
+    """Draw distinct cards with OS randomness. About one in five is reversed. No positions."""
     out = []
     for card in _RNG.sample(DECK, count):
-        reversed_ = secrets.randbelow(2) == 1
+        reversed_ = is_reversed(_RNG)
         out.append({
             "id": card["id"],
             "nameEn": card["nameEn"],
@@ -344,8 +353,8 @@ def card_score(card: dict[str, Any]) -> float:
 
     Every card's reversed score is the exact mirror of its upright score
     (a reversed hard card is relief, a reversed bright card is a setback), so
-    with a fair 50/50 orientation the verdicts are symmetric by construction:
-    P(yes) == P(no) and P(likely) == P(unlikely). Major Arcana weigh a little more.
+    a fair 50/50 orientation would make P(yes) == P(no). The live draw uses
+    REVERSED_CHANCE instead, so a random reading leans positive. Major Arcana weigh a little more.
     """
     cid = card["id"]
     if cid in STRONG_CHALLENGING:
