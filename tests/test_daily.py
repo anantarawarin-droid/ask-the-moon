@@ -89,6 +89,31 @@ class DailyCopy(unittest.TestCase):
         self.assertIn("/api/admin/streak-grants", ADMIN)
         self.assertIn("เครดิตจากสตรีค", ADMIN)
 
+    def test_drawn_card_collapses_and_can_be_hidden_for_the_day(self):
+        self.assertIn('id="daily-bar"', HTML)
+        self.assertIn('id="daily-toggle"', HTML)
+        self.assertIn('id="daily-hide"', HTML)
+        self.assertIn('aria-expanded="false"', HTML)
+        self.assertIn("moon-daily-hidden", HTML)
+        self.assertIn("Asia/Bangkok", HTML)
+        for needle in (
+            "moon-daily-hidden",
+            "dailyHiddenToday",
+            "hideDailyForToday",
+            "state.dailyExpanded",
+            "ไพ่วันนี้:",
+            "Today's card:",
+            "is-drawn",
+            "is-open",
+            "is-hidden",
+            "daily-bar-streak",
+        ):
+            self.assertIn(needle, JS, needle)
+        css = (Path(__file__).resolve().parents[1] / "static" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn(".daily.is-drawn:not(.is-open) .daily-panel", css)
+        self.assertIn("height: 42px", css)
+        self.assertIn("text-overflow: ellipsis", css)
+
 
 class DailyCard(unittest.TestCase):
     make = staticmethod(tc.json_service)

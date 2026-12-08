@@ -33,6 +33,14 @@
   <script>
     (function () {
       try {
+        var bkk = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit",
+        }).format(new Date());
+        if (localStorage.getItem("moon-daily-hidden") === bkk) {
+          document.documentElement.setAttribute("data-daily-hidden", "1");
+        }
+      } catch (e) {}
+      try {
         var saved = localStorage.getItem("duang-lang");
         if (saved === "en" || saved === "th") {
           if (saved === "en") document.documentElement.setAttribute("data-boot-lang", "en");
@@ -127,16 +135,29 @@
 
     <section class="daily" id="daily" aria-labelledby="daily-title">
       <div class="panel daily-panel">
-        <p class="daily-kicker" data-i18n="dailyKicker">ฟรีทุกวัน</p>
-        <h2 id="daily-title" data-i18n="dailyTitle">ไพ่ประจำวัน</h2>
-        <p class="daily-lede" data-i18n="dailyLede">ฟรีวันละ 1 ใบ · วันเดียวกันได้ใบเดิม</p>
-        <div id="daily-slot">
-          <div class="daily-actions">
-            <button type="button" class="btn gold" id="daily-draw" data-i18n="dailyDraw">เปิดไพ่ประจำวัน</button>
-          </div>
+        <div class="daily-bar" id="daily-bar" hidden>
+          <button type="button" class="daily-bar-main" id="daily-toggle" aria-expanded="false" aria-controls="daily-detail">
+            <img class="daily-thumb" id="daily-thumb" alt="" width="18" height="28" />
+            <span class="daily-bar-label" id="daily-bar-label"></span>
+            <span class="daily-bar-rev" id="daily-bar-rev" hidden></span>
+            <span class="daily-bar-streak" id="daily-bar-streak" hidden></span>
+          </button>
+          <button type="button" class="daily-hide" id="daily-hide" aria-label="ซ่อนไพ่ประจำวัน">✕</button>
         </div>
-        <p class="form-error" id="daily-error" hidden></p>
-        <div class="streak" id="streak" aria-live="polite"></div>
+        <div class="daily-intro" id="daily-intro">
+          <p class="daily-kicker" data-i18n="dailyKicker">ฟรีทุกวัน</p>
+          <h2 id="daily-title" data-i18n="dailyTitle">ไพ่ประจำวัน</h2>
+          <p class="daily-lede" data-i18n="dailyLede">ฟรีวันละ 1 ใบ · วันเดียวกันได้ใบเดิม</p>
+        </div>
+        <div id="daily-detail">
+          <div id="daily-slot">
+            <div class="daily-actions">
+              <button type="button" class="btn gold" id="daily-draw" data-i18n="dailyDraw">เปิดไพ่ประจำวัน</button>
+            </div>
+          </div>
+          <p class="form-error" id="daily-error" hidden></p>
+          <div class="streak" id="streak" aria-live="polite"></div>
+        </div>
       </div>
     </section>
 

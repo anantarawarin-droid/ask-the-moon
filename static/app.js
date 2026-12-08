@@ -292,6 +292,8 @@ const I18N = {
     dailyError: "เปิดไพ่ไม่สำเร็จ ลองอีกครั้งนะคะ",
     dailyRate: "เปิดไพ่ถี่เกินไป รอสักครู่แล้วลองใหม่นะคะ",
     dailyFor: (day) => `สำหรับวันที่ ${day}`,
+    dailyBar: (name) => `ไพ่วันนี้: ${name}`,
+    dailyHide: "ซ่อนไพ่ประจำวัน",
     streakTitle: "เช็คอิน 7 วัน",
     streakSignedOut: "เข้าสู่ระบบแล้วเปิดทุกวัน · ครบ 7 วันรับ 1 เครดิต",
     streakGrant: "ครบ 7 วัน · ได้ 1 เครดิต",
@@ -593,6 +595,8 @@ const I18N = {
     dailyError: "Couldn't draw a card. Please try again.",
     dailyRate: "That's a little too often. Please wait a moment and try again.",
     dailyFor: (day) => `For ${day}`,
+    dailyBar: (name) => `Today's card: ${name}`,
+    dailyHide: "Hide today's card",
     streakTitle: "7-day check-in",
     streakSignedOut: "Sign in and open it daily. 7 days adds 1 credit.",
     streakGrant: "7 days complete · 1 credit added",
@@ -2832,23 +2836,98 @@ function renderStreak(streak) {
     <p class="streak-note${streak && streak.grantedToday ? " is-grant" : ""}">${escapeHtml(note)}</p>`;
 }
 
+function bangkokTodayKey() {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(new Date());
+  } catch (_) {
+    return "";
+  }
+}
+
+function dailyHiddenToday(serverDay) {
+  let stored = "";
+  try { stored = localStorage.getItem("moon-daily-hidden") || ""; } catch (_) { return false; }
+  if (!stored) return false;
+  if (serverDay && stored === serverDay) return true;
+  return stored === bangkokTodayKey();
+}
+
+function hideDailyForToday(serverDay) {
+  const day = serverDay || bangkokTodayKey();
+  try { if (day) localStorage.setItem("moon-daily-hidden", day); } catch (_) { /* still hide this view */ }
+  document.documentElement.setAttribute("data-daily-hidden", "1");
+  const root = document.getElementById("daily");
+  if (root) root.classList.add("is-hidden");
+}
+
+function dailyCardName(card) {
+  if (!card) return "";
+  if (state.lang === "th") return String(card.nameTh || "").replace(/\s*\(.*\)$/, "");
+  return card.nameEn || "";
+}
+
+function fillDailyBar(card, streak) {
+  const dict = t();
+  const bar = document.getElementById("daily-bar");
+  const label = document.getElementById("daily-bar-label");
+  const thumb = document.getElementById("daily-thumb");
+  const rev = document.getElementById("daily-bar-rev");
+  const streakEl = document.getElementById("daily-bar-streak");
+  const toggle = document.getElementById("daily-toggle");
+  const hide = document.getElementById("daily-hide");
+  if (!bar || !card) return;
+  bar.hidden = false;
+  const name = dailyCardName(card);
+  const text = dict.dailyBar(name);
+  if (label) label.textContent = text;
+  if (thumb) {
+    thumb.src = card.image || "";
+    thumb.classList.toggle("is-reversed", !!card.reversed);
+  }
+  if (rev) {
+    rev.hidden = !card.reversed;
+    rev.textContent = card.reversed ? dict.dailyReversed : "";
+  }
+  const showStreak = Boolean(streak && streak.signedIn);
+  if (streakEl) {
+    streakEl.hidden = !showStreak;
+    streakEl.textContent = showStreak ? `${streak.filled || 0}/${streak.goal || 7}` : "";
+  }
+  if (toggle) {
+    toggle.setAttribute("aria-expanded", state.dailyExpanded ? "true" : "false");
+    toggle.setAttribute("aria-label", text);
+  }
+  if (hide) hide.setAttribute("aria-label", dict.dailyHide);
+}
+
 function renderDaily() {
   const slot = document.getElementById("daily-slot");
-  if (!slot) return;
+  const root = document.getElementById("daily");
+  if (!slot || !root) return;
   const data = state.daily;
   const dict = t();
-  if (!data || !data.drawn || !data.card) {
+  const drawn = Boolean(data && data.drawn && data.card);
+  const hidden = dailyHiddenToday(data && data.day);
+  root.classList.toggle("is-hidden", hidden);
+  root.classList.toggle("is-drawn", drawn);
+  root.classList.toggle("is-open", drawn && !!state.dailyExpanded);
+  if (hidden) document.documentElement.setAttribute("data-daily-hidden", "1");
+  const bar = document.getElementById("daily-bar");
+  if (!drawn) {
+    if (bar) bar.hidden = true;
     slot.innerHTML = `<div class="daily-actions"><button type="button" class="btn gold" id="daily-draw">${escapeHtml(dict.dailyDraw)}</button></div>`;
     renderStreak(data && data.streak);
     return;
   }
+  fillDailyBar(data.card, data.streak);
   const err = document.getElementById("daily-error");
   if (err) err.hidden = true;
-  const th = state.lang === "th";
   const card = data.card;
-  const name = th ? String(card.nameTh || "").replace(/\s*\(.*\)$/, "") : card.nameEn;
-  const sub = th ? card.nameEn : String(card.nameTh || "").replace(/\s*\(.*\)$/, "");
-  const msg = data.message ? (th ? data.message.th : data.message.en) : "";
+  const name = dailyCardName(card);
+  const sub = state.lang === "th" ? card.nameEn : String(card.nameTh || "").replace(/\s*\(.*\)$/, "");
+  const msg = data.message ? (state.lang === "th" ? data.message.th : data.message.en) : "";
   const slug = cardMeaningSlug(card);
   const href = `${state.lang === "en" ? "/en" : ""}/tarot/${slug}`;
   const orient = card.reversed ? dict.dailyReversed : dict.dailyUpright;
@@ -2910,6 +2989,7 @@ async function drawDaily() {
     }
     state.daily = data;
     applyDailyBalance(data);
+    state.dailyExpanded = true;
     if (data.granted) toast(t().streakGrant);
     renderDaily();
   } catch (_) {
@@ -2925,7 +3005,20 @@ function setupDaily() {
   const root = document.getElementById("daily");
   if (!root) return;
   root.addEventListener("click", (event) => {
-    if (event.target.closest("#daily-draw")) drawDaily();
+    if (event.target.closest("#daily-hide")) {
+      event.preventDefault();
+      hideDailyForToday(state.daily && state.daily.day);
+      return;
+    }
+    if (event.target.closest("#daily-draw")) {
+      drawDaily();
+      return;
+    }
+    if (event.target.closest("a")) return;
+    if (event.target.closest("#daily-toggle")) {
+      state.dailyExpanded = !state.dailyExpanded;
+      renderDaily();
+    }
   });
 }
 
