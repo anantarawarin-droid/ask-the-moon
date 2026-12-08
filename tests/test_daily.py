@@ -107,8 +107,14 @@ class DailyCopy(unittest.TestCase):
             "is-open",
             "is-hidden",
             "daily-bar-streak",
+            "revealDaily",
+            "linkPointsAtDaily",
+            'localStorage.removeItem("moon-daily-hidden")',
+            'location.hash === "#daily"',
+            'scrollIntoView({ behavior: "smooth", block: "start" })',
         ):
             self.assertIn(needle, JS, needle)
+        self.assertIn('location.hash === "#daily"', HTML)
         css = (Path(__file__).resolve().parents[1] / "static" / "styles.css").read_text(encoding="utf-8")
         self.assertIn(".daily.is-drawn:not(.is-open) .daily-panel", css)
         self.assertIn("height: 42px", css)

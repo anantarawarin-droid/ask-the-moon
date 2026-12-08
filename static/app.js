@@ -2860,6 +2860,31 @@ function hideDailyForToday(serverDay) {
   document.documentElement.setAttribute("data-daily-hidden", "1");
   const root = document.getElementById("daily");
   if (root) root.classList.add("is-hidden");
+  if (location.hash === "#daily") history.replaceState(null, "", location.pathname + location.search);
+}
+
+function linkPointsAtDaily(anchor) {
+  if (!anchor || !anchor.getAttribute) return false;
+  const raw = anchor.getAttribute("href") || "";
+  if (raw === "#daily") return true;
+  try {
+    const url = new URL(anchor.href, location.href);
+    if (url.hash !== "#daily" || url.origin !== location.origin) return false;
+    const here = location.pathname.replace(/\/$/, "") || "/";
+    const there = url.pathname.replace(/\/$/, "") || "/";
+    return there === here;
+  } catch (_) {
+    return false;
+  }
+}
+
+function revealDaily(scroll) {
+  try { localStorage.removeItem("moon-daily-hidden"); } catch (_) { /* show it anyway */ }
+  document.documentElement.removeAttribute("data-daily-hidden");
+  if (state.daily && state.daily.drawn && state.daily.card) state.dailyExpanded = true;
+  renderDaily();
+  const root = document.getElementById("daily");
+  if (scroll && root) root.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function dailyCardName(card) {
@@ -2959,7 +2984,8 @@ async function loadDaily() {
     state.daily = data;
     applyDailyBalance(data);
     if (data.granted) toast(t().streakGrant);
-    renderDaily();
+    if (location.hash === "#daily") revealDaily(false);
+    else renderDaily();
   } catch (_) { /* the draw button still works */ }
 }
 
@@ -3004,6 +3030,16 @@ async function drawDaily() {
 function setupDaily() {
   const root = document.getElementById("daily");
   if (!root) return;
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("a");
+    if (!linkPointsAtDaily(link)) return;
+    event.preventDefault();
+    if (location.hash !== "#daily") history.pushState(null, "", "#daily");
+    revealDaily(true);
+  });
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#daily") revealDaily(true);
+  });
   root.addEventListener("click", (event) => {
     if (event.target.closest("#daily-hide")) {
       event.preventDefault();
