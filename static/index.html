@@ -36,7 +36,9 @@
         var bkk = new Intl.DateTimeFormat("en-CA", {
           timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit",
         }).format(new Date());
-        if (localStorage.getItem("moon-daily-hidden") === bkk) {
+        if (location.hash === "#daily") {
+          localStorage.removeItem("moon-daily-hidden");
+        } else if (localStorage.getItem("moon-daily-hidden") === bkk) {
           document.documentElement.setAttribute("data-daily-hidden", "1");
         }
       } catch (e) {}
