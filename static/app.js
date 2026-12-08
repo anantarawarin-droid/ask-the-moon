@@ -281,6 +281,26 @@ const I18N = {
     sourceLlmOwn: (n) => `เรียบเรียงโดยปัญญาประดิษฐ์ จากไพ่ ${n} ใบที่คุณเปิดเอง`,
     profileNoteOwn: "ข้อมูลนี้คำนวณจากวันเกิดของคุณ แยกจากคำตอบของไพ่ซึ่งอ่านจากไพ่ที่คุณเปิดเองเท่านั้น",
     shareOwnEyebrow: "ไพ่ที่เปิดเอง",
+    navDaily: "ไพ่ประจำวัน",
+    dailyKicker: "ฟรีทุกวัน",
+    dailyTitle: "ไพ่ประจำวัน",
+    dailyLede: "เปิดได้ฟรีวันละ 1 ใบ ได้คำแนะนำสั้น ๆ สำหรับวันนี้ ถ้ากลับมาในวันเดียวกัน จะได้ไพ่ใบเดิม",
+    dailyDraw: "เปิดไพ่ประจำวัน",
+    dailyLoading: "กำลังเปิดไพ่...",
+    dailyAgain: "ไพ่ใบนี้เป็นของคุณทั้งวันนี้ (ตามเวลาไทย)",
+    dailyReversed: "กลับหัว",
+    dailyUpright: "หัวตั้ง",
+    dailyNote: "เป็นแนวทางสำหรับวันนี้ เพื่อความบันเทิง ไม่ใช่คำแนะนำทางการแพทย์ กฎหมาย หรือการเงิน",
+    dailyError: "เปิดไพ่ไม่สำเร็จ ลองอีกครั้งนะคะ",
+    dailyRate: "เปิดไพ่ถี่เกินไป รอสักครู่แล้วลองใหม่นะคะ",
+    dailyFor: (day) => `สำหรับวันที่ ${day}`,
+    streakTitle: "เช็คอิน 7 วัน",
+    streakSignedOut: "เข้าสู่ระบบ แล้วเปิดไพ่ทุกวัน ครบ 7 วันติดต่อกันรับ 1 เครดิต",
+    streakGrant: "ครบ 7 วันแล้ว ได้รับ 1 เครดิต (ถามไพ่ได้ 1 ครั้ง)",
+    streakProgress: (n) => `เช็คอินวันนี้แล้ว · ${n}/7 วัน`,
+    streakNewCycle: "ครบรอบ 7 วันแล้ว สตรีคยังอยู่ เปิดไพ่วันนี้เพื่อเริ่มรอบใหม่",
+    streakKeep: (n) => `สตรีค ${n}/7 · วันนี้ยังไม่ได้เช็คอิน เปิดไพ่เพื่อเก็บไว้`,
+    streakStart: "เปิดไพ่ประจำวันเพื่อเริ่มสตรีค ครบ 7 วันรับ 1 เครดิต",
   },
   en: {
     docTitle: "Ask the Moon — 1–5 card tarot, straight answers | ถามจันทร์",
@@ -564,6 +584,26 @@ const I18N = {
     sourceLlmOwn: (n) => `Written by AI from the ${n === 1 ? "card" : n + " cards"} you drew`,
     profileNoteOwn: "Worked out from your birthday, separate from the tarot answer, which reads only the cards you drew.",
     shareOwnEyebrow: "MY OWN DRAW",
+    navDaily: "Daily card",
+    dailyKicker: "Free each day",
+    dailyTitle: "Card of the day",
+    dailyLede: "Draw one free card a day and get a short note for today. Come back later the same day and it's the same card.",
+    dailyDraw: "Draw today's card",
+    dailyLoading: "Drawing...",
+    dailyAgain: "This card is yours for the rest of today (Bangkok time).",
+    dailyReversed: "Reversed",
+    dailyUpright: "Upright",
+    dailyNote: "A gentle nudge for today, for entertainment — not medical, legal, or financial advice.",
+    dailyError: "Couldn't draw a card. Please try again.",
+    dailyRate: "That's a little too often. Please wait a moment and try again.",
+    dailyFor: (day) => `For ${day}`,
+    streakTitle: "7-day check-in",
+    streakSignedOut: "Sign in and open your daily card. 7 days in a row adds 1 credit.",
+    streakGrant: "7 days complete — 1 credit added (one normal reading).",
+    streakProgress: (n) => `Checked in today · ${n}/7 days`,
+    streakNewCycle: "You finished a 7-day round. Open today's card to start the next one.",
+    streakKeep: (n) => `Streak ${n}/7 · not checked in today. Open your card to keep it.`,
+    streakStart: "Open today's card to start a streak. 7 days in a row adds 1 credit.",
   },
 };
 
@@ -677,6 +717,7 @@ function applyLang() {
   document.getElementById("lang-th").classList.toggle("is-on", state.lang === "th");
   document.getElementById("lang-en").classList.toggle("is-on", state.lang === "en");
   syncMeaningsLinks();
+  renderDaily();
   renderBalance();
   renderPricing();
   renderOwn();
@@ -2543,6 +2584,7 @@ function finishLogin(data) {
   document.getElementById("account-modal").hidden = true;
   toast([dict.accWelcome(shortName(data.account.username)), dict.accMerged(moved)].filter(Boolean).join(" · "));
   checkOrders();
+  loadDaily();
   if (next) next();
 }
 
@@ -2704,6 +2746,7 @@ async function logout() {
   document.getElementById("birthTime").value = "";
   closeAccountModal();
   toast(t().accLoggedOut);
+  loadDaily();
 }
 
 async function changePassword(event) {
@@ -2752,6 +2795,144 @@ async function loadAuthConfig() {
   } catch (_) { /* keep password mode */ }
 }
 
+let dailySeq = 0;
+
+function formatDailyDay(iso) {
+  if (!iso) return "";
+  const parts = String(iso).split("-").map(Number);
+  if (parts.length < 3 || parts.some((n) => !n)) return iso;
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return dt.toLocaleDateString(state.lang === "th" ? "th-TH" : "en-GB", {
+    day: "numeric", month: "short", timeZone: "UTC",
+  });
+}
+
+function streakNote(streak) {
+  const dict = t();
+  if (!streak || !streak.signedIn) return dict.streakSignedOut;
+  if (streak.grantedToday) return dict.streakGrant;
+  if (streak.checkedInToday) return dict.streakProgress(streak.filled || 0);
+  if (streak.filled && streak.filled === streak.goal) return dict.streakNewCycle;
+  if (streak.filled > 0) return dict.streakKeep(streak.filled);
+  return dict.streakStart;
+}
+
+function renderStreak(streak) {
+  const box = document.getElementById("streak");
+  if (!box) return;
+  const dict = t();
+  const goal = (streak && streak.goal) || 7;
+  const signed = Boolean(streak && streak.signedIn);
+  const filled = signed ? (streak.filled || 0) : 0;
+  const next = signed && !streak.checkedInToday && filled < goal ? filled : -1;
+  const dots = Array.from({ length: goal }, (_, i) => {
+    const cls = [i < filled ? "is-on" : "", i === next ? "is-next" : ""].filter(Boolean).join(" ");
+    return `<li class="${cls}"></li>`;
+  }).join("");
+  const note = streakNote(streak);
+  box.innerHTML = `
+    <p class="streak-title">${escapeHtml(dict.streakTitle)}</p>
+    <ol class="streak-dots" aria-label="${escapeHtml(note)}">${dots}</ol>
+    <p class="streak-note${streak && streak.grantedToday ? " is-grant" : ""}">${escapeHtml(note)}</p>`;
+}
+
+function renderDaily() {
+  const slot = document.getElementById("daily-slot");
+  if (!slot) return;
+  const data = state.daily;
+  const dict = t();
+  if (!data || !data.drawn || !data.card) {
+    slot.innerHTML = `<div class="daily-actions"><button type="button" class="btn gold" id="daily-draw">${escapeHtml(dict.dailyDraw)}</button></div>`;
+    renderStreak(data && data.streak);
+    return;
+  }
+  const err = document.getElementById("daily-error");
+  if (err) err.hidden = true;
+  const th = state.lang === "th";
+  const card = data.card;
+  const name = th ? String(card.nameTh || "").replace(/\s*\(.*\)$/, "") : card.nameEn;
+  const sub = th ? card.nameEn : String(card.nameTh || "").replace(/\s*\(.*\)$/, "");
+  const msg = data.message ? (th ? data.message.th : data.message.en) : "";
+  const slug = cardMeaningSlug(card);
+  const href = `${state.lang === "en" ? "/en" : ""}/tarot/${slug}`;
+  const orient = card.reversed ? dict.dailyReversed : dict.dailyUpright;
+  slot.innerHTML = `
+    <p class="daily-hint">${escapeHtml(dict.dailyFor(formatDailyDay(data.day)))}</p>
+    <figure class="daily-face">
+      <img src="${escapeHtml(card.image)}" alt="${escapeHtml(name)}" class="${card.reversed ? "is-reversed" : ""}" />
+    </figure>
+    <p class="daily-name"><a class="tcard-link" href="${escapeHtml(href)}">${escapeHtml(name)}</a></p>
+    <p class="daily-sub">${escapeHtml(sub || "")}</p>
+    <span class="daily-orient ${card.reversed ? "" : "is-up"}">${escapeHtml(orient)}</span>
+    <p class="daily-msg">${escapeHtml(msg)}</p>
+    <p class="daily-again">${escapeHtml(dict.dailyAgain)}</p>`;
+  renderStreak(data.streak);
+}
+
+function applyDailyBalance(data) {
+  if (data && data.balance && typeof data.balance.credits === "number") {
+    setBalance({ credits: data.balance.credits, freeAvailable: Boolean(data.balance.freeAvailable) });
+  }
+}
+
+async function loadDaily() {
+  const seq = ++dailySeq;
+  try {
+    const { response, data } = await api("/api/daily");
+    if (seq !== dailySeq) return;
+    if (!response.ok || !data.ok) return;
+    state.daily = data;
+    applyDailyBalance(data);
+    if (data.granted) toast(t().streakGrant);
+    renderDaily();
+  } catch (_) { /* the draw button still works */ }
+}
+
+async function drawDaily() {
+  if (state.dailyBusy) return;
+  state.dailyBusy = true;
+  const seq = ++dailySeq;
+  const err = document.getElementById("daily-error");
+  const btn = document.getElementById("daily-draw");
+  if (err) err.hidden = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = t().dailyLoading;
+  }
+  try {
+    const { response, data } = await api("/api/daily", { method: "POST", body: "{}" });
+    if (seq !== dailySeq) return;
+    if (response.status === 429) {
+      if (err) { err.textContent = t().dailyRate; err.hidden = false; }
+      renderDaily();
+      return;
+    }
+    if (!response.ok || !data.ok) {
+      if (err) { err.textContent = (data && data.error) || t().dailyError; err.hidden = false; }
+      renderDaily();
+      return;
+    }
+    state.daily = data;
+    applyDailyBalance(data);
+    if (data.granted) toast(t().streakGrant);
+    renderDaily();
+  } catch (_) {
+    if (seq !== dailySeq) return;
+    if (err) { err.textContent = t().dailyError; err.hidden = false; }
+    renderDaily();
+  } finally {
+    state.dailyBusy = false;
+  }
+}
+
+function setupDaily() {
+  const root = document.getElementById("daily");
+  if (!root) return;
+  root.addEventListener("click", (event) => {
+    if (event.target.closest("#daily-draw")) drawDaily();
+  });
+}
+
 function setup() {
   const dateInput = document.getElementById("birthDate");
   dateInput.max = new Date().toISOString().slice(0, 10);
@@ -2793,6 +2974,8 @@ function setup() {
   loadAuthConfig().then(maybeResumeLogin);
   applyLang();
   paintStars();
+  setupDaily();
+  loadDaily();
   loadPackages();
   checkOrders();
   document.addEventListener("visibilitychange", () => { if (!document.hidden) resumeJob(); });

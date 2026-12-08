@@ -34,6 +34,7 @@ import credits as billing
 import slips
 import tarot
 import tarot_pages
+import daily
 import oracle
 import accounts
 import birthprofile
@@ -1531,6 +1532,25 @@ class Handler(SimpleHTTPRequestHandler):
         fwd = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
         return fwd or self.client_address[0]
 
+    def _daily(self, create: bool) -> None:
+        """One free card per Bangkok day. Signed-in accounts also check in."""
+        user = self._user()
+        visitor = self._visitor()
+        identity = user["id"] if user else visitor
+        if not identity:
+            raise ValueError("Missing visitor id.")
+        if create and not daily.DRAW_LIMIT.allow(self._client_ip()):
+            raise billing.PaymentError(
+                "เปิดไพ่ถี่เกินไป รอสักครู่แล้วลองใหม่นะ · That's a little too often. Please try again in a moment.",
+                429, "rate_limited")
+        result = SERVICE.daily_card(
+            identity,
+            user_id=user["id"] if user else None,
+            visitor_id=visitor,
+            create=create,
+        )
+        self._send(200, {"ok": True, **result})
+
     def _account_payload(self) -> dict[str, Any]:
         user = self._user()
         owner = self._owner()
@@ -1777,6 +1797,16 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send(200, {"ok": True, "items": items})
             self._handle(run)
             return
+        if route == "/api/admin/streak-grants":
+            def run() -> None:
+                if not self._admin_check():
+                    return
+                self._send(200, {"ok": True, "grants": SERVICE.list_streak_grants()})
+            self._handle(run)
+            return
+        if route == "/api/daily":
+            self._handle(lambda: self._daily(create=False))
+            return
         if route.startswith("/api/"):
             self._send(404, {"ok": False, "error": "Not found."})
             return
@@ -1880,6 +1910,9 @@ class Handler(SimpleHTTPRequestHandler):
                                               slips.clean_qr(self.headers.get("X-Slip-QR")))
                 self._send(status, payload)
             self._handle(run)
+            return
+        if route == "/api/daily":
+            self._handle(lambda: self._daily(create=True))
             return
         if route == "/api/feedback":
             def run() -> None:
