@@ -126,13 +126,14 @@ class VerdictBalance(unittest.TestCase):
         self.assertGreater(cnt["not_yet"] / total, 0.10)  # a real middle band
         self.assertGreater(cnt["yes"] / total, 0.08)
 
-    def test_random_draws_are_balanced(self):
-        n = 60_000
+    def test_random_draws_lean_positive(self):
+        # REVERSED_CHANCE is 0.20, so supportive verdicts outnumber harsh ones.
+        n = 20_000
         cnt = collections.Counter(tarot.verdict(tarot.draw()) for _ in range(n))
-        pos = (cnt["yes"] + cnt["likely"]) / n
-        neg = (cnt["no"] + cnt["unlikely"]) / n
-        self.assertLess(abs(pos - neg), 0.02, cnt)
-        self.assertLess(abs(cnt["yes"] - cnt["no"]) / n, 0.02, cnt)
+        pos = cnt["yes"] + cnt["likely"]
+        neg = cnt["no"] + cnt["unlikely"]
+        self.assertGreater(pos, neg * 2, cnt)
+        self.assertGreater(cnt["yes"], cnt["no"] * 2, cnt)
 
 
 if __name__ == "__main__":

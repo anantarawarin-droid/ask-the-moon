@@ -50,10 +50,10 @@ def as_date(value: object) -> date:
 
 
 def draw_one() -> tuple[str, bool]:
-    """One card from the 78, upright or reversed, with OS randomness."""
+    """One card from the 78, with OS randomness. Reversed uses tarot.REVERSED_CHANCE."""
     rng = secrets.SystemRandom()
     card = rng.choice(tarot.DECK)
-    return card["id"], rng.randrange(2) == 1
+    return card["id"], tarot.is_reversed(rng)
 
 
 def streak_length(days: set[date], today: date) -> int:
