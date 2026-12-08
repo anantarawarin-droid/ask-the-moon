@@ -73,8 +73,8 @@ class PageLayout(unittest.TestCase):
             for term in ("ดูดวงไพ่ทาโรต์", "ใช่ไม่ใช่", "ไพ่ทาโรต์ความรัก", "ออนไลน์"):
                 self.assertIn(term, d)
         self.assertIn("ไพ่ทาโรต์", re.search(r'<meta property="og:title" content="([^"]+)"', HTML).group(1))
-        lede = re.search(r'data-i18n="heroLede">(.*?)</p>', HTML).group(1)
-        self.assertEqual(lede, "พิมพ์คำถาม เลือกไพ่ 1–5 ใบ ตอบตรง ๆ พร้อมเหตุผลและคำแนะนำ")
+        self.assertNotIn('data-i18n="heroLede"', HTML)
+        self.assertNotIn("พิมพ์คำถาม เลือกไพ่ 1–5 ใบ ตอบตรง ๆ พร้อมเหตุผลและคำแนะนำ", HTML)
         self.assertIn('data-i18n="faqTitle">คำถามที่พบบ่อย<', HTML)
         self.assertNotIn("faqIntro", HTML)
         self.assertNotIn("faq-intro", HTML)

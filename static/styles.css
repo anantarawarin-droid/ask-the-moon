@@ -38,6 +38,7 @@ body {
 body[data-lang="en"] .hero h1,
 body[data-lang="en"] .brand strong,
 body[data-lang="en"] .form-panel h2,
+body[data-lang="en"] .daily-panel h2,
 body[data-lang="en"] .reading-card h3,
 body[data-lang="en"] .lock-title,
 body[data-lang="en"] .modal-card h3 {
@@ -162,13 +163,13 @@ html[data-boot-lang="en"] #lang-en {
 
 main { max-width: 1280px; margin: 0 auto; padding: 0 6vw 4rem; }
 
-.hero { text-align: center; padding: 2.2rem 0 1.3rem; }
+.hero { text-align: center; padding: 2.2rem 0 0.85rem; }
 .hero h1 {
   font-family: "Noto Serif Thai", var(--font-display), serif;
   font-weight: 600;
   font-size: clamp(1.55rem, 4.8vw, 3.2rem);
   line-height: 1.5;
-  margin: 0 0 0.7rem;
+  margin: 0 0 0.35rem;
   padding-block: 0.15em 0.08em;
   overflow: visible;
   background: linear-gradient(180deg, #fff6d6 0%, var(--gold) 55%, #8a6a20 100%);
@@ -177,15 +178,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 6vw 4rem; }
   color: transparent;
   text-shadow: 0 0 40px rgba(212, 175, 55, 0.15);
 }
-.lede {
-  margin: 0 auto;
-  max-width: 28rem;
-  color: var(--lilac);
-  font-size: 1.02rem;
-  line-height: 1.5;
-}
 .hero-links {
-  margin: 0.75rem 0 0;
+  margin: 0.15rem 0 0;
   font-size: 0.9rem;
   display: flex;
   justify-content: center;
@@ -1371,10 +1365,9 @@ body[data-lang="en"] .faq details p {
   .meanings-nav { display: none; }
 }
 @media (max-width: 480px) {
-  .hero { padding: 1.35rem 0 0.95rem; }
-  .hero h1 { margin-bottom: 0.5rem; }
-  .lede { font-size: 0.95rem; line-height: 1.45; }
-  .hero-links { margin-top: 0.65rem; font-size: 0.86rem; }
+  .hero { padding: 1.35rem 0 0.65rem; }
+  .hero h1 { margin-bottom: 0.3rem; }
+  .hero-links { margin-top: 0.1rem; font-size: 0.86rem; }
   .hero-offer { margin-top: 0.8rem; }
   .top { gap: 0.5rem; }
   .brand { gap: 0.45rem; min-width: 0; flex: 0 1 auto; }
@@ -1409,3 +1402,107 @@ body[data-lang="en"] .faq details p {
   .sigil { width: 1.8rem; height: 1.8rem; }
   .top-actions { gap: 0.25rem; }
 }
+
+.daily { max-width: 26rem; margin: 0.15rem auto 0.65rem; }
+.daily-panel { padding: 0.65rem 0.75rem 0.6rem; text-align: center; }
+.daily-kicker {
+  margin: 0 0 0.15rem;
+  color: var(--gold);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 0.62rem;
+  line-height: 1.3;
+}
+.daily-panel h2 {
+  font-family: "Noto Serif Thai", var(--font-display), serif;
+  font-weight: 600;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  margin: 0 0 0.2rem;
+  color: var(--gold-soft);
+}
+body[data-lang="en"] .daily-panel h2 {
+  font-size: 0.92rem;
+  letter-spacing: 0.06em;
+}
+.daily-lede {
+  margin: 0 auto;
+  max-width: 22rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.daily-actions { margin: 0.45rem auto 0; }
+.daily .btn.gold {
+  width: auto;
+  min-width: 9.5rem;
+  padding: 0.4rem 1.05rem;
+  font-size: 0.86rem;
+}
+.daily-hint { margin: 0.25rem 0 0; color: var(--lilac); font-size: 0.72rem; line-height: 1.3; }
+.daily-face { width: min(118px, 34vw); margin: 0.4rem auto 0.1rem; }
+.daily-face img {
+  width: 100%;
+  display: block;
+  border-radius: 8px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(212, 175, 55, 0.7);
+  background: #f4ead2;
+}
+.daily-face img.is-reversed { transform: rotate(180deg); }
+.daily-name { margin: 0.28rem 0 0; color: var(--gold-soft); font-size: 0.9rem; line-height: 1.3; }
+.daily-sub { display: none; }
+.daily-orient {
+  display: inline-block;
+  margin-top: 0.2rem;
+  font-size: 0.62rem;
+  line-height: 1.3;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  color: var(--pink);
+  border: 1px solid rgba(245, 163, 208, 0.5);
+}
+.daily-orient.is-up { color: var(--gold-soft); border-color: rgba(212, 175, 55, 0.55); }
+.daily-msg {
+  margin: 0.35rem auto 0;
+  max-width: 22rem;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--text);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.daily-again { display: none; }
+.daily:has(.daily-face) .daily-lede { display: none; }
+.streak { margin-top: 0.45rem; }
+.streak-title {
+  margin: 0;
+  color: var(--gold-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.streak-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.32rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.22rem 0 0.12rem;
+}
+.streak-dots li {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 50%;
+  border: 1.5px solid rgba(212, 175, 55, 0.65);
+  background: transparent;
+}
+.streak-dots li.is-on {
+  background: radial-gradient(circle at 40% 35%, #fff6d6, #d4af37 55%, #8a7030);
+  border-color: #f3e2a8;
+  box-shadow: 0 0 6px rgba(212, 175, 55, 0.45);
+}
+.streak-dots li.is-next { box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.22); }
+.streak-note { margin: 0; color: var(--muted); font-size: 0.75rem; line-height: 1.35; }
+.streak-note.is-grant { color: var(--gold-soft); }
+#daily-error { margin: 0.35rem 0 0; font-size: 0.78rem; }

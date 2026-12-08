@@ -107,11 +107,19 @@
       </table>
       <p class="err" id="panel-err" hidden></p>
     </div>
+    <div class="card" id="streak-card" style="margin-top:1rem">
+      <h3 style="margin:0 0 .4rem">เครดิตจากสตรีค 7 วัน · Streak credits <small id="streak-count" style="color:var(--muted)"></small></h3>
+      <p class="sub" style="margin:0 0 .6rem">ให้ 1 เครดิตเมื่อเช็คอินครบ 7 วันติดต่อกัน (เวลาไทย) ซ้ำในวันเดียวกันไม่ได้ เครดิตเข้ากระเป๋าเดียวกับที่ซื้อ</p>
+      <table>
+        <thead><tr><th>บัญชี</th><th>วันที่ครบ</th><th>เครดิต</th><th>บันทึกเมื่อ (เวลาไทย)</th></tr></thead>
+        <tbody id="streak-rows"></tbody>
+      </table>
+    </div>
     <div class="card" id="users-card" style="margin-top:1rem">
       <h3 style="margin:0 0 .4rem">บัญชีลูกค้า · Accounts <small id="users-count" style="color:var(--muted)"></small></h3>
       <p class="sub" id="users-mode" style="margin:0 0 .6rem"></p>
       <table>
-        <thead><tr><th>อีเมล / ชื่อผู้ใช้</th><th>ประเภท</th><th>เครดิตคงเหลือ</th><th>คำถามฟรี</th><th>สมัครเมื่อ (เวลาไทย)</th></tr></thead>
+        <thead><tr><th>อีเมล / ชื่อผู้ใช้</th><th>ประเภท</th><th>เครดิตคงเหลือ</th><th>คำถามฟรี</th><th>สตรีค</th><th>สมัครเมื่อ (เวลาไทย)</th></tr></thead>
         <tbody id="user-rows"></tbody>
       </table>
     </div>
@@ -237,6 +245,24 @@
     }
   }
 
+  async function loadStreakGrants() {
+    try {
+      const data = await call("/api/admin/streak-grants");
+      const grants = data.grants || [];
+      $("streak-count").textContent = `(${grants.length})`;
+      $("streak-rows").innerHTML = grants.map((g) => `
+        <tr>
+          <td><b class="uname">${esc(g.email || g.username || "—")}</b></td>
+          <td data-label="วันที่">${esc(g.day || "")}</td>
+          <td data-label="เครดิต">+${esc(g.credits)}</td>
+          <td data-label="บันทึกเมื่อ">${esc(fmt(g.createdAt))}</td>
+        </tr>`).join("") || `<tr><td colspan="4" class="empty">ยังไม่มีการให้เครดิตจากสตรีค</td></tr>`;
+    } catch (err) {
+      $("streak-count").textContent = "";
+      $("streak-rows").innerHTML = `<tr><td colspan="4" class="err">โหลดไม่สำเร็จ: ${esc(err.message)}</td></tr>`;
+    }
+  }
+
   async function loadUsers() {
     const data = await call("/api/admin/users");
     googleMode = data.mode === "google";
@@ -251,14 +277,16 @@
         <td data-label="ประเภท">${u.kind === "google" ? "Google" : "รหัสผ่าน"}</td>
         <td data-label="เครดิต">${esc(u.credits)}</td>
         <td data-label="ข้อฟรี">${u.freeUsed ? "ใช้แล้ว" : "ยังไม่ใช้"}</td>
+        <td data-label="สตรีค">${esc(u.streak || 0)} วัน${u.streakCredits ? ` · ให้แล้ว ${esc(u.streakCredits)}` : ""}</td>
         <td data-label="สมัครเมื่อ">${esc(fmt(u.createdAt))}</td>
-      </tr>`).join("") || `<tr><td colspan="5" class="empty">ยังไม่มีบัญชี</td></tr>`;
+      </tr>`).join("") || `<tr><td colspan="6" class="empty">ยังไม่มีบัญชี</td></tr>`;
   }
 
   let loadSeq = 0;
   async function load() {
     loadUsers().catch(() => {});
     loadFeedback().catch(() => {});
+    loadStreakGrants().catch(() => {});
     const seq = ++loadSeq;
     $("panel-err").hidden = true;
     const data = await call("/api/admin/orders" + (status ? "?status=" + status : ""));

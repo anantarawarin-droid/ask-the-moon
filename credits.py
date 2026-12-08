@@ -20,10 +20,12 @@ import tempfile
 import threading
 import time
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any, Iterator
+
+import daily as moon_daily
 
 # ---------------------------------------------------------------------------
 # Pricing — the single source of truth. Do not change without the owner.
@@ -240,6 +242,44 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _checkin_dates(raw: Any) -> set[date]:
+    days: set[date] = set()
+    for item in raw or []:
+        try:
+            days.add(moon_daily.as_date(item))
+        except (TypeError, ValueError):
+            continue
+    return days
+
+
+def _resolve_draw(draws: dict[str, Any], identity: str, visitor_id: str | None, today: date,
+                  create: bool, draw_fn) -> tuple[str | None, bool, bool]:
+    """Return (card id, reversed, created). Mirrors today's card onto the visitor id when logged in."""
+    day = today.isoformat()
+    row = draws.get(identity)
+    card_id = None
+    rev = False
+    created = False
+    if isinstance(row, dict) and row.get("day") == day and row.get("cardId"):
+        card_id, rev = row["cardId"], bool(row.get("reversed"))
+    elif visitor_id and visitor_id != identity:
+        other = draws.get(visitor_id)
+        if isinstance(other, dict) and other.get("day") == day and other.get("cardId"):
+            card_id, rev = other["cardId"], bool(other.get("reversed"))
+            draws[identity] = {"day": day, "cardId": card_id, "reversed": rev,
+                               "drawnAt": other.get("drawnAt") or _now()}
+    if card_id is None and create:
+        card_id, rev = draw_fn()
+        rev = bool(rev)
+        draws[identity] = {"day": day, "cardId": card_id, "reversed": rev, "drawnAt": _now()}
+        created = True
+    if card_id is not None and visitor_id and visitor_id != identity:
+        current = draws.get(identity) or {}
+        draws[visitor_id] = {"day": day, "cardId": card_id, "reversed": bool(rev),
+                             "drawnAt": current.get("drawnAt") or _now()}
+    return card_id, bool(rev), created
+
+
 def valid_visitor_id(visitor_id: Any) -> bool:
     return isinstance(visitor_id, str) and bool(VISITOR_RE.match(visitor_id))
 
@@ -265,6 +305,9 @@ class JsonStore:
         data.setdefault("sessions", {})
         data.setdefault("feedback", {})
         data.setdefault("reservations", {})
+        data.setdefault("dailyDraws", {})
+        data.setdefault("checkins", {})
+        data.setdefault("streakGrants", {})
         return data
 
     def _save(self) -> None:
@@ -721,15 +764,89 @@ class CreditService:
             return {"id": new_id, "username": email, "created": True}
 
     def list_users(self) -> list[dict[str, Any]]:
+        today = moon_daily.bangkok_today()
         with self.store.read() as data:
+            grant_totals: dict[str, int] = {}
+            for g in (data.get("streakGrants") or {}).values():
+                grant_totals[g["userId"]] = grant_totals.get(g["userId"], 0) + int(g["credits"])
             out = []
             for u in data["users"].values():
                 v = data["visitors"].get(u["id"], {})
+                days = _checkin_dates((data.get("checkins") or {}).get(u["id"]) or [])
                 out.append({"username": u["username"], "email": u.get("email"),
                             "kind": "google" if u["usernameKey"].startswith(GOOGLE_KEY_PREFIX) else "password",
                             "credits": int(v.get("credits", 0)), "freeUsed": bool(v.get("freeUsed", False)),
-                            "createdAt": u.get("createdAt")})
+                            "createdAt": u.get("createdAt"),
+                            "streak": moon_daily.streak_length(days, today),
+                            "streakCredits": grant_totals.get(u["id"], 0)})
         return sorted(out, key=lambda x: x["createdAt"] or "", reverse=True)
+
+    def daily_card(self, identity: str, user_id: str | None = None, visitor_id: str | None = None,
+                   today: date | None = None, create: bool = False, draw_fn=None) -> dict[str, Any]:
+        """Today's card for this identity. Draws once per Bangkok day.
+
+        When user_id is set, opening a card that exists for today also checks
+        the account in. The seventh consecutive day adds one credit exactly once.
+        """
+        if not isinstance(identity, str) or not identity:
+            raise ValueError("Missing visitor id.")
+        today = today or moon_daily.bangkok_today()
+        draw_fn = draw_fn or moon_daily.draw_one
+        with self.store.transaction() as data:
+            data.setdefault("dailyDraws", {})
+            data.setdefault("checkins", {})
+            data.setdefault("streakGrants", {})
+            card_id, rev, _created = _resolve_draw(
+                data["dailyDraws"], identity, visitor_id, today, create, draw_fn)
+            days, granted, granted_today = self._check_in_and_maybe_grant(data, user_id, today, card_id is not None)
+            balance = None
+            if user_id:
+                wallet = self._visitor(data, user_id)
+                balance = {"credits": int(wallet["credits"]), "freeAvailable": not wallet["freeUsed"]}
+            streak = moon_daily.streak_payload(days, today, signed_in=bool(user_id), granted_today=granted_today)
+            return moon_daily.public_result(today, card_id, bool(rev), streak, granted, balance)
+
+    def _check_in_and_maybe_grant(self, data: dict[str, Any], user_id: str | None, today: date,
+                                  have_card: bool) -> tuple[set[date], bool, bool]:
+        if not user_id:
+            return set(), False, False
+        days = _checkin_dates(data["checkins"].get(user_id) or [])
+        if have_card:
+            days.add(today)
+            data["checkins"][user_id] = sorted(d.isoformat() for d in days)
+        granted = False
+        key = f"{user_id}|{today.isoformat()}"
+        if have_card and moon_daily.grant_due(days, today) and key not in data["streakGrants"]:
+            data["streakGrants"][key] = {
+                "id": moon_daily.new_grant_id(),
+                "userId": user_id,
+                "day": today.isoformat(),
+                "credits": moon_daily.REWARD,
+                "createdAt": _now(),
+            }
+            wallet = self._visitor(data, user_id)
+            wallet["credits"] = int(wallet["credits"]) + moon_daily.REWARD
+            granted = True
+        granted_today = key in data["streakGrants"]
+        return days, granted, granted_today
+
+    def list_streak_grants(self, limit: int = 100) -> list[dict[str, Any]]:
+        with self.store.read() as data:
+            grants = [dict(g) for g in (data.get("streakGrants") or {}).values()]
+            users = data.get("users") or {}
+        grants.sort(key=lambda g: g.get("createdAt") or "", reverse=True)
+        out = []
+        for g in grants[:limit]:
+            u = users.get(g.get("userId")) or {}
+            out.append({
+                "id": g.get("id"),
+                "username": u.get("username"),
+                "email": u.get("email"),
+                "day": g.get("day"),
+                "credits": int(g.get("credits") or 0),
+                "createdAt": g.get("createdAt"),
+            })
+        return out
 
     def usernames_for(self, data: dict[str, Any], orders: list[dict[str, Any]]) -> None:
         for o in orders:
@@ -1036,6 +1153,28 @@ CREATE TABLE IF NOT EXISTS moon_reservations (
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS moon_reservations_open_idx ON moon_reservations (state, deadline);
+CREATE TABLE IF NOT EXISTS moon_daily_draws (
+    identity    TEXT PRIMARY KEY,
+    day         DATE NOT NULL,
+    card_id     TEXT NOT NULL,
+    reversed    BOOLEAN NOT NULL,
+    drawn_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS moon_checkins (
+    user_id     TEXT NOT NULL REFERENCES moon_users (id) ON DELETE CASCADE,
+    day         DATE NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, day)
+);
+CREATE TABLE IF NOT EXISTS moon_streak_grants (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL REFERENCES moon_users (id) ON DELETE CASCADE,
+    day         DATE NOT NULL,
+    credits     INTEGER NOT NULL CHECK (credits > 0),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (user_id, day)
+);
+CREATE INDEX IF NOT EXISTS moon_streak_grants_created_idx ON moon_streak_grants (created_at DESC);
 """
 
 
@@ -1645,13 +1784,115 @@ class PostgresCreditService:
         return self._run(fn)
 
     def list_users(self) -> list[dict[str, Any]]:
+        today = moon_daily.bangkok_today()
+
         def fn(cur):
-            cur.execute("SELECT u.username, u.email, u.username_key, COALESCE(v.credits, 0), COALESCE(v.free_used, FALSE), "
-                        "u.created_at FROM moon_users u LEFT JOIN moon_visitors v ON v.id = u.id "
+            cur.execute("SELECT u.id, u.username, u.email, u.username_key, COALESCE(v.credits, 0), "
+                        "COALESCE(v.free_used, FALSE), u.created_at FROM moon_users u "
+                        "LEFT JOIN moon_visitors v ON v.id = u.id "
                         "ORDER BY u.created_at DESC LIMIT 2000")
-            return [{"username": r[0], "email": r[1],
-                     "kind": "google" if r[2].startswith(GOOGLE_KEY_PREFIX) else "password",
-                     "credits": int(r[3]), "freeUsed": bool(r[4]), "createdAt": _iso(r[5])} for r in cur.fetchall()]
+            rows = cur.fetchall()
+            cur.execute("SELECT user_id, day FROM moon_checkins")
+            by_user: dict[str, set[date]] = {}
+            for uid, day in cur.fetchall():
+                by_user.setdefault(uid, set()).add(moon_daily.as_date(day))
+            cur.execute("SELECT user_id, COALESCE(SUM(credits), 0) FROM moon_streak_grants GROUP BY user_id")
+            granted = {uid: int(total) for uid, total in cur.fetchall()}
+            return [{"username": r[1], "email": r[2],
+                     "kind": "google" if r[3].startswith(GOOGLE_KEY_PREFIX) else "password",
+                     "credits": int(r[4]), "freeUsed": bool(r[5]), "createdAt": _iso(r[6]),
+                     "streak": moon_daily.streak_length(by_user.get(r[0], set()), today),
+                     "streakCredits": granted.get(r[0], 0)} for r in rows]
+        return self._run(fn)
+
+    def daily_card(self, identity: str, user_id: str | None = None, visitor_id: str | None = None,
+                   today: date | None = None, create: bool = False, draw_fn=None) -> dict[str, Any]:
+        """Same contract as CreditService.daily_card, in one transaction."""
+        if not isinstance(identity, str) or not identity:
+            raise ValueError("Missing visitor id.")
+        today = today or moon_daily.bangkok_today()
+        draw_fn = draw_fn or moon_daily.draw_one
+
+        def fn(cur):
+            # Lock identity and account in a stable order so two devices cannot grant twice.
+            for key in sorted({k for k in (identity, user_id) if k}):
+                cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("moon-daily:" + key,))
+            card_id, rev = self._daily_row(cur, identity, today)
+            if card_id is None and visitor_id and visitor_id != identity:
+                other_id, other_rev = self._daily_row(cur, visitor_id, today)
+                if other_id is not None:
+                    card_id, rev = other_id, other_rev
+                    self._save_daily(cur, identity, today, card_id, rev)
+            if card_id is None and create:
+                card_id, rev = draw_fn()
+                rev = bool(rev)
+                self._save_daily(cur, identity, today, card_id, rev)
+            if card_id is not None and visitor_id and visitor_id != identity:
+                self._save_daily(cur, visitor_id, today, card_id, rev)
+            days: set[date] = set()
+            granted = False
+            granted_today = False
+            balance = None
+            if user_id:
+                if card_id is not None:
+                    cur.execute(
+                        "INSERT INTO moon_checkins (user_id, day) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                        (user_id, today),
+                    )
+                cur.execute("SELECT day FROM moon_checkins WHERE user_id = %s", (user_id,))
+                days = {moon_daily.as_date(r[0]) for r in cur.fetchall()}
+                if card_id is not None and moon_daily.grant_due(days, today):
+                    cur.execute(
+                        "INSERT INTO moon_streak_grants (id, user_id, day, credits) VALUES (%s, %s, %s, %s) "
+                        "ON CONFLICT (user_id, day) DO NOTHING RETURNING id",
+                        (moon_daily.new_grant_id(), user_id, today, moon_daily.REWARD),
+                    )
+                    if cur.fetchone():
+                        cur.execute(
+                            "INSERT INTO moon_visitors (id, credits) VALUES (%s, %s) "
+                            "ON CONFLICT (id) DO UPDATE SET credits = moon_visitors.credits + EXCLUDED.credits",
+                            (user_id, moon_daily.REWARD),
+                        )
+                        granted = True
+                    granted_today = True
+                else:
+                    cur.execute("SELECT 1 FROM moon_streak_grants WHERE user_id = %s AND day = %s", (user_id, today))
+                    granted_today = cur.fetchone() is not None
+                cur.execute("SELECT credits, free_used FROM moon_visitors WHERE id = %s", (user_id,))
+                row = cur.fetchone()
+                balance = {"credits": int(row[0]) if row else 0,
+                           "freeAvailable": (not row[1]) if row else True}
+            streak = moon_daily.streak_payload(days, today, signed_in=bool(user_id), granted_today=granted_today)
+            return moon_daily.public_result(today, card_id, bool(rev), streak, granted, balance)
+        return self._run(fn)
+
+    @staticmethod
+    def _daily_row(cur, identity: str, today: date) -> tuple[str | None, bool]:
+        cur.execute("SELECT day, card_id, reversed FROM moon_daily_draws WHERE identity = %s", (identity,))
+        row = cur.fetchone()
+        if row is None or moon_daily.as_date(row[0]) != today:
+            return None, False
+        return row[1], bool(row[2])
+
+    @staticmethod
+    def _save_daily(cur, identity: str, today: date, card_id: str, reversed_: bool) -> None:
+        cur.execute(
+            "INSERT INTO moon_daily_draws (identity, day, card_id, reversed) VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (identity) DO UPDATE SET day = EXCLUDED.day, card_id = EXCLUDED.card_id, "
+            "reversed = EXCLUDED.reversed, drawn_at = now()",
+            (identity, today, card_id, bool(reversed_)),
+        )
+
+    def list_streak_grants(self, limit: int = 100) -> list[dict[str, Any]]:
+        def fn(cur):
+            cur.execute(
+                "SELECT g.id, g.day, g.credits, g.created_at, u.username, u.email "
+                "FROM moon_streak_grants g JOIN moon_users u ON u.id = g.user_id "
+                "ORDER BY g.created_at DESC LIMIT %s",
+                (int(limit),),
+            )
+            return [{"id": r[0], "day": moon_daily.as_date(r[1]).isoformat(), "credits": int(r[2]),
+                     "createdAt": _iso(r[3]), "username": r[4], "email": r[5]} for r in cur.fetchall()]
         return self._run(fn)
 
     def set_birth(self, user_id: str, birth_date: str | None, birth_time: str | None) -> None:

@@ -117,11 +117,27 @@
   <main id="top">
     <section class="hero">
       <h1 data-i18n="heroTitle">ถามจันทร์ · ดูดวงไพ่ทาโรต์ออนไลน์</h1>
-      <p class="lede" data-i18n="heroLede">พิมพ์คำถาม เลือกไพ่ 1–5 ใบ ตอบตรง ๆ พร้อมเหตุผลและคำแนะนำ</p>
       <p class="hero-links">
+        <a href="#daily" data-i18n="navDaily">ไพ่ประจำวัน</a>
+        <span class="hero-links-dot" aria-hidden="true">·</span>
         <a href="/tarot" data-meanings data-i18n="heroMeanings">ความหมายไพ่</a>
       </p>
       <p class="hero-offer" id="hero-offer" hidden><button type="button" class="offer-pill is-in" id="hero-signup"></button></p>
+    </section>
+
+    <section class="daily" id="daily" aria-labelledby="daily-title">
+      <div class="panel daily-panel">
+        <p class="daily-kicker" data-i18n="dailyKicker">ฟรีทุกวัน</p>
+        <h2 id="daily-title" data-i18n="dailyTitle">ไพ่ประจำวัน</h2>
+        <p class="daily-lede" data-i18n="dailyLede">ฟรีวันละ 1 ใบ · วันเดียวกันได้ใบเดิม</p>
+        <div id="daily-slot">
+          <div class="daily-actions">
+            <button type="button" class="btn gold" id="daily-draw" data-i18n="dailyDraw">เปิดไพ่ประจำวัน</button>
+          </div>
+        </div>
+        <p class="form-error" id="daily-error" hidden></p>
+        <div class="streak" id="streak" aria-live="polite"></div>
+      </div>
     </section>
 
     <section class="oracle" id="oracle">
