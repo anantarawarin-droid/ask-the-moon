@@ -291,7 +291,7 @@ def _head(title: str, desc: str, path: str, image: str, ld: list[dict[str, Any]]
 </head>
 <body{body}>
   <header class="m-top">
-    <a class="m-brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34" /> <span>{brand}</span> <small>foolmoon.lol</small></a>
+    <a class="m-brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34" /> <span>{brand}</span></a>
     <div class="m-tools">
       {_lang_switch(lang, th_path, en_path)}
       <a class="m-ask" href="{ask_href}">{ask_html}</a>
