@@ -159,13 +159,13 @@ html[data-boot-lang="en"] #lang-en {
 
 main { max-width: 1280px; margin: 0 auto; padding: 0 6vw 4rem; }
 
-.hero { text-align: center; padding: 2.2rem 0 1.3rem; }
+.hero { text-align: center; padding: 2.2rem 0 0.85rem; }
 .hero h1 {
   font-family: "Noto Serif Thai", var(--font-display), serif;
   font-weight: 600;
   font-size: clamp(1.55rem, 4.8vw, 3.2rem);
   line-height: 1.5;
-  margin: 0 0 0.7rem;
+  margin: 0 0 0.35rem;
   padding-block: 0.15em 0.08em;
   overflow: visible;
   background: linear-gradient(180deg, #fff6d6 0%, var(--gold) 55%, #8a6a20 100%);
@@ -174,15 +174,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 6vw 4rem; }
   color: transparent;
   text-shadow: 0 0 40px rgba(212, 175, 55, 0.15);
 }
-.lede {
-  margin: 0 auto;
-  max-width: 28rem;
-  color: var(--lilac);
-  font-size: 1.02rem;
-  line-height: 1.5;
-}
 .hero-links {
-  margin: 0.75rem 0 0;
+  margin: 0.15rem 0 0;
   font-size: 0.9rem;
   display: flex;
   justify-content: center;
@@ -1335,10 +1328,9 @@ input[type="search"].own-search { width: 100%; border-radius: 12px; border: 1px 
   .meanings-nav { display: none; }
 }
 @media (max-width: 480px) {
-  .hero { padding: 1.35rem 0 0.95rem; }
-  .hero h1 { margin-bottom: 0.5rem; }
-  .lede { font-size: 0.95rem; line-height: 1.45; }
-  .hero-links { margin-top: 0.65rem; font-size: 0.86rem; }
+  .hero { padding: 1.35rem 0 0.65rem; }
+  .hero h1 { margin-bottom: 0.3rem; }
+  .hero-links { margin-top: 0.1rem; font-size: 0.86rem; }
   .hero-offer { margin-top: 0.8rem; }
   .top { gap: 0.5rem; }
   .brand { gap: 0.45rem; min-width: 0; flex: 0 1 auto; }
@@ -1363,7 +1355,7 @@ input[type="search"].own-search { width: 100%; border-radius: 12px; border: 1px 
 }
 
 .daily { max-width: 26rem; margin: 0.15rem auto 0.65rem; }
-.daily-panel { padding: 0.65rem 0.75rem 0.55rem; text-align: center; }
+.daily-panel { padding: 0.65rem 0.75rem 0.6rem; text-align: center; }
 .daily-kicker {
   margin: 0 0 0.15rem;
   color: var(--gold);
@@ -1385,14 +1377,13 @@ body[data-lang="en"] .daily-panel h2 {
   font-size: 0.92rem;
   letter-spacing: 0.06em;
 }
-.daily-lede, .daily-foot {
+.daily-lede {
   margin: 0 auto;
   max-width: 22rem;
   color: var(--muted);
   font-size: 0.78rem;
   line-height: 1.4;
 }
-.daily-foot { margin-top: 0.4rem; font-size: 0.68rem; line-height: 1.35; }
 .daily-actions { margin: 0.45rem auto 0; }
 .daily .btn.gold {
   width: auto;

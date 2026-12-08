@@ -43,9 +43,10 @@ class HomepageSeo(unittest.TestCase):
         self.assertNotIn("eyebrow", hero)
         self.assertNotIn("ไพ่ยิปซี", hero)
         # applyLang must not restore the old long hero (Safari would look "unfixed")
-        self.assertNotIn("ปีนักษัตร เลขวันเกิด ราศี", JS[JS.index("heroLede:"):JS.index("navMeanings:")])
+        self.assertNotIn("heroLede", JS)
+        self.assertNotIn("ปีนักษัตร เลขวันเกิด ราศี", JS[JS.index("heroTitle:"):JS.index("navMeanings:")])
         css = (ROOT / "static" / "styles.css").read_text()
-        hero_css = css[css.index(".hero h1"):css.index(".lede")]
+        hero_css = css[css.index(".hero h1"):css.index(".hero-links")]
         self.assertIn("line-height: 1.5", hero_css)
         self.assertIn("padding-block", hero_css)
         self.assertIn("overflow: visible", hero_css)
