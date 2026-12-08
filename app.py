@@ -993,6 +993,7 @@ def paid_reading(body: dict[str, Any], visitor_id: Any, own: bool = False) -> di
         # Template fallback (AI unavailable): this question is on the house.
         SERVICE.release_reading(visitor_id, kind, cost)
     _apply_charge(result, kind, cost, charged)
+    SERVICE.note_reading_completed(visitor_id)
     result["balance"] = SERVICE.balance(visitor_id)
     return result
 
@@ -1121,15 +1122,18 @@ def poll_reading_job(job_id: str, visitor_id: str) -> dict[str, Any]:
             return _job_payload("refunded", visitor_id)
         if snap["free"]:
             _mark_delivered(job_id)
+            SERVICE.note_reading_completed(visitor_id)
             return _job_payload("done", visitor_id, snap["result"])
         # A charged answer is handed over only if we win the charged -> delivered step. If the sweeper
         # refunded it first we lose, and the customer gets the refund instead (never both).
         if SERVICE.advance_reservation(job_id, "charged", "delivered"):
             _mark_delivered(job_id)
+            SERVICE.note_reading_completed(visitor_id)
             return _job_payload("done", visitor_id, snap["result"])
         row = SERVICE.reservation(job_id)
         if row is not None and row["state"] == "delivered":
             _mark_delivered(job_id)
+            SERVICE.note_reading_completed(visitor_id)
             return _job_payload("done", visitor_id, snap["result"])  # a retry after a lost response
         with JOBS_LOCK:
             JOBS.pop(job_id, None)
@@ -1177,6 +1181,7 @@ def sweep_reading_jobs(now: float | None = None) -> list[str]:
 
 
 ORDER_PATH = re.compile(r"^/api/admin/orders/([A-Za-z0-9]{4,12})/(approve|reject|revoke)$")
+REVIEW_PATH = re.compile(r"^/api/admin/reviews/(rv_[a-f0-9]{16})/(approve|reject)$")
 FEEDBACK_DEL_PATH = re.compile(r"^/api/admin/feedback/(fb_[A-Za-z0-9_-]{4,40})/delete$")
 SLIP_PATH = re.compile(r"^/api/orders/([A-Za-z0-9]{4,12})/slip$")
 JOB_PATH = re.compile(r"^/api/reading/job/([A-Za-z0-9_-]{16,64})$")
@@ -1804,6 +1809,28 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send(200, {"ok": True, "grants": SERVICE.list_streak_grants()})
             self._handle(run)
             return
+        if route == "/api/admin/reviews":
+            def run() -> None:
+                if not self._admin_check():
+                    return
+                query = self.path.split("?", 1)[1] if "?" in self.path else ""
+                status = "pending"
+                for part in query.split("&"):
+                    if part.startswith("status="):
+                        status = part.split("=", 1)[1]
+                if status not in ("pending", "approved", "rejected", ""):
+                    raise ValueError("Unknown status.")
+                self._send(200, {"ok": True, "reviews": SERVICE.list_reviews(status or None)})
+            self._handle(run)
+            return
+        if route == "/api/review":
+            def run() -> None:
+                user = self._user()
+                if not user:
+                    raise billing.PaymentError("Please log in.", 401, "login_required")
+                self._send(200, {"ok": True, **SERVICE.review_state(user["id"])})
+            self._handle(run)
+            return
         if route == "/api/daily":
             self._handle(lambda: self._daily(create=False))
             return
@@ -1913,6 +1940,26 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if route == "/api/daily":
             self._handle(lambda: self._daily(create=True))
+            return
+        if route == "/api/review":
+            def run() -> None:
+                user = self._user()
+                if not user:
+                    raise billing.PaymentError("Please log in.", 401, "login_required")
+                body = self._json_body()
+                submission = SERVICE.submit_review(user["id"], body.get("url"))
+                self._send(200, {"ok": True, "submission": submission})
+            self._handle(run)
+            return
+        review_act = REVIEW_PATH.match(route)
+        if review_act:
+            def run() -> None:
+                if not self._admin_check():
+                    return
+                rid, action = review_act.group(1), review_act.group(2)
+                result = SERVICE.approve_review(rid) if action == "approve" else SERVICE.reject_review(rid)
+                self._send(200, {"ok": True, **result})
+            self._handle(run)
             return
         if route == "/api/feedback":
             def run() -> None:

@@ -24,6 +24,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any, Iterator
+from urllib.parse import urlsplit
 
 import daily as moon_daily
 
@@ -242,6 +243,30 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def clean_review_url(raw: Any) -> str:
+    """A public http(s) link to a post. The page itself is checked by the admin, not fetched here."""
+    if not isinstance(raw, str):
+        raise PaymentError("วางลิงก์โพสต์ที่เป็น http หรือ https · Please paste an http or https link.", 400, "bad_url")
+    url = raw.strip()
+    if not url or len(url) > 500 or any(ch in url for ch in "\r\n\t "):
+        raise PaymentError("ลิงก์นี้ใช้ไม่ได้ · That link doesn't look right.", 400, "bad_url")
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower().rstrip(".")
+    if parts.scheme not in ("http", "https") or not host or ".." in host:
+        raise PaymentError("ใช้ลิงก์ http หรือ https ที่เปิดสาธารณะ · Please use a public http or https link.", 400, "bad_url")
+    if host in ("localhost", "127.0.0.1", "::1") or host.endswith(".local"):
+        raise PaymentError("ใช้ลิงก์ที่เปิดสาธารณะ · Please use a public link.", 400, "bad_url")
+    return url
+
+
+def new_review_id() -> str:
+    return "rv_" + secrets.token_hex(8)
+
+
+def _public_review(row: dict[str, Any]) -> dict[str, Any]:
+    return {"id": row["id"], "url": row["url"], "status": row["status"], "createdAt": row.get("createdAt")}
+
+
 def _checkin_dates(raw: Any) -> set[date]:
     days: set[date] = set()
     for item in raw or []:
@@ -308,6 +333,7 @@ class JsonStore:
         data.setdefault("dailyDraws", {})
         data.setdefault("checkins", {})
         data.setdefault("streakGrants", {})
+        data.setdefault("reviews", {})
         return data
 
     def _save(self) -> None:
@@ -848,6 +874,100 @@ class CreditService:
             })
         return out
 
+    def note_reading_completed(self, visitor_id: str) -> None:
+        """Remember that this account finished a reading. Does not change credits."""
+        if not visitor_id:
+            return
+        with self.store.transaction() as data:
+            self._visitor(data, visitor_id)["hasRead"] = True
+
+    def has_completed_reading(self, visitor_id: str) -> bool:
+        with self.store.read() as data:
+            v = data["visitors"].get(visitor_id) or {}
+            if v.get("hasRead") or v.get("freeUsed"):
+                return True
+            for row in (data.get("reservations") or {}).values():
+                if row.get("visitor") == visitor_id and row.get("state") in ("charged", "delivered"):
+                    return True
+        return False
+
+    def _live_review(self, data: dict[str, Any], user_id: str) -> dict[str, Any] | None:
+        for row in (data.get("reviews") or {}).values():
+            if row.get("userId") == user_id and row.get("status") in ("pending", "approved"):
+                return row
+        return None
+
+    def review_state(self, user_id: str) -> dict[str, Any]:
+        with self.store.read() as data:
+            eligible = self.has_completed_reading(user_id)
+            live = self._live_review(data, user_id)
+        return {"eligible": eligible and live is None, "hasReading": eligible,
+                "submission": _public_review(live) if live else None}
+
+    def submit_review(self, user_id: str, url: str) -> dict[str, Any]:
+        url = clean_review_url(url)
+        with self.store.transaction() as data:
+            data.setdefault("reviews", {})
+            if not self.has_completed_reading(user_id):
+                raise PaymentError(
+                    "เปิดไพ่อย่างน้อย 1 ครั้งก่อนส่งรีวิว · Open at least one reading first.",
+                    403, "no_reading")
+            live = self._live_review(data, user_id)
+            if live is not None:
+                code = "already_approved" if live["status"] == "approved" else "already_pending"
+                msg = ("รับเครดิตจากรีวิวไปแล้ว · This account already received the review credit."
+                       if live["status"] == "approved" else
+                       "ส่งรีวิวไปแล้ว รอตรวจภายใน 24 ชม. · Already submitted, waiting for review.")
+                raise PaymentError(msg, 409, code)
+            row = {"id": new_review_id(), "userId": user_id, "url": url, "status": "pending",
+                   "createdAt": _now(), "reviewedAt": None}
+            data["reviews"][row["id"]] = row
+            return _public_review(row)
+
+    def list_reviews(self, status: str | None = "pending", limit: int = 100) -> list[dict[str, Any]]:
+        with self.store.read() as data:
+            rows = [dict(r) for r in (data.get("reviews") or {}).values()
+                    if status in (None, "", r.get("status"))]
+            users = data.get("users") or {}
+        rows.sort(key=lambda r: r.get("createdAt") or "", reverse=True)
+        out = []
+        for r in rows[:limit]:
+            u = users.get(r.get("userId")) or {}
+            item = _public_review(r)
+            item["username"] = u.get("username")
+            item["email"] = u.get("email")
+            item["reviewedAt"] = r.get("reviewedAt")
+            out.append(item)
+        return out
+
+    def approve_review(self, review_id: str) -> dict[str, Any]:
+        """Grant exactly 1 credit once. A second approve does not add another."""
+        with self.store.transaction() as data:
+            row = (data.get("reviews") or {}).get(review_id)
+            if row is None:
+                raise PaymentError("Review not found.", 404, "not_found")
+            wallet = self._visitor(data, row["userId"])
+            if row["status"] == "approved":
+                return {"review": _public_review(row), "alreadyApproved": True, "credits": int(wallet["credits"])}
+            if row["status"] != "pending":
+                raise PaymentError("Only a pending review can be approved.", 409, "not_pending")
+            row["status"] = "approved"
+            row["reviewedAt"] = _now()
+            wallet["credits"] = int(wallet["credits"]) + 1
+            return {"review": _public_review(row), "alreadyApproved": False, "credits": int(wallet["credits"])}
+
+    def reject_review(self, review_id: str) -> dict[str, Any]:
+        with self.store.transaction() as data:
+            row = (data.get("reviews") or {}).get(review_id)
+            if row is None:
+                raise PaymentError("Review not found.", 404, "not_found")
+            if row["status"] == "approved":
+                raise PaymentError("An approved review cannot be rejected.", 409, "already_approved")
+            if row["status"] != "rejected":
+                row["status"] = "rejected"
+                row["reviewedAt"] = _now()
+            return {"review": _public_review(row)}
+
     def usernames_for(self, data: dict[str, Any], orders: list[dict[str, Any]]) -> None:
         for o in orders:
             u = data["users"].get(o["visitor"])
@@ -1175,6 +1295,18 @@ CREATE TABLE IF NOT EXISTS moon_streak_grants (
     UNIQUE (user_id, day)
 );
 CREATE INDEX IF NOT EXISTS moon_streak_grants_created_idx ON moon_streak_grants (created_at DESC);
+ALTER TABLE moon_visitors ADD COLUMN IF NOT EXISTS has_read BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS moon_reviews (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL REFERENCES moon_users (id) ON DELETE CASCADE,
+    url         TEXT NOT NULL,
+    status      TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    reviewed_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS moon_reviews_status_idx ON moon_reviews (status, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS moon_reviews_one_live
+    ON moon_reviews (user_id) WHERE status IN ('pending', 'approved');
 """
 
 
@@ -1893,6 +2025,135 @@ class PostgresCreditService:
             )
             return [{"id": r[0], "day": moon_daily.as_date(r[1]).isoformat(), "credits": int(r[2]),
                      "createdAt": _iso(r[3]), "username": r[4], "email": r[5]} for r in cur.fetchall()]
+        return self._run(fn)
+
+    def note_reading_completed(self, visitor_id: str) -> None:
+        if not visitor_id:
+            return
+
+        def fn(cur):
+            cur.execute(
+                "INSERT INTO moon_visitors (id, has_read) VALUES (%s, TRUE) "
+                "ON CONFLICT (id) DO UPDATE SET has_read = TRUE",
+                (visitor_id,),
+            )
+        self._run(fn)
+
+    def has_completed_reading(self, visitor_id: str) -> bool:
+        def fn(cur):
+            cur.execute("SELECT COALESCE(has_read, FALSE), COALESCE(free_used, FALSE) "
+                        "FROM moon_visitors WHERE id = %s", (visitor_id,))
+            row = cur.fetchone()
+            if row and (row[0] or row[1]):
+                return True
+            cur.execute("SELECT 1 FROM moon_reservations WHERE visitor = %s "
+                        "AND state IN ('charged', 'delivered') LIMIT 1", (visitor_id,))
+            return cur.fetchone() is not None
+        return bool(self._run(fn))
+
+    def _review_from_row(self, row) -> dict[str, Any]:
+        return {"id": row[0], "userId": row[1], "url": row[2], "status": row[3],
+                "createdAt": _iso(row[4]), "reviewedAt": _iso(row[5])}
+
+    def review_state(self, user_id: str) -> dict[str, Any]:
+        eligible = self.has_completed_reading(user_id)
+
+        def fn(cur):
+            cur.execute("SELECT id, user_id, url, status, created_at, reviewed_at FROM moon_reviews "
+                        "WHERE user_id = %s AND status IN ('pending', 'approved') "
+                        "ORDER BY created_at DESC LIMIT 1", (user_id,))
+            return cur.fetchone()
+        row = self._run(fn)
+        live = self._review_from_row(row) if row else None
+        return {"eligible": eligible and live is None, "hasReading": eligible,
+                "submission": _public_review(live) if live else None}
+
+    def submit_review(self, user_id: str, url: str) -> dict[str, Any]:
+        url = clean_review_url(url)
+        if not self.has_completed_reading(user_id):
+            raise PaymentError(
+                "เปิดไพ่อย่างน้อย 1 ครั้งก่อนส่งรีวิว · Open at least one reading first.",
+                403, "no_reading")
+
+        def fn(cur):
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("moon-review:" + user_id,))
+            cur.execute("SELECT id, user_id, url, status, created_at, reviewed_at FROM moon_reviews "
+                        "WHERE user_id = %s AND status IN ('pending', 'approved') LIMIT 1", (user_id,))
+            live = cur.fetchone()
+            if live:
+                return "live", self._review_from_row(live)
+            rid = new_review_id()
+            cur.execute(
+                "INSERT INTO moon_reviews (id, user_id, url, status) VALUES (%s, %s, %s, 'pending') "
+                "RETURNING id, user_id, url, status, created_at, reviewed_at",
+                (rid, user_id, url),
+            )
+            return "new", self._review_from_row(cur.fetchone())
+        kind, row = self._run(fn)
+        if kind == "live":
+            code = "already_approved" if row["status"] == "approved" else "already_pending"
+            msg = ("รับเครดิตจากรีวิวไปแล้ว · This account already received the review credit."
+                   if row["status"] == "approved" else
+                   "ส่งรีวิวไปแล้ว รอตรวจภายใน 24 ชม. · Already submitted, waiting for review.")
+            raise PaymentError(msg, 409, code)
+        return _public_review(row)
+
+    def list_reviews(self, status: str | None = "pending", limit: int = 100) -> list[dict[str, Any]]:
+        def fn(cur):
+            sql = ("SELECT r.id, r.url, r.status, r.created_at, r.reviewed_at, u.username, u.email "
+                   "FROM moon_reviews r JOIN moon_users u ON u.id = r.user_id ")
+            params: tuple = ()
+            if status:
+                sql += "WHERE r.status = %s "
+                params = (status,)
+            sql += "ORDER BY r.created_at DESC LIMIT %s"
+            cur.execute(sql, params + (int(limit),))
+            return [{"id": r[0], "url": r[1], "status": r[2], "createdAt": _iso(r[3]),
+                     "reviewedAt": _iso(r[4]), "username": r[5], "email": r[6]} for r in cur.fetchall()]
+        return self._run(fn)
+
+    def approve_review(self, review_id: str) -> dict[str, Any]:
+        def fn(cur):
+            cur.execute("SELECT id, user_id, url, status, created_at, reviewed_at FROM moon_reviews "
+                        "WHERE id = %s FOR UPDATE", (review_id,))
+            got = cur.fetchone()
+            if got is None:
+                raise PaymentError("Review not found.", 404, "not_found")
+            row = self._review_from_row(got)
+            if row["status"] == "approved":
+                cur.execute("SELECT credits FROM moon_visitors WHERE id = %s", (row["userId"],))
+                bal = cur.fetchone()
+                return {"review": _public_review(row), "alreadyApproved": True,
+                        "credits": int(bal[0]) if bal else 0}
+            if row["status"] != "pending":
+                raise PaymentError("Only a pending review can be approved.", 409, "not_pending")
+            cur.execute("UPDATE moon_reviews SET status = 'approved', reviewed_at = now() WHERE id = %s "
+                        "RETURNING id, user_id, url, status, created_at, reviewed_at", (review_id,))
+            row = self._review_from_row(cur.fetchone())
+            cur.execute(
+                "INSERT INTO moon_visitors (id, credits) VALUES (%s, 1) "
+                "ON CONFLICT (id) DO UPDATE SET credits = moon_visitors.credits + 1 RETURNING credits",
+                (row["userId"],),
+            )
+            credits_now = int(cur.fetchone()[0])
+            return {"review": _public_review(row), "alreadyApproved": False, "credits": credits_now}
+        return self._run(fn)
+
+    def reject_review(self, review_id: str) -> dict[str, Any]:
+        def fn(cur):
+            cur.execute("SELECT id, user_id, url, status, created_at, reviewed_at FROM moon_reviews "
+                        "WHERE id = %s FOR UPDATE", (review_id,))
+            got = cur.fetchone()
+            if got is None:
+                raise PaymentError("Review not found.", 404, "not_found")
+            row = self._review_from_row(got)
+            if row["status"] == "approved":
+                raise PaymentError("An approved review cannot be rejected.", 409, "already_approved")
+            if row["status"] != "rejected":
+                cur.execute("UPDATE moon_reviews SET status = 'rejected', reviewed_at = now() WHERE id = %s "
+                            "RETURNING id, user_id, url, status, created_at, reviewed_at", (review_id,))
+                row = self._review_from_row(cur.fetchone())
+            return {"review": _public_review(row)}
         return self._run(fn)
 
     def set_birth(self, user_id: str, birth_date: str | None, birth_time: str | None) -> None:

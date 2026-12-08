@@ -1607,3 +1607,25 @@ body[data-lang="en"] .daily-panel h2 {
   outline-offset: -2px;
   border-radius: 8px;
 }
+
+.review-entry { margin: 0.35rem 0 0; }
+.review-entry button {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--gold-soft);
+  font: 600 0.82rem var(--font-sans);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.review-card { text-align: left; max-width: 26rem; }
+.review-card h3 { text-align: center; }
+.review-rules { margin: 0.2rem 0 0.8rem; padding-left: 1.15rem; color: var(--lilac); font-size: 0.86rem; line-height: 1.45; }
+.review-rules li { margin: 0.25rem 0; }
+.review-card label { margin-bottom: 0.6rem; }
+.review-card .btn { width: 100%; }
+.review-status { margin: 0.2rem 0 0.6rem; color: var(--text); font-size: 0.92rem; line-height: 1.5; }
+.review-status a { color: var(--gold-soft); word-break: break-all; }
+.review-card .form-error { margin-top: 0.4rem; }

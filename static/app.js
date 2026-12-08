@@ -93,6 +93,26 @@ const I18N = {
     creditHave: (n) => `คุณเหลือ <b>${n}</b> เครดิต · ถาม 1 ครั้งใช้ 1 เครดิต และปลดล็อกบทอ่านลึก`,
     creditNone: "เครดิตของคุณหมดแล้ว เติมแพ็กเกจเพื่อถามต่อ",
     topUp: "เติมเครดิต",
+    reviewOpen: "รีวิวรับ 1 เครดิต",
+    reviewTitle: "รีวิวรับเครดิต",
+    reviewNeedLogin: "เข้าสู่ระบบก่อนส่งรีวิวค่ะ",
+    reviewRules: [
+      "ต้องมีบัญชีในเว็บและเคยเปิดไพ่จริงอย่างน้อย 1 ครั้ง",
+      "โพสต์หรือสตอรี่บนโซเชียลไหนก็ได้ แต่ต้องตั้งเป็นสาธารณะ",
+      "ในโพสต์ต้องมีลิงก์ foolmoon.lol (รีวิวดีหรือติก็ได้ เล่าประสบการณ์จริง)",
+      "ส่งลิงก์โพสต์ผ่านหน้านี้ ถ้าเป็นสตอรี่ให้ส่งตอนที่ยังไม่หมด 24 ชม.",
+      "แอดมินจะตรวจและเติมเครดิตให้ภายใน 24 ชม.",
+      "รับได้บัญชีละ 1 ครั้ง ถ้าลบโพสต์ก่อนตรวจหรือใช้บัญชีปลอม ขอสงวนสิทธิ์ไม่ให้เครดิต",
+    ],
+    reviewUrlPh: "https://… ลิงก์โพสต์สาธารณะ",
+    reviewSend: "ส่งลิงก์รีวิว",
+    reviewSending: "กำลังส่ง...",
+    reviewNoReading: "เปิดไพ่จริงอย่างน้อย 1 ครั้งก่อนส่งรีวิวค่ะ",
+    reviewPending: "ส่งแล้ว แอดมินจะตรวจและเติม 1 เครดิตภายใน 24 ชม.",
+    reviewApproved: "ตรวจผ่านแล้ว ได้รับ 1 เครดิต",
+    reviewRejected: "รีวิวครั้งก่อนไม่ผ่าน คุณส่งลิงก์ใหม่ได้",
+    reviewBadUrl: "วางลิงก์โพสต์ที่เป็น http หรือ https",
+    reviewErr: "ส่งไม่สำเร็จ ลองใหม่อีกครั้ง",
     noCredits: "เครดิตของคุณหมดแล้ว — เลือกแพ็กเกจด้านล่างเพื่อถามต่อนะคะ",
     notCharged: "ดวงจันทร์ใช้บทอ่านสำรองครั้งนี้ จึงไม่หักเครดิต",
     jobRefunded: "สร้างคำทำนายไม่สำเร็จ ระบบคืนเครดิตให้อัตโนมัติแล้วค่ะ ลองเปิดไพ่อีกครั้งได้เลย",
@@ -396,6 +416,26 @@ const I18N = {
     creditHave: (n) => `You have <b>${n}</b> credits left · each reading uses 1 and unlocks the deep reading.`,
     creditNone: "You're out of credits. Top up to keep asking.",
     topUp: "Top up",
+    reviewOpen: "Review for 1 credit",
+    reviewTitle: "Review for a credit",
+    reviewNeedLogin: "Please log in before sending a review.",
+    reviewRules: [
+      "You need an account and at least one real reading.",
+      "Post or story on any social app, and set it to public.",
+      "The post must include the link foolmoon.lol. Praise or criticism is fine — tell your real experience.",
+      "Send the post link here. For a story, send it before the 24 hours are up.",
+      "Admin checks it and adds the credit within 24 hours.",
+      "Once per account. If you delete the post before it is checked, or use a fake account, the credit can be refused.",
+    ],
+    reviewUrlPh: "https://… public post link",
+    reviewSend: "Send review link",
+    reviewSending: "Sending...",
+    reviewNoReading: "Open at least one real reading before you send a review.",
+    reviewPending: "Sent. Admin will check it and add 1 credit within 24 hours.",
+    reviewApproved: "Approved. 1 credit was added.",
+    reviewRejected: "The last review was not accepted. You can send a new link.",
+    reviewBadUrl: "Paste an http or https link to your post.",
+    reviewErr: "Couldn't send that. Please try again.",
     noCredits: "You're out of credits — pick a package below to keep asking.",
     notCharged: "The moon used a backup reading this time, so no credit was used.",
     jobRefunded: "We couldn't finish your reading, so your credits were refunded automatically. Please try again.",
@@ -718,6 +758,8 @@ function applyLang() {
   document.getElementById("lang-en").classList.toggle("is-on", state.lang === "en");
   syncMeaningsLinks();
   renderDaily();
+  const reviewModal = document.getElementById("review-modal");
+  if (reviewModal && !reviewModal.hidden) loadReview();
   renderBalance();
   renderPricing();
   renderOwn();
@@ -3027,6 +3069,129 @@ async function drawDaily() {
   }
 }
 
+function reviewRulesHtml() {
+  return `<ol class="review-rules">${t().reviewRules.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ol>`;
+}
+
+function renderReview(data) {
+  const dict = t();
+  const box = document.getElementById("review-body");
+  if (!box) return;
+  const sub = data && data.submission;
+  let extra = "";
+  if (!state.account) {
+    extra = `<p class="review-status">${escapeHtml(dict.reviewNeedLogin)}</p>
+      <button type="button" class="btn gold" id="review-login">${escapeHtml(dict.accountLogin)}</button>`;
+  } else if (data && !data.hasReading) {
+    extra = `<p class="review-status">${escapeHtml(dict.reviewNoReading)}</p>`;
+  } else if (sub && sub.status === "pending") {
+    extra = `<p class="review-status">${escapeHtml(dict.reviewPending)}</p>
+      <p class="review-status"><a href="${escapeHtml(sub.url)}" target="_blank" rel="noopener">${escapeHtml(sub.url)}</a></p>`;
+  } else if (sub && sub.status === "approved") {
+    extra = `<p class="review-status">${escapeHtml(dict.reviewApproved)}</p>`;
+  } else {
+    const note = sub && sub.status === "rejected" ? `<p class="review-status">${escapeHtml(dict.reviewRejected)}</p>` : "";
+    extra = `${note}
+      <form id="review-form" class="acc-form" novalidate>
+        <label><span>URL</span>
+          <input type="url" id="review-url" inputmode="url" autocomplete="off" required placeholder="${escapeHtml(dict.reviewUrlPh)}" /></label>
+        <p class="form-error" id="review-error" hidden></p>
+        <button type="submit" class="btn gold" id="review-send">${escapeHtml(dict.reviewSend)}</button>
+      </form>`;
+  }
+  box.innerHTML = reviewRulesHtml() + extra;
+  const form = document.getElementById("review-form");
+  if (form) form.addEventListener("submit", submitReview);
+  const login = document.getElementById("review-login");
+  if (login) login.addEventListener("click", () => {
+    document.getElementById("review-modal").hidden = true;
+    openAccountModal("login", dict.reviewNeedLogin);
+    state.afterLogin = () => openReview();
+  });
+}
+
+async function loadReview() {
+  const box = document.getElementById("review-body");
+  if (!state.account) { renderReview(null); return; }
+  try {
+    const { response, data } = await api("/api/review");
+    if (!response.ok || !data.ok) {
+      if (box) box.innerHTML = reviewRulesHtml() + `<p class="form-error">${escapeHtml(t().reviewErr)}</p>`;
+      return;
+    }
+    state.review = data;
+    renderReview(data);
+  } catch (_) {
+    if (box) box.innerHTML = reviewRulesHtml() + `<p class="form-error">${escapeHtml(t().reviewErr)}</p>`;
+  }
+}
+
+function openReview() {
+  const modal = document.getElementById("review-modal");
+  if (!modal) return;
+  if (!state.account) {
+    openAccountModal("login", t().reviewNeedLogin);
+    state.afterLogin = () => openReview();
+    return;
+  }
+  modal.hidden = false;
+  loadReview();
+}
+
+function closeReview() {
+  const modal = document.getElementById("review-modal");
+  if (modal) modal.hidden = true;
+}
+
+async function submitReview(event) {
+  event.preventDefault();
+  const dict = t();
+  const input = document.getElementById("review-url");
+  const err = document.getElementById("review-error");
+  const send = document.getElementById("review-send");
+  const url = (input && input.value || "").trim();
+  if (!/^https?:\/\//i.test(url)) {
+    err.textContent = dict.reviewBadUrl;
+    err.hidden = false;
+    return;
+  }
+  err.hidden = true;
+  if (send) { send.disabled = true; send.textContent = dict.reviewSending; }
+  try {
+    const { response, data } = await api("/api/review", { method: "POST", body: JSON.stringify({ url }) });
+    if (response.ok && data.ok) {
+      state.review = { hasReading: true, eligible: false, submission: data.submission };
+      renderReview(state.review);
+      return;
+    }
+    if (data.code === "already_pending" || data.code === "already_approved") {
+      await loadReview();
+      return;
+    }
+    err.textContent = data.code === "no_reading" ? dict.reviewNoReading
+      : data.code === "bad_url" ? dict.reviewBadUrl
+      : (data.error || dict.reviewErr);
+    err.hidden = false;
+    if (send) { send.disabled = false; send.textContent = dict.reviewSend; }
+  } catch (_) {
+    err.textContent = dict.reviewErr;
+    err.hidden = false;
+    if (send) { send.disabled = false; send.textContent = dict.reviewSend; }
+  }
+}
+
+function setupReview() {
+  const open = document.getElementById("review-open");
+  const modal = document.getElementById("review-modal");
+  if (open) open.addEventListener("click", openReview);
+  const close = document.getElementById("review-close-x");
+  if (close) close.addEventListener("click", closeReview);
+  if (modal) modal.addEventListener("click", (event) => { if (event.target === modal) closeReview(); });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && modal && !modal.hidden) closeReview();
+  });
+}
+
 function setupDaily() {
   const root = document.getElementById("daily");
   if (!root) return;
@@ -3100,6 +3265,7 @@ function setup() {
   applyLang();
   paintStars();
   setupDaily();
+  setupReview();
   loadDaily();
   loadPackages();
   checkOrders();
