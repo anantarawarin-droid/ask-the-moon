@@ -7,12 +7,12 @@ body { min-height:100vh; color:var(--text); font-family:"Noto Sans Thai",sans-se
   background:radial-gradient(1200px 700px at 50% -10%, #3a1d63 0%, var(--bg) 55%) fixed, var(--bg); }
 a { color:var(--gold-soft); }
 .m-top { display:flex; align-items:center; justify-content:space-between; gap:1rem; max-width:62rem; margin:0 auto; padding:1rem 5vw; }
-.m-brand { display:flex; align-items:center; gap:.55rem; text-decoration:none; color:var(--gold-soft); font:600 1.25rem "Noto Serif Thai",serif; }
-.m-brand small { color:var(--muted); font:500 .95rem "Cormorant Garamond",serif; letter-spacing:.04em; }
-.m-brand img { border-radius:8px; }
+.m-brand { display:flex; align-items:center; gap:.55rem; text-decoration:none; color:var(--gold-soft); font:600 1.25rem "Noto Serif Thai",serif; min-width:0; }
+.m-brand span { white-space:nowrap; }
+.m-brand img { border-radius:8px; flex:0 0 auto; }
 .m-ask, .m-btn { display:inline-block; text-decoration:none; border-radius:999px; font-weight:600; color:#1a1004;
   background:linear-gradient(180deg,#f3e2a8,#d4af37 45%,#9a7420); box-shadow:0 8px 24px rgba(212,175,55,.28); }
-.m-tools { display:flex; align-items:center; gap:.7rem; }
+.m-tools { display:flex; align-items:center; gap:.7rem; flex:0 0 auto; }
 .m-lang { display:inline-flex; border:1px solid rgba(212,175,55,.55); border-radius:999px; overflow:hidden; background:rgba(10,6,20,.55); }
 .m-lang-btn { text-decoration:none; color:var(--lilac); padding:.38rem .75rem; font:600 .82rem "Noto Sans Thai", sans-serif; }
 .m-lang-btn.is-on { background:linear-gradient(180deg,#d4af37,#a4842a); color:#1a1004; }
@@ -28,12 +28,7 @@ body.lang-en .m-brand span, body.lang-en .m-grid b {
   letter-spacing:0;
 }
 body.lang-en .m-grid b { font-size:0.98rem; line-height:1.35; }
-body.lang-en .m-brand small {
-  font-family:"Source Sans 3", "Noto Sans Thai", sans-serif;
-  font-size:0.78rem;
-  letter-spacing:0.01em;
-}
-.m-ask { padding:.45rem 1.1rem; font-size:.92rem; }
+.m-ask { padding:.45rem 1.1rem; font-size:.92rem; white-space:nowrap; }
 .m-btn { padding:.85rem 1.6rem; font-size:1.02rem; margin-top:.4rem; }
 .m-main { max-width:62rem; margin:0 auto; padding:0 5vw 2rem; }
 .m-crumb { font-size:.85rem; color:var(--muted); margin:.4rem 0 1rem; }
@@ -138,7 +133,6 @@ body.lang-en .m-ask-short { display:none; }
   body.lang-en .m-brand { gap:0.35rem; flex:1 1 auto; }
   body.lang-en .m-brand img { width:28px; height:28px; }
   body.lang-en .m-brand span { font-size:0.95rem; }
-  body.lang-en .m-brand small { display:none; }
   body.lang-en .m-tools { gap:0.35rem; }
   body.lang-en .m-lang,
   body.lang-en .m-ask { height:1.75rem; }
