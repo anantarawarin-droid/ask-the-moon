@@ -1975,7 +1975,9 @@ class Handler(SimpleHTTPRequestHandler):
                     self._send(200, {"ok": True})
                     return
                 item = moon_feedback.normalize(body)
-                SERVICE.add_feedback(item["message"], item["lang"], item["page"])
+                user = self._user()
+                SERVICE.add_feedback(item["message"], item["lang"], item["page"],
+                                     user["id"] if user else None)
                 self._send(200, {"ok": True})
             self._handle(run)
             return

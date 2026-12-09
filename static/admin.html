@@ -51,6 +51,7 @@
     .fb-item { border-bottom: 1px solid var(--line); padding: .85rem 0; }
     .fb-item:last-child { border-bottom: 0; }
     .fb-meta { display:flex; justify-content:space-between; align-items:center; gap:.6rem; flex-wrap:wrap; color:var(--muted); font-size:.78rem; }
+    .fb-from { margin:.35rem 0 0; color:var(--gold); font-size:.82rem; overflow-wrap:anywhere; }
     .fb-msg { margin:.4rem 0 0; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.55; }
     @media (max-width: 640px) {
       table, thead, tbody, tr, td { display:block; } thead { display:none; }
@@ -96,7 +97,7 @@
     </div>
     <div class="card" id="feedback-card">
       <h3 style="margin:0 0 .4rem">ข้อความจากผู้เข้าชม · Notes <small id="fb-count" style="color:var(--muted)"></small></h3>
-      <p class="sub" style="margin:0 0 .6rem">เรียงจากใหม่ไปเก่า · ไม่มีชื่อหรือข้อมูลติดต่อ</p>
+      <p class="sub" style="margin:0 0 .6rem">เรียงจากใหม่ไปเก่า · อีเมลของบัญชีที่ล็อกอินอยู่ตอนส่ง</p>
       <div id="fb-list"></div>
     </div>
     <div class="card" style="margin-top:1rem">
@@ -244,6 +245,7 @@
             <span>${esc(fmt(it.createdAt))}${it.lang === "en" ? " · English" : " · ไทย"}${it.page ? " · " + esc(PAGE_TH[it.page] || it.page) : ""}</span>
             <button class="no mini" data-fb-del="${esc(it.id)}">ลบ</button>
           </div>
+          <p class="fb-from">${esc(it.senderEmail || "ไม่ได้ล็อกอิน")}</p>
           <p class="fb-msg">${esc(it.message)}</p>
         </div>`).join("") || `<p class="empty">ยังไม่มีข้อความ</p>`;
     } catch (err) {

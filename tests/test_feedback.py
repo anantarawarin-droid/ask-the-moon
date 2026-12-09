@@ -113,7 +113,8 @@ class Http(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(len(data["items"]), 1)
         item = data["items"][0]
-        self.assertEqual(set(item), ALLOWED)
+        self.assertEqual(set(item), ALLOWED | {"senderEmail"})
+        self.assertIsNone(item["senderEmail"])
         self.assertEqual(item["message"], "ชอบธีม Feeling Time ค่ะ")
         self.assertEqual(item["lang"], "th")
         self.assertEqual(item["page"], "home")
@@ -184,6 +185,7 @@ class Http(unittest.TestCase):
         self.assertEqual(item["message"], '<script>alert("x")</script>')
         html = (STATIC / "admin.html").read_text(encoding="utf-8")
         self.assertIn("esc(it.message)", html)
+        self.assertIn('it.senderEmail || "ไม่ได้ล็อกอิน"', html)
         self.assertIn("/api/admin/feedback", html)
         self.assertIn("data-fb-del", html)
         self.assertIn("โหลดข้อความไม่สำเร็จ", html)
@@ -218,6 +220,63 @@ class Http(unittest.TestCase):
         form = html[html.index('id="feedback"'):html.index("</form>", html.index('id="feedback"'))]
         for phrase in ("rate limit", "honeypot", "IP", "เซิร์ฟเวอร์", "ฐานข้อมูล"):
             self.assertNotIn(phrase, form)
+        self.assertNotIn("senderEmail", html)
+        self.assertNotIn("ไม่ได้ล็อกอิน", html)
+        self.assertNotIn("senderEmail", js)
+
+    def test_logged_in_email_is_copied_from_the_account_not_the_body(self):
+        import accounts
+
+        user = app.SERVICE.upsert_google_user("sub-feedback", "moon.reader@example.com", accounts.new_account_id())
+        token = accounts.new_session_token()
+        app.SERVICE.create_session(user["id"], accounts.token_hash(token), accounts.session_expiry())
+        status, data = self.req("POST", "/api/feedback", {
+            "message": "จ่ายแล้วแต่เปิดไพ่ไม่ได้",
+            "lang": "th",
+            "email": "someone-else@example.com",
+            "senderEmail": "forged@example.com",
+        }, {"Cookie": f"moon_session={token}"})
+        self.assertEqual((status, data), (200, {"ok": True}))
+        stored = app.SERVICE.list_feedback()[0]
+        self.assertEqual(stored["senderEmail"], "moon.reader@example.com")
+        self.assertNotIn("someone-else@example.com", json.dumps(stored))
+        item = self.admin("GET", "/api/admin/feedback")[1]["items"][0]
+        self.assertEqual(item["senderEmail"], "moon.reader@example.com")
+
+        # A password account has no email, and a client-supplied one is still ignored.
+        code, signed, cookie = self._signup("noteuser")
+        self.assertEqual(code, 201, signed)
+        status, data = self.req("POST", "/api/feedback", {
+            "message": "จากบัญชีที่ไม่มีอีเมล",
+            "lang": "th",
+            "email": "fake.customer@example.com",
+        }, {"Cookie": cookie.split(";")[0]})
+        self.assertEqual((status, data), (200, {"ok": True}))
+        password_note = next(x for x in app.SERVICE.list_feedback() if x["message"].startswith("จากบัญชี"))
+        self.assertNotIn("senderEmail", password_note)
+        shown = next(x for x in self.admin("GET", "/api/admin/feedback")[1]["items"]
+                     if x["message"].startswith("จากบัญชี"))
+        self.assertIsNone(shown["senderEmail"])
+
+    def test_old_notes_without_an_email_stay_readable(self):
+        with app.SERVICE.store.transaction() as data:
+            data["feedback"]["fb_old"] = {
+                "id": "fb_old", "message": "ข้อความเก่า", "lang": "th",
+                "page": "home", "createdAt": "2026-01-01T00:00:00+00:00",
+            }
+        item = moon_feedback.public_item(app.SERVICE.list_feedback()[0])
+        self.assertIsNone(item["senderEmail"])
+        self.assertEqual(item["message"], "ข้อความเก่า")
+        self.assertIsNone(moon_feedback.account_email({"email": "not-an-email", "username": "noteuser"}))
+        self.assertEqual(moon_feedback.account_email({"email": "  Moon.Reader@Example.com "}),
+                         "moon.reader@example.com")
+
+    def _signup(self, username):
+        data = json.dumps({"username": username, "password": "moon-pass-123"}).encode()
+        r = urllib.request.Request(self.base + "/api/auth/signup", data=data, method="POST",
+                                   headers={"Content-Type": "application/json", "X-Visitor-Id": "c" * 32})
+        with urllib.request.urlopen(r) as resp:
+            return resp.status, json.loads(resp.read()), resp.headers.get("Set-Cookie")
 
 
 if __name__ == "__main__":

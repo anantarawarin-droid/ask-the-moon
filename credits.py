@@ -977,8 +977,9 @@ class CreditService:
             o["username"] = u["username"] if u else None
             o["email"] = u.get("email") if u else None
 
-    # -- visitor notes (no IP, account, question, or reading) -----------------
-    def add_feedback(self, message: str, lang: str, page: str) -> dict[str, Any]:
+    # -- visitor notes (no IP, question, or reading) ---------------------------
+    def add_feedback(self, message: str, lang: str, page: str, user_id: str | None = None) -> dict[str, Any]:
+        """Save a note. When user_id comes from the session, copy that account's email."""
         import feedback as moon_feedback
         item = {
             "id": moon_feedback.new_id(),
@@ -988,6 +989,10 @@ class CreditService:
             "createdAt": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
         }
         with self.store.transaction() as data:
+            if user_id:
+                email = moon_feedback.account_email((data.get("users") or {}).get(user_id))
+                if email:
+                    item["senderEmail"] = email
             data.setdefault("feedback", {})
             data["feedback"][item["id"]] = item
         return dict(item)
@@ -1265,6 +1270,7 @@ CREATE TABLE IF NOT EXISTS moon_feedback (
     page        TEXT,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE moon_feedback ADD COLUMN IF NOT EXISTS sender_email TEXT;
 CREATE INDEX IF NOT EXISTS moon_feedback_created_idx ON moon_feedback (created_at DESC);
 CREATE TABLE IF NOT EXISTS moon_reservations (
     job_id      TEXT PRIMARY KEY,
@@ -2273,25 +2279,36 @@ class PostgresCreditService:
             return {"order": self._order(cur.fetchone()), "alreadyApproved": False, "credits": credits_now}
         return self._run(fn)
 
-    # -- visitor notes (no IP, account, question, or reading) -----------------
+    # -- visitor notes (no IP, question, or reading) ---------------------------
     def _feedback(self, row: tuple) -> dict[str, Any]:
-        return {
+        item = {
             "id": row[0],
             "message": row[1],
             "lang": row[2] or "th",
             "page": row[3] or "home",
             "createdAt": _iso(row[4]),
         }
+        email = str(row[5] or "").strip()
+        if email:
+            item["senderEmail"] = email
+        return item
 
-    def add_feedback(self, message: str, lang: str, page: str) -> dict[str, Any]:
+    def add_feedback(self, message: str, lang: str, page: str, user_id: str | None = None) -> dict[str, Any]:
+        """Save a note. When user_id comes from the session, copy that account's email."""
         import feedback as moon_feedback
 
         def fn(cur):
             fid = moon_feedback.new_id()
+            email = None
+            if user_id:
+                cur.execute("SELECT email, username FROM moon_users WHERE id = %s", (user_id,))
+                row = cur.fetchone()
+                if row is not None:
+                    email = moon_feedback.account_email({"email": row[0], "username": row[1]})
             cur.execute(
-                "INSERT INTO moon_feedback (id, message, lang, page) VALUES (%s, %s, %s, %s) "
-                "RETURNING id, message, lang, page, created_at",
-                (fid, message, lang, page),
+                "INSERT INTO moon_feedback (id, message, lang, page, sender_email) VALUES (%s, %s, %s, %s, %s) "
+                "RETURNING id, message, lang, page, created_at, sender_email",
+                (fid, message, lang, page, email),
             )
             return self._feedback(cur.fetchone())
         return self._run(fn)
@@ -2299,7 +2316,7 @@ class PostgresCreditService:
     def list_feedback(self, limit: int = 200) -> list[dict[str, Any]]:
         def fn(cur):
             cur.execute(
-                "SELECT id, message, lang, page, created_at FROM moon_feedback "
+                "SELECT id, message, lang, page, created_at, sender_email FROM moon_feedback "
                 "ORDER BY created_at DESC LIMIT %s",
                 (int(limit),),
             )

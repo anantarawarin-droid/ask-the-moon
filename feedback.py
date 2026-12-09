@@ -1,8 +1,10 @@
-"""Anonymous visitor notes: validation and an in-memory rate limit.
+"""Visitor notes: validation and an in-memory rate limit.
 
-Stored fields are only the message, timestamp, language, and an optional
-coarse page tag. IP addresses are used for the rate limit in process memory
-and are never written down.
+Stored fields are the message, timestamp, language, an optional coarse page
+tag, and — only when the request has a logged-in session — that account's
+email copied from the user record. IP addresses are used for the rate limit
+in process memory and are never written down. An address sent in the request
+body is never stored.
 """
 
 from __future__ import annotations
@@ -53,12 +55,29 @@ def _lang(body: dict[str, Any]) -> str:
     return "en" if str(body.get("lang") or "").lower().startswith("en") else "th"
 
 
+def account_email(user: dict[str, Any] | None) -> str | None:
+    """The email already stored on this account. Never a value from the request body."""
+    if not user:
+        return None
+    for raw in (user.get("email"), user.get("username")):
+        text = str(raw or "").strip().lower()
+        if text and "@" in text and " " not in text and len(text) <= 200:
+            return text
+    return None
+
+
 def public_item(item: dict[str, Any]) -> dict[str, Any]:
-    """Only the fields the owner should see — never an IP or account id."""
+    """Fields the owner should see. No IP, no account id, no client-supplied address.
+
+    senderEmail is null for a note with no logged-in account email (anonymous
+    notes, and notes saved before this field existed).
+    """
+    email = str(item.get("senderEmail") or "").strip()
     return {
         "id": item["id"],
         "message": item["message"],
         "lang": item.get("lang") or "th",
         "page": item.get("page") or "home",
         "createdAt": item.get("createdAt"),
+        "senderEmail": email or None,
     }
