@@ -1,12 +1,10 @@
 """Daily card (one per Bangkok day) and the 7-day check-in credit."""
 
-import secrets
 import sys
 import threading
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -130,17 +128,20 @@ class DailyCopy(unittest.TestCase):
         self.assertIn(".daily.is-drawn.is-open .daily-bar-rev", css)
         self.assertIn(".daily.is-drawn.is-open .daily-bar-streak", css)
 
-    def test_daily_draw_uses_the_shared_reversed_chance(self):
+    def test_daily_draw_is_a_random_upright_major(self):
+        majors = {c["id"] for c in tarot.DECK if c["arcana"] == "major"}
+        self.assertEqual(len(majors), 22)
         self.assertEqual(tarot.REVERSED_CHANCE, 0.05)
-        with mock.patch.object(tarot, "is_reversed", return_value=True) as flipped:
+        seen = set()
+        for _ in range(2000):
             card_id, reversed_ = daily.draw_one()
-        self.assertTrue(reversed_)
-        self.assertIn(card_id, tarot.BY_ID)
-        self.assertIsInstance(flipped.call_args.args[0], secrets.SystemRandom)
-        flips = []
-        for _ in range(4000):
-            _, rev = daily.draw_one()
-            flips.append(rev)
+            self.assertFalse(reversed_)
+            self.assertIn(card_id, majors)
+            self.assertTrue(card_id.startswith("major-"))
+            seen.add(card_id)
+        self.assertEqual(seen, majors)
+        # Paid draws still flip about one card in twenty.
+        flips = [tarot.is_reversed() for _ in range(4000)]
         rate = sum(flips) / len(flips)
         self.assertGreater(rate, 0.03)
         self.assertLess(rate, 0.08)

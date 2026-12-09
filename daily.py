@@ -49,11 +49,19 @@ def as_date(value: object) -> date:
     return date.fromisoformat(str(value)[:10])
 
 
+# The free daily card is one of the 22 Major Arcana, always upright.
+# Paid readings still use the full deck and tarot.REVERSED_CHANCE.
+_MAJORS = [c for c in tarot.DECK if c["arcana"] == "major"]
+
+
 def draw_one() -> tuple[str, bool]:
-    """One card from the 78, with OS randomness. Reversed uses tarot.REVERSED_CHANCE."""
+    """One Major Arcana card, always upright, chosen with OS randomness.
+
+    A card already stored for today is not redrawn, so an older minor or
+    reversed daily card stays as it was.
+    """
     rng = secrets.SystemRandom()
-    card = rng.choice(tarot.DECK)
-    return card["id"], tarot.is_reversed(rng)
+    return rng.choice(_MAJORS)["id"], False
 
 
 def streak_length(days: set[date], today: date) -> int:
