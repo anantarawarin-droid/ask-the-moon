@@ -127,7 +127,7 @@ class VerdictBalance(unittest.TestCase):
         self.assertGreater(cnt["yes"] / total, 0.08)
 
     def test_random_draws_lean_positive(self):
-        # REVERSED_CHANCE is 0.20, so supportive verdicts outnumber harsh ones.
+        # REVERSED_CHANCE is 0.05, so supportive verdicts outnumber harsh ones.
         n = 20_000
         cnt = collections.Counter(tarot.verdict(tarot.draw()) for _ in range(n))
         pos = cnt["yes"] + cnt["likely"]

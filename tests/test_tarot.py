@@ -73,7 +73,7 @@ class Deck(unittest.TestCase):
         self.assertGreater(len(seen), 70)
 
     def test_reversed_chance_is_one_in_five(self):
-        self.assertEqual(tarot.REVERSED_CHANCE, 0.20)
+        self.assertEqual(tarot.REVERSED_CHANCE, 0.05)
 
         class Scripted:
             def __init__(self, rolls):
@@ -85,7 +85,7 @@ class Deck(unittest.TestCase):
             def sample(self, deck, count):
                 return list(deck[:count])
 
-        scripted = Scripted([0.0, 0.199999, 0.20, 0.5, 0.99, 0.19])
+        scripted = Scripted([0.0, 0.049999, 0.05, 0.5, 0.99, 0.04])
         self.assertEqual(
             [tarot.is_reversed(scripted) for _ in range(3)],
             [True, True, False],
@@ -97,8 +97,8 @@ class Deck(unittest.TestCase):
 
         flips = [tarot.is_reversed() for _ in range(6000)]
         rate = sum(flips) / len(flips)
-        self.assertGreater(rate, 0.16)
-        self.assertLess(rate, 0.24)
+        self.assertGreater(rate, 0.03)
+        self.assertLess(rate, 0.08)
         # The deck itself is not tilted toward gloomy cards: every id can still appear.
         seen = {c["id"] for _ in range(40) for c in tarot.draw(5)}
         self.assertGreater(len(seen), 60)
