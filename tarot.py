@@ -240,8 +240,8 @@ DECK: list[dict[str, Any]] = _build_deck()
 BY_ID = {c["id"]: c for c in DECK}
 _RNG = secrets.SystemRandom()
 
-# About one card in five is reversed. Which card is drawn stays uniform across the deck.
-REVERSED_CHANCE = 0.20
+# About one card in twenty is reversed. Which card is drawn stays uniform across the deck.
+REVERSED_CHANCE = 0.05
 
 
 def is_reversed(rng: secrets.SystemRandom | None = None) -> bool:
@@ -264,7 +264,7 @@ def thumb_path(card_id: str) -> str:
 
 
 def draw(count: int = DRAW_COUNT) -> list[dict[str, Any]]:
-    """Draw distinct cards with OS randomness. About one in five is reversed. No positions."""
+    """Draw distinct cards with OS randomness. About one in twenty is reversed. No positions."""
     out = []
     for card in _RNG.sample(DECK, count):
         reversed_ = is_reversed(_RNG)

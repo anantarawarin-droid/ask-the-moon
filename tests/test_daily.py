@@ -131,7 +131,7 @@ class DailyCopy(unittest.TestCase):
         self.assertIn(".daily.is-drawn.is-open .daily-bar-streak", css)
 
     def test_daily_draw_uses_the_shared_reversed_chance(self):
-        self.assertEqual(tarot.REVERSED_CHANCE, 0.20)
+        self.assertEqual(tarot.REVERSED_CHANCE, 0.05)
         with mock.patch.object(tarot, "is_reversed", return_value=True) as flipped:
             card_id, reversed_ = daily.draw_one()
         self.assertTrue(reversed_)
@@ -142,8 +142,8 @@ class DailyCopy(unittest.TestCase):
             _, rev = daily.draw_one()
             flips.append(rev)
         rate = sum(flips) / len(flips)
-        self.assertGreater(rate, 0.16)
-        self.assertLess(rate, 0.24)
+        self.assertGreater(rate, 0.03)
+        self.assertLess(rate, 0.08)
 
 
 class DailyCard(unittest.TestCase):
