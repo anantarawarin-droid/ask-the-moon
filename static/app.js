@@ -217,6 +217,20 @@ const I18N = {
     shareShare: "แชร์",
     shareMaking: "กำลังทำรูป...",
     shareFail: "ทำรูปไม่สำเร็จ ลองใหม่อีกครั้งนะคะ",
+    followOpen: "ถามต่อ",
+    followLabel: "คำถามต่อในเรื่องเดิม",
+    followPh: "อยากถามต่อเรื่องนี้ว่าอะไร",
+    followHint: "เลือกจำนวนไพ่ หรือไพ่จากสำรับคุณ ด้านบน แล้วกดถามต่อ",
+    followSend: "ถามต่อ",
+    followCost: "คำถามนี้ใช้ 1 เครดิต",
+    followCostDeep: "คำถามนี้ใช้ 20 เครดิต",
+    followFree: "คำถามนี้ใช้คำถามฟรี · ไม่หักเครดิต",
+    followNeed: "พิมพ์คำถามต่อก่อนนะคะ",
+    followOracle: "ถามต่อใช้กับไพ่ทาโรต์ ถ้าจะเปิดออราเคิล ให้ถามใหม่จากแบบฟอร์มด้านบน",
+    threadTitle: "เรื่องนี้",
+    threadClear: "✕ ลบเรื่องนี้",
+    threadQ: "คำถาม",
+    threadCards: "ไพ่",
     tarotTap: "แตะไพ่เพื่อดูความหมาย",
     disclaimer: "คำตอบจากไพ่ทาโรต์มีไว้เป็นแนวทาง ไม่ใช่คำแนะนำทางการแพทย์ กฎหมาย หรือการเงิน การตัดสินใจสุดท้ายเป็นของคุณ",
     noHistoryResult: "ไม่มีการเก็บประวัติการดูดวง · แคปเก็บไว้ได้เอง",
@@ -539,6 +553,20 @@ const I18N = {
     shareShare: "Share",
     shareMaking: "Making your image...",
     shareFail: "Couldn't make the image. Please try again.",
+    followOpen: "Ask a follow-up",
+    followLabel: "Follow-up on this same reading",
+    followPh: "What else do you want to ask about this?",
+    followHint: "Pick the number of cards, or cards from your own deck, above, then ask.",
+    followSend: "Ask follow-up",
+    followCost: "This question uses 1 credit",
+    followCostDeep: "This question uses 20 credits",
+    followFree: "This question uses your free question · no credit",
+    followNeed: "Please type a follow-up question first.",
+    followOracle: "Follow-ups stay with tarot. For the oracle, ask a new question in the form above.",
+    threadTitle: "This thread",
+    threadClear: "✕ Clear this",
+    threadQ: "Question",
+    threadCards: "Cards",
     tarotTap: "Tap a card to see its meaning",
     disclaimer: "Tarot answers are guidance, not medical, legal, or financial advice. The final decision is yours.",
     noHistoryResult: "Reading history is not saved · Screenshot to keep",
@@ -765,6 +793,8 @@ function applyLang() {
   renderCardCount();
   if (state.order) renderPayModal();
   if (state.last) renderResult(state.last);
+  renderThread();
+  renderFollowCost();
   renderAccountButton();
   const accModal = document.getElementById("account-modal");
   if (accModal && !accModal.hidden) renderAccountModal();
@@ -1025,6 +1055,7 @@ function setDeck(kind) {
     state.mode = "draw";
   }
   applyChoiceChrome();
+  renderFollowCost();
 }
 
 function pickToggle(slot) {
@@ -1132,6 +1163,7 @@ function renderCardCount() {
     note.hidden = state.cardCount !== state.deepCount;
     note.textContent = state.cardCount === state.deepCount ? dict.deepNote : "";
   }
+  renderFollowCost();
 }
 
 function ownToggle(id) {
@@ -1145,6 +1177,7 @@ function ownToggle(id) {
     state.own.push({ id, reversed: false });
   }
   renderOwn();
+  renderFollowCost();
 }
 
 function ownMatches(c, q) {
@@ -1662,6 +1695,148 @@ function renderProfile(p) {
   panel.hidden = false;
 }
 
+const THREAD_KEY = "moon.thread";
+const FOLLOW_KEY = "moon.follow";
+const THREAD_TURNS = 4;
+const THREAD_ANSWER = 400;
+const THREAD_QUESTION = 200;
+
+function loadThread() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(THREAD_KEY) || "null");
+    if (!raw || !Array.isArray(raw.turns)) return null;
+    return { turns: raw.turns.slice(-THREAD_TURNS) };
+  } catch (_) { return null; }
+}
+
+function saveThread(thread) {
+  try { localStorage.setItem(THREAD_KEY, JSON.stringify({ turns: (thread.turns || []).slice(-THREAD_TURNS) })); }
+  catch (_) { /* private mode: the thread simply is not kept */ }
+}
+
+function clearThreadStore() {
+  try { localStorage.removeItem(THREAD_KEY); } catch (_) { /* already gone */ }
+}
+
+function cardShortName(card) {
+  if (!card) return "";
+  const raw = state.lang === "th" ? (card.nameTh || card.name || "") : (card.nameEn || card.name || "");
+  return String(raw).replace(/\s*\(.*\)$/, "");
+}
+
+function turnFromReading(data) {
+  const cards = ((data.tarot && data.tarot.cards) || []).slice(0, 12).map((c) => ({
+    name: cardShortName(c).slice(0, 40),
+    reversed: !!c.reversed,
+  })).filter((c) => c.name);
+  return {
+    question: String(data.question || "").slice(0, THREAD_QUESTION),
+    answer: String(data.reading || "").slice(0, THREAD_ANSWER),
+    cards,
+  };
+}
+
+function rememberReading(data, follow) {
+  const tarot = data && data.deck !== "oracle";
+  if (!tarot) {
+    if (!follow) { clearThreadStore(); renderThread(); }
+    return;
+  }
+  const turn = turnFromReading(data);
+  if (follow) {
+    const cur = loadThread() || { turns: [] };
+    cur.turns = [...cur.turns, turn].slice(-THREAD_TURNS);
+    saveThread(cur);
+  } else {
+    saveThread({ turns: [turn] });
+  }
+  renderThread();
+}
+
+function priorPayload() {
+  const turns = (loadThread() && loadThread().turns) || [];
+  return turns.slice(-THREAD_TURNS).map((t) => ({
+    question: String(t.question || "").slice(0, THREAD_QUESTION),
+    answer: String(t.answer || "").slice(0, THREAD_ANSWER),
+    cards: (t.cards || []).slice(0, 12).map((c) => ({ name: String(c.name || "").slice(0, 40), reversed: !!c.reversed })),
+  }));
+}
+
+function renderThread() {
+  const panel = document.getElementById("thread-panel");
+  const list = document.getElementById("thread-turns");
+  if (!panel || !list) return;
+  const thread = loadThread();
+  const turns = (thread && thread.turns) || [];
+  const showing = document.getElementById("result") && !document.getElementById("result").hidden;
+  panel.hidden = !showing || !turns.length;
+  if (panel.hidden) { list.innerHTML = ""; return; }
+  const dict = t();
+  list.innerHTML = turns.map((turn, i) => {
+    const cards = (turn.cards || []).map((c) => escapeHtml(c.name) + (c.reversed ? " · " + escapeHtml(dict.tarotReversed) : "")).join(", ");
+    return `<li class="thread-turn">
+      <p class="thread-q">${escapeHtml(dict.threadQ)} ${i + 1}: ${escapeHtml(turn.question || "—")}</p>
+      ${cards ? `<p class="thread-cards">${escapeHtml(dict.threadCards)}: ${cards}</p>` : ""}
+      <p class="thread-a">${escapeHtml(turn.answer || "")}</p>
+    </li>`;
+  }).join("");
+}
+
+function followSpend() {
+  const own = state.mode === "own";
+  const oracle = !own && state.deckKind === "oracle";
+  const n = own ? state.own.length : state.cardCount;
+  const deep = !oracle && (own ? state.own.length === state.deepCount : state.cardCount === state.deepCount);
+  if (deep) return { credits: state.deepCost, free: false };
+  if (n > 0 && state.balance.freeAvailable) return { credits: 0, free: true };
+  if (!n && state.balance.freeAvailable) return { credits: 0, free: true };
+  return { credits: 1, free: false };
+}
+
+function renderFollowCost() {
+  const el = document.getElementById("follow-cost");
+  if (!el) return;
+  const dict = t();
+  const spend = followSpend();
+  el.textContent = spend.free ? dict.followFree : (spend.credits === state.deepCost ? dict.followCostDeep : dict.followCost);
+}
+
+function openFollow() {
+  const form = document.getElementById("follow-form");
+  if (!form) return;
+  form.hidden = false;
+  renderFollowCost();
+  const box = document.getElementById("follow-question");
+  if (box) box.focus();
+}
+
+function clearThisThread() {
+  clearThreadStore();
+  const form = document.getElementById("follow-form");
+  const box = document.getElementById("follow-question");
+  const err = document.getElementById("follow-error");
+  if (form) form.hidden = true;
+  if (box) box.value = "";
+  if (err) err.hidden = true;
+  const q = document.getElementById("question");
+  if (q) q.value = "";
+  const result = document.getElementById("result");
+  if (result) result.hidden = true;
+  state.last = null;
+  renderThread();
+  const formTop = document.getElementById("reading-form");
+  if (formTop) formTop.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function setupFollow() {
+  const open = document.getElementById("follow-open");
+  const form = document.getElementById("follow-form");
+  const clear = document.getElementById("thread-clear");
+  if (open) open.addEventListener("click", openFollow);
+  if (form) form.addEventListener("submit", onSubmit);
+  if (clear) clear.addEventListener("click", clearThisThread);
+}
+
 function renderResult(data) {
   const dict = t();
   const result = document.getElementById("result");
@@ -1715,20 +1890,30 @@ function renderResult(data) {
     <p>${escapeHtml(prem.forecast || "")}</p>
   `;
   result.hidden = false;
+  const follow = document.getElementById("follow");
+  const followForm = document.getElementById("follow-form");
+  const tarotRead = data.deck !== "oracle";
+  if (follow) follow.hidden = !tarotRead;
+  if (followForm) followForm.hidden = true;
+  renderFollowCost();
+  renderThread();
 }
 
 async function onSubmit(event) {
-  event.preventDefault();
+  if (event) event.preventDefault();
+  const follow = !!(event && event.target && event.target.id === "follow-form");
   const dict = t();
   const error = document.getElementById("form-error");
   const status = document.getElementById("status");
   const result = document.getElementById("result");
-  const button = document.getElementById("submit-btn");
+  const button = follow ? document.getElementById("follow-send") : document.getElementById("submit-btn");
   error.hidden = true;
   error.textContent = "";
 
-  const name = document.getElementById("name").value.trim();
-  const question = document.getElementById("question").value.trim();
+  const name = document.getElementById("name").value.trim() || (follow && state.last ? state.last.name : "");
+  const question = follow
+    ? document.getElementById("follow-question").value.trim()
+    : document.getElementById("question").value.trim();
   const details = document.getElementById("details").value.trim().slice(0, 500);
 
   const birthDate = document.getElementById("birthDate").value;
@@ -1745,6 +1930,18 @@ async function onSubmit(event) {
     return;
   }
   const ownMode = state.mode === "own";
+  if (follow) {
+    const ferr = document.getElementById("follow-error");
+    if (ferr) ferr.hidden = true;
+    if (!question) {
+      if (ferr) { ferr.textContent = dict.followNeed; ferr.hidden = false; }
+      return;
+    }
+    if (!ownMode && state.deckKind === "oracle") {
+      if (ferr) { ferr.textContent = dict.followOracle; ferr.hidden = false; }
+      return;
+    }
+  }
   if (ownMode && !state.own.length) {
     error.textContent = dict.ownNeedCards;
     error.hidden = false;
@@ -1796,15 +1993,16 @@ async function onSubmit(event) {
         birthDate,
         birthTime,
         question,
-        details,
+        details: follow ? "" : details,
         lang: state.lang,
         deck: ownMode ? "tarot" : state.deckKind,
         ...(ownMode ? {} : { cardCount: state.cardCount }),
         ...ownCards,
+        ...(follow ? { thread: priorPayload() } : {}),
         jobId,
       });
     const start = () => fetchTimeout(path, { method: "POST", body: payload }, 30000);
-    setStoredJob(jobId);
+    setStoredJob(jobId, follow);
     let first = null;
     try { first = await start(); } catch (_) { first = null; } // unknown whether the server got it: poll, then retry once
     if (first) {
@@ -1852,8 +2050,17 @@ function getStoredJob() {
   try { return sessionStorage.getItem(JOB_KEY); } catch (_) { return null; }
 }
 
-function setStoredJob(id) {
-  try { if (id) sessionStorage.setItem(JOB_KEY, id); else sessionStorage.removeItem(JOB_KEY); } catch (_) { /* private mode */ }
+function setStoredJob(id, follow) {
+  try {
+    if (id) sessionStorage.setItem(JOB_KEY, id);
+    else sessionStorage.removeItem(JOB_KEY);
+    if (id && follow) sessionStorage.setItem(FOLLOW_KEY, "1");
+    else sessionStorage.removeItem(FOLLOW_KEY);
+  } catch (_) { /* private mode */ }
+}
+
+function jobIsFollow() {
+  try { return sessionStorage.getItem(FOLLOW_KEY) === "1"; } catch (_) { return false; }
 }
 
 async function fetchTimeout(path, options, ms) {
@@ -1908,6 +2115,7 @@ async function followJob(jobId, retryStart) {
             const reading = data.result;
             try {
               if (reading.balance) setBalance(reading.balance);
+              rememberReading(reading, jobIsFollow());
               state.last = reading;
               renderResult(reading);
               result.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -3295,6 +3503,7 @@ function setup() {
   paintStars();
   setupDaily();
   setupReview();
+  setupFollow();
   loadDaily();
   loadPackages();
   checkOrders();
