@@ -271,6 +271,13 @@
       </div>
 
       <section id="result" class="result" hidden>
+        <section class="panel thread-panel" id="thread-panel" hidden>
+          <header class="thread-head">
+            <h3 data-i18n="threadTitle">เรื่องนี้</h3>
+            <button type="button" class="thread-clear" id="thread-clear" data-i18n="threadClear">✕ ลบเรื่องนี้</button>
+          </header>
+          <ol class="thread-turns" id="thread-turns"></ol>
+        </section>
         <div class="result-head">
           <p class="for" id="result-for"></p>
           <ul class="badges" id="badges"></ul>
@@ -291,6 +298,19 @@
             <div class="reading-body" id="reading-body"></div>
             <p class="source" id="source-note"></p>
             <button type="button" class="btn soft share-btn" id="share-btn" data-i18n="shareBtn">✦ แชร์ผลทำนายเป็นรูป</button>
+            <div class="follow" id="follow" hidden>
+              <button type="button" class="btn soft" id="follow-open" data-i18n="followOpen">ถามต่อ</button>
+              <form id="follow-form" class="follow-form" hidden>
+                <label>
+                  <span data-i18n="followLabel">คำถามต่อในเรื่องเดิม</span>
+                  <textarea id="follow-question" rows="3" maxlength="280" data-i18n-placeholder="followPh" placeholder="อยากถามต่อเรื่องนี้ว่าอะไร"></textarea>
+                </label>
+                <p class="follow-cost" id="follow-cost"></p>
+                <p class="follow-hint" data-i18n="followHint">เลือกจำนวนไพ่ หรือไพ่จากสำรับคุณ ด้านบน แล้วกดถามต่อ</p>
+                <p class="form-error" id="follow-error" hidden></p>
+                <button type="submit" class="btn gold" id="follow-send" data-i18n="followSend">ถามต่อ</button>
+              </form>
+            </div>
           </article>
 
           <article class="panel reading-card premium">
