@@ -1453,8 +1453,8 @@ body[data-lang="en"] .daily-panel h2 {
   padding: 0.4rem 1.05rem;
   font-size: 0.86rem;
 }
-.daily-hint { margin: 0.25rem 0 0; color: var(--lilac); font-size: 0.72rem; line-height: 1.3; }
-.daily-face { width: min(118px, 34vw); margin: 0.4rem auto 0.1rem; }
+.daily-hint { margin: 0.4rem 0 0; color: var(--lilac); font-size: 0.72rem; line-height: 1.3; }
+.daily-face { width: min(100px, 28vw); margin: 0.45rem auto 0.15rem; }
 .daily-face img {
   width: 100%;
   display: block;
@@ -1463,11 +1463,11 @@ body[data-lang="en"] .daily-panel h2 {
   background: #f4ead2;
 }
 .daily-face img.is-reversed { transform: rotate(180deg); }
-.daily-name { margin: 0.28rem 0 0; color: var(--gold-soft); font-size: 0.9rem; line-height: 1.3; }
+.daily-name { margin: 0.35rem 0 0; color: var(--gold-soft); font-size: 0.9rem; line-height: 1.3; }
 .daily-sub { display: none; }
 .daily-orient {
   display: inline-block;
-  margin-top: 0.2rem;
+  margin-top: 0.3rem;
   font-size: 0.62rem;
   line-height: 1.3;
   padding: 0 0.4rem;
@@ -1477,7 +1477,7 @@ body[data-lang="en"] .daily-panel h2 {
 }
 .daily-orient.is-up { color: var(--gold-soft); border-color: rgba(212, 175, 55, 0.55); }
 .daily-msg {
-  margin: 0.35rem auto 0;
+  margin: 0.45rem auto 0;
   max-width: 22rem;
   text-align: center;
   text-wrap: balance;
@@ -1487,13 +1487,13 @@ body[data-lang="en"] .daily-panel h2 {
 }
 .daily-again { display: none; }
 .daily:has(.daily-face) .daily-lede { display: none; }
-.streak { margin-top: 0.45rem; }
-.streak-title {
-  margin: 0;
-  color: var(--gold-soft);
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.3;
+.streak { margin-top: 0.55rem; }
+.streak-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.55rem;
 }
 .streak-dots {
   display: flex;
@@ -1501,7 +1501,7 @@ body[data-lang="en"] .daily-panel h2 {
   gap: 0.32rem;
   list-style: none;
   padding: 0;
-  margin: 0.22rem 0 0.12rem;
+  margin: 0;
 }
 .streak-dots li {
   width: 0.48rem;
@@ -1537,8 +1537,26 @@ body[data-lang="en"] .daily-panel h2 {
 .daily.is-drawn:not(.is-open) .daily-intro,
 .daily.is-drawn:not(.is-open) #daily-detail { display: none; }
 .daily.is-drawn.is-open .daily-intro { display: none; }
+.daily.is-drawn.is-open .daily-panel { padding: 0 0.85rem 0.7rem; }
 .daily.is-drawn.is-open .daily-bar {
+  position: relative;
+  justify-content: center;
   border-bottom: 1px solid rgba(212, 175, 55, 0.18);
+}
+.daily.is-drawn.is-open .daily-bar-main { justify-content: center; }
+.daily.is-drawn.is-open .daily-bar-label {
+  flex: 0 1 auto;
+  text-align: center;
+  font-size: 0.95rem;
+}
+.daily.is-drawn.is-open .daily-thumb,
+.daily.is-drawn.is-open .daily-bar-rev,
+.daily.is-drawn.is-open .daily-bar-streak { display: none; }
+.daily.is-drawn.is-open .daily-hide {
+  position: absolute;
+  right: 0.15rem;
+  top: 50%;
+  transform: translateY(-50%);
 }
 .daily-bar-main {
   flex: 1;

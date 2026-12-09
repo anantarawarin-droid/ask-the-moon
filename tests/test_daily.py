@@ -86,7 +86,12 @@ class DailyCopy(unittest.TestCase):
         self.assertIn('data-i18n="navDaily"', HTML)
         self.assertIn('id="daily-draw"', HTML)
         self.assertIn('id="streak"', HTML)
-        self.assertIn("streakTitle", JS)
+        self.assertIn('class="streak-row"', JS)
+        self.assertNotIn('class="streak-title"', JS)
+        self.assertIn("เช็คอิน ${n}/7 วัน", JS)
+        self.assertIn("Check-in ${n}/7 days", JS)
+        self.assertIn("open ? dict.dailyTitle : dict.dailyBar(name)", JS)
+        self.assertIn('card.reversed\n    ? `<span class="daily-orient">', JS)
         self.assertIn("dailyDraw", JS)
         self.assertIn("/api/admin/streak-grants", ADMIN)
         self.assertIn("เครดิตจากสตรีค", ADMIN)
@@ -121,6 +126,9 @@ class DailyCopy(unittest.TestCase):
         self.assertIn(".daily.is-drawn:not(.is-open) .daily-panel", css)
         self.assertIn("height: 42px", css)
         self.assertIn("text-overflow: ellipsis", css)
+        self.assertIn(".daily.is-drawn.is-open .daily-thumb", css)
+        self.assertIn(".daily.is-drawn.is-open .daily-bar-rev", css)
+        self.assertIn(".daily.is-drawn.is-open .daily-bar-streak", css)
 
     def test_daily_draw_uses_the_shared_reversed_chance(self):
         self.assertEqual(tarot.REVERSED_CHANCE, 0.20)
