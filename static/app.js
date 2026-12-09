@@ -1354,7 +1354,9 @@ async function buildShareCard(data, lang) {
   const th = lang !== "en";
   const dict = I18N[th ? "th" : "en"];
   const ownDraw = Boolean(data.tarot && data.tarot.drawnBy === "self");
-  const cards = ((data.tarot && data.tarot.cards) || []).slice(0, ownDraw ? 5 : 3);
+  const allCards = (data.tarot && data.tarot.cards) || [];
+  // 1–5 cards are all drawn. A 12-card deep reading stays the short strip it already was.
+  const cards = allCards.length > 5 ? allCards.slice(0, ownDraw ? 5 : 3) : allCards.slice(0, 5);
   const imgs = await Promise.all(cards.map((c) => shareLoadImage(c.image)));
   const canvas = document.createElement("canvas");
   canvas.width = SHARE_W;
@@ -1418,28 +1420,22 @@ async function buildShareCard(data, lang) {
   ctx.fillStyle = "#c9b6ff";
   ctx.fillText(eyebrow, cx, 190);
 
-  // Cards.
+  // Cards. One row for 1–4. Five cards are 3 + 2 centered rows so the names still fit.
   const n = Math.max(cards.length, 1);
-  const cw = n === 1 ? 330 : n === 2 ? 290 : n === 3 ? 272 : n === 4 ? 214 : 172;
   const isOracleShare = data.deck === "oracle" || (cards[0] && String(cards[0].id).startsWith("oracle-"));
-  const ch = Math.round(cw * (isOracleShare ? 654 / 480 : 518 / 300));
-  const gap = n === 1 ? 0 : n >= 4 ? 22 : 44;
-  const rowW = n * cw + (n - 1) * gap;
-  const top = 236;
-  cards.forEach((c, i) => {
-    const x = cx - rowW / 2 + i * (cw + gap);
+  const cardRatio = isOracleShare ? 654 / 480 : 518 / 300;
+  const paintShareCard = (c, img, x, y, cw, ch, gap, size, minSize) => {
     ctx.save();
     ctx.shadowColor = "rgba(245, 163, 208, 0.35)";
     ctx.shadowBlur = 36;
     ctx.fillStyle = isOracleShare ? "#0a0614" : "#f4ead2";
-    shareRoundRect(ctx, x, top, cw, ch, 16);
+    shareRoundRect(ctx, x, y, cw, ch, 16);
     ctx.fill();
     ctx.restore();
     ctx.save();
-    shareRoundRect(ctx, x, top, cw, ch, 16);
+    shareRoundRect(ctx, x, y, cw, ch, 16);
     ctx.clip();
-    if (imgs[i]) {
-      const img = imgs[i];
+    if (img) {
       const draw = (dx, dy, dw, dh) => {
         if (isOracleShare) {
           const r = Math.min(dw / img.width, dh / img.height);
@@ -1450,39 +1446,70 @@ async function buildShareCard(data, lang) {
         }
       };
       if (c.reversed) {
-        ctx.translate(x + cw / 2, top + ch / 2);
+        ctx.translate(x + cw / 2, y + ch / 2);
         ctx.rotate(Math.PI);
         draw(-cw / 2, -ch / 2, cw, ch);
       } else {
-        draw(x, top, cw, ch);
+        draw(x, y, cw, ch);
       }
     }
     ctx.restore();
     ctx.strokeStyle = "rgba(212, 175, 55, 0.9)";
     ctx.lineWidth = 3;
-    shareRoundRect(ctx, x, top, cw, ch, 16);
+    shareRoundRect(ctx, x, y, cw, ch, 16);
     ctx.stroke();
 
     const name = th ? c.nameTh.replace(/\s*\(.*\)$/, "") : c.nameEn;
     ctx.fillStyle = "#f3e2a8";
-    let size = n === 1 ? 38 : n >= 4 ? 24 : 30;
-    const minSize = n >= 4 ? 15 : 20;
+    ctx.textAlign = "center";
     ctx.font = `600 ${size}px ${th ? SANS : SERIF}`;
     while (ctx.measureText(name).width > cw + gap - 8 && size > minSize) {
       size -= 1;
       ctx.font = `600 ${size}px ${th ? SANS : SERIF}`;
     }
-    ctx.fillText(name, x + cw / 2, top + ch + 50);
+    ctx.fillText(name, x + cw / 2, y + ch + 50);
     if (c.reversed) {
       ctx.font = `500 22px ${SANS}`;
       ctx.fillStyle = "#f5a3d0";
-      ctx.fillText(dict.tarotReversed, x + cw / 2, top + ch + 84);
+      ctx.fillText(dict.tarotReversed, x + cw / 2, y + ch + 84);
     }
-  });
+  };
+  const top = 236;
+  let py;
+  if (n === 5 && allCards.length <= 5) {
+    const cw = 160;
+    const gap = 42;
+    const ch = Math.round(cw * cardRatio);
+    const anyRev = cards.some((c) => c.reversed);
+    const rowStep = ch + (anyRev ? 102 : 82);
+    let y = top;
+    let k = 0;
+    for (const count of [3, 2]) {
+      const rowW = count * cw + (count - 1) * gap;
+      for (let i = 0; i < count; i += 1) {
+        const x = cx - rowW / 2 + i * (cw + gap);
+        paintShareCard(cards[k], imgs[k], x, y, cw, ch, gap, 28, 18);
+        k += 1;
+      }
+      y += rowStep;
+    }
+    py = y - rowStep + ch + (anyRev ? 112 : 92);
+  } else {
+    const cw = n === 1 ? 330 : n === 2 ? 290 : n === 3 ? 272 : n === 4 ? 214 : 172;
+    const ch = Math.round(cw * cardRatio);
+    const gap = n === 1 ? 0 : n >= 4 ? 22 : 44;
+    const rowW = n * cw + (n - 1) * gap;
+    const size = n === 1 ? 38 : n >= 4 ? 24 : 30;
+    const minSize = n >= 4 ? 15 : 20;
+    cards.forEach((c, i) => {
+      const x = cx - rowW / 2 + i * (cw + gap);
+      paintShareCard(c, imgs[i], x, top, cw, ch, gap, size, minSize);
+    });
+    py = top + ch + (cards.some((c) => c.reversed) ? 112 : 92);
+  }
 
   // Answer excerpt panel.
   const footTop = H - 150;
-  const py = top + ch + (cards.some((c) => c.reversed) ? 112 : 92);
   const px = 84, pw = W - 168, ph = footTop - py - 20;
   ctx.fillStyle = "rgba(22, 12, 40, 0.82)";
   shareRoundRect(ctx, px, py, pw, ph, 26);

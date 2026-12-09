@@ -84,6 +84,9 @@ class HomepageSeo(unittest.TestCase):
         share = JS[JS.index("function buildShareCard"):JS.index("function shareCanvasBlob")]
         self.assertNotIn("tcard-link", share)
         self.assertIn('ctx.fillText(name,', share)
+        self.assertIn("allCards.length > 5 ? allCards.slice(0, ownDraw ? 5 : 3) : allCards.slice(0, 5)", share)
+        self.assertIn("for (const count of [3, 2])", share)
+        self.assertIn("n === 5 && allCards.length <= 5", share)
 
 
 class CardMeta(unittest.TestCase):
