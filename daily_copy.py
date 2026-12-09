@@ -109,7 +109,7 @@ LINES: list[tuple[str, str, str, str]] = [
     # 19 Sun
     ("Share one piece of good news, or make a small joy on purpose. Let yourself be seen.",
      "The cloud is temporary. Step into actual daylight for a few minutes and do one simple thing well.",
-     "แบ่งข่าวดีสักเรื่อง หรือสร้างความสุขเล็ก ๆ อย่างตั้งใจ ยอมให้คนเห็นคุณได้ค่ะ",
+     "แบ่งข่าวดีสักเรื่อง หรือสร้างความสุขเล็ก ๆ อย่างตั้งใจ วันนี้เป็นวันของคุณค่ะ",
      "เมฆก้อนนี้ชั่วคราว ออกไปเจอแสงจริงสักครู่ แล้วทำเรื่องง่าย ๆ ให้ดีสักอย่างค่ะ"),
     # 20 Judgement
     ("Answer the call you keep hearing. One honest reply is enough to start again.",
