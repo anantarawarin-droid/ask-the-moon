@@ -415,7 +415,7 @@ class Http(unittest.TestCase):
         self.assertNotIn('id="pick-hint"', html)
         self.assertNotIn("class=\"pick-hint\"", html)
         self.assertIn("cardCount: 3", js)
-        self.assertIn("cardCount: state.cardCount", js)
+        self.assertIn("cardCount: follow ? state.followCount : state.cardCount", js)
         self.assertIn('id="card-count"', html)
         self.assertIn('data-count="1"', html)
         self.assertIn('data-count="2"', html)

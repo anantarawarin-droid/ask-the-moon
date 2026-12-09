@@ -444,6 +444,8 @@ body[data-lang="en"] .reading-body { font-family: var(--font-en-sans); font-size
 .follow-form { margin-top: 0.75rem; text-align: left; }
 .follow-form label { display: block; }
 .follow-form textarea { width: 100%; }
+.follow-form .pick-table { margin: 0.8rem 0 0.4rem; }
+#follow-status { padding: 0.8rem 0 0.2rem; }
 .follow-cost { margin: 0.5rem 0 0.15rem; color: var(--gold-soft); font-size: 0.92rem; }
 .follow-hint { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.82rem; line-height: 1.45; }
 .thread-panel { margin: 0 0 1rem; padding: 0.9rem 1rem 1rem; }
