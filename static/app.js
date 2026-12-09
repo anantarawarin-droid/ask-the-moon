@@ -314,10 +314,9 @@ const I18N = {
     dailyFor: (day) => `สำหรับวันที่ ${day}`,
     dailyBar: (name) => `ไพ่วันนี้: ${name}`,
     dailyHide: "ซ่อนไพ่ประจำวัน",
-    streakTitle: "เช็คอิน 7 วัน",
     streakSignedOut: "เข้าสู่ระบบแล้วเปิดทุกวัน · ครบ 7 วันรับ 1 เครดิต",
     streakGrant: "ครบ 7 วัน · ได้ 1 เครดิต",
-    streakProgress: (n) => `เช็คอินแล้ว · ${n}/7`,
+    streakProgress: (n) => `เช็คอิน ${n}/7 วัน`,
     streakNewCycle: "ครบรอบแล้ว · เปิดวันนี้เพื่อเริ่มรอบใหม่",
     streakKeep: (n) => `${n}/7 · เปิดวันนี้เพื่อเก็บสตรีค`,
     streakStart: "เปิดไพ่เพื่อเริ่ม · ครบ 7 วันรับ 1 เครดิต",
@@ -637,10 +636,9 @@ const I18N = {
     dailyFor: (day) => `For ${day}`,
     dailyBar: (name) => `Today's card: ${name}`,
     dailyHide: "Hide today's card",
-    streakTitle: "7-day check-in",
     streakSignedOut: "Sign in and open it daily. 7 days adds 1 credit.",
     streakGrant: "7 days complete · 1 credit added",
-    streakProgress: (n) => `Checked in · ${n}/7`,
+    streakProgress: (n) => `Check-in ${n}/7 days`,
     streakNewCycle: "Round complete. Open today to start the next.",
     streakKeep: (n) => `${n}/7 · open today to keep it`,
     streakStart: "Open today's card to start. 7 days adds 1 credit.",
@@ -2873,9 +2871,10 @@ function renderStreak(streak) {
   }).join("");
   const note = streakNote(streak);
   box.innerHTML = `
-    <p class="streak-title">${escapeHtml(dict.streakTitle)}</p>
-    <ol class="streak-dots" aria-label="${escapeHtml(note)}">${dots}</ol>
-    <p class="streak-note${streak && streak.grantedToday ? " is-grant" : ""}">${escapeHtml(note)}</p>`;
+    <div class="streak-row">
+      <ol class="streak-dots" aria-label="${escapeHtml(note)}">${dots}</ol>
+      <p class="streak-note${streak && streak.grantedToday ? " is-grant" : ""}">${escapeHtml(note)}</p>
+    </div>`;
 }
 
 function bangkokTodayKey() {
@@ -2947,7 +2946,8 @@ function fillDailyBar(card, streak) {
   if (!bar || !card) return;
   bar.hidden = false;
   const name = dailyCardName(card);
-  const text = dict.dailyBar(name);
+  const open = !!state.dailyExpanded;
+  const text = open ? dict.dailyTitle : dict.dailyBar(name);
   if (label) label.textContent = text;
   if (thumb) {
     thumb.src = card.image || "";
@@ -2997,7 +2997,9 @@ function renderDaily() {
   const msg = data.message ? (state.lang === "th" ? data.message.th : data.message.en) : "";
   const slug = cardMeaningSlug(card);
   const href = `${state.lang === "en" ? "/en" : ""}/tarot/${slug}`;
-  const orient = card.reversed ? dict.dailyReversed : dict.dailyUpright;
+  const orient = card.reversed
+    ? `<span class="daily-orient">${escapeHtml(dict.dailyReversed)}</span>`
+    : "";
   slot.innerHTML = `
     <p class="daily-hint">${escapeHtml(dict.dailyFor(formatDailyDay(data.day)))}</p>
     <figure class="daily-face">
@@ -3005,7 +3007,7 @@ function renderDaily() {
     </figure>
     <p class="daily-name"><a class="tcard-link" href="${escapeHtml(href)}">${escapeHtml(name)}</a></p>
     <p class="daily-sub">${escapeHtml(sub || "")}</p>
-    <span class="daily-orient ${card.reversed ? "" : "is-up"}">${escapeHtml(orient)}</span>
+    ${orient}
     <p class="daily-msg">${escapeHtml(msg)}</p>
     <p class="daily-again">${escapeHtml(dict.dailyAgain)}</p>`;
   renderStreak(data.streak);
