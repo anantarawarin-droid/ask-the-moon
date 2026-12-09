@@ -328,6 +328,7 @@ const I18N = {
     dailyFor: (day) => `สำหรับวันที่ ${day}`,
     dailyBar: (name) => `ไพ่วันนี้: ${name}`,
     dailyHide: "ซ่อนไพ่ประจำวัน",
+    dailyLogin: "เข้าสู่ระบบเพื่อรับไพ่ประจำวันฟรี",
     streakSignedOut: "เข้าสู่ระบบแล้วเปิดทุกวัน · ครบ 7 วันรับ 1 เครดิต",
     streakGrant: "ครบ 7 วัน · ได้ 1 เครดิต",
     streakProgress: (n) => `เช็คอิน ${n}/7 วัน`,
@@ -664,6 +665,7 @@ const I18N = {
     dailyFor: (day) => `For ${day}`,
     dailyBar: (name) => `Today's card: ${name}`,
     dailyHide: "Hide today's card",
+    dailyLogin: "Sign in for today's free card",
     streakSignedOut: "Sign in and open it daily. 7 days adds 1 credit.",
     streakGrant: "7 days complete · 1 credit added",
     streakProgress: (n) => `Check-in ${n}/7 days`,
@@ -2275,6 +2277,7 @@ function showNoCredits(message) {
 }
 
 function setBalance(balance) {
+  const had = Boolean(state.account);
   if ("account" in balance) {
     state.account = balance.account;
     renderAccountButton();
@@ -2283,6 +2286,17 @@ function setBalance(balance) {
   const before = state.balance.credits;
   state.balance = { credits: Number(balance.credits) || 0, freeAvailable: Boolean(balance.freeAvailable) };
   renderBalance(before !== state.balance.credits);
+  const signed = Boolean(state.account);
+  if (signed !== had) {
+    if (!signed) {
+      state.daily = null;
+      state.dailyExpanded = false;
+    }
+    syncDailyAccess();
+    if (signed) loadDaily();
+  } else {
+    syncDailyAccess();
+  }
 }
 
 function prefillBirth(birth) {
@@ -3188,14 +3202,14 @@ function streakNote(streak) {
 function renderStreak(streak) {
   const box = document.getElementById("streak");
   if (!box) return;
-  const dict = t();
   const goal = (streak && streak.goal) || 7;
   const signed = Boolean(streak && streak.signedIn);
   const filled = signed ? (streak.filled || 0) : 0;
   const next = signed && !streak.checkedInToday && filled < goal ? filled : -1;
+  const today = signed ? (streak.checkedInToday ? Math.max(0, filled - 1) : next) : -1;
   const dots = Array.from({ length: goal }, (_, i) => {
-    const cls = [i < filled ? "is-on" : "", i === next ? "is-next" : ""].filter(Boolean).join(" ");
-    return `<li class="${cls}"></li>`;
+    const cls = [i < filled ? "is-on" : "", i === next ? "is-next" : "", i === today ? "is-today" : ""].filter(Boolean).join(" ");
+    return `<li class="${cls}" data-phase="${i}"><span class="phase" aria-hidden="true"></span></li>`;
   }).join("");
   const note = streakNote(streak);
   box.innerHTML = `
@@ -3203,6 +3217,21 @@ function renderStreak(streak) {
       <ol class="streak-dots" aria-label="${escapeHtml(note)}">${dots}</ol>
       <p class="streak-note${streak && streak.grantedToday ? " is-grant" : ""}">${escapeHtml(note)}</p>
     </div>`;
+}
+
+const MAJOR_NUMERAL = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI"];
+
+function majorNumeral(id) {
+  const n = Number(String(id || "").replace(/^major-/, ""));
+  return Number.isInteger(n) && n >= 0 && n < MAJOR_NUMERAL.length ? MAJOR_NUMERAL[n] : "";
+}
+
+function syncDailyAccess() {
+  const root = document.getElementById("daily");
+  const chip = document.getElementById("daily-signin");
+  const signed = Boolean(state.account);
+  if (root) root.hidden = !signed;
+  if (chip) chip.hidden = signed;
 }
 
 function bangkokTodayKey() {
@@ -3298,9 +3327,10 @@ function fillDailyBar(card, streak) {
 }
 
 function renderDaily() {
+  syncDailyAccess();
   const slot = document.getElementById("daily-slot");
   const root = document.getElementById("daily");
-  if (!slot || !root) return;
+  if (!slot || !root || !state.account) return;
   const data = state.daily;
   const dict = t();
   const drawn = Boolean(data && data.drawn && data.card);
@@ -3325,6 +3355,7 @@ function renderDaily() {
   const msg = data.message ? (state.lang === "th" ? data.message.th : data.message.en) : "";
   const slug = cardMeaningSlug(card);
   const href = `${state.lang === "en" ? "/en" : ""}/tarot/${slug}`;
+  const numeral = majorNumeral(card.id);
   const orient = card.reversed
     ? `<span class="daily-orient">${escapeHtml(dict.dailyReversed)}</span>`
     : "";
@@ -3333,6 +3364,7 @@ function renderDaily() {
     <figure class="daily-face">
       <img src="${escapeHtml(card.image)}" alt="${escapeHtml(name)}" class="${card.reversed ? "is-reversed" : ""}" />
     </figure>
+    ${numeral ? `<p class="daily-numeral">${escapeHtml(numeral)}</p>` : ""}
     <p class="daily-name"><a class="tcard-link" href="${escapeHtml(href)}">${escapeHtml(name)}</a></p>
     <p class="daily-sub">${escapeHtml(sub || "")}</p>
     ${orient}
@@ -3348,6 +3380,10 @@ function applyDailyBalance(data) {
 }
 
 async function loadDaily() {
+  if (!state.account) {
+    syncDailyAccess();
+    return;
+  }
   const seq = ++dailySeq;
   try {
     const { response, data } = await api("/api/daily");
@@ -3375,6 +3411,13 @@ async function drawDaily() {
   try {
     const { response, data } = await api("/api/daily", { method: "POST", body: "{}" });
     if (seq !== dailySeq) return;
+    if (response.status === 401) {
+      state.account = null;
+      renderAccountButton();
+      syncDailyAccess();
+      openAccountModal("login");
+      return;
+    }
     if (response.status === 429) {
       if (err) { err.textContent = t().dailyRate; err.hidden = false; }
       renderDaily();
@@ -3522,18 +3565,30 @@ function setupReview() {
   });
 }
 
+function askDailyLogin() {
+  openAccountModal("login");
+  state.afterLogin = () => revealDaily(true);
+}
+
 function setupDaily() {
   const root = document.getElementById("daily");
+  const login = document.getElementById("daily-login");
+  if (login) login.addEventListener("click", askDailyLogin);
   if (!root) return;
+  syncDailyAccess();
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a");
     if (!linkPointsAtDaily(link)) return;
     event.preventDefault();
+    if (!state.account) {
+      askDailyLogin();
+      return;
+    }
     if (location.hash !== "#daily") history.pushState(null, "", "#daily");
     revealDaily(true);
   });
   window.addEventListener("hashchange", () => {
-    if (location.hash === "#daily") revealDaily(true);
+    if (location.hash === "#daily" && state.account) revealDaily(true);
   });
   root.addEventListener("click", (event) => {
     if (event.target.closest("#daily-hide")) {

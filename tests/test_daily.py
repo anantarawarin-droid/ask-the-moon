@@ -83,6 +83,12 @@ class DailyCopy(unittest.TestCase):
         self.assertIn('href="#daily"', HTML)
         self.assertIn('data-i18n="navDaily"', HTML)
         self.assertIn('id="daily-draw"', HTML)
+        self.assertIn('id="daily-login"', HTML)
+        self.assertIn('id="daily-signin"', HTML)
+        self.assertIn("เข้าสู่ระบบเพื่อรับไพ่ประจำวันฟรี", HTML)
+        self.assertIn('id="daily" hidden', HTML)
+        self.assertIn("Sign in for today's free card", JS)
+        self.assertIn("root.hidden = !signed", JS)
         self.assertIn('id="streak"', HTML)
         self.assertIn('class="streak-row"', JS)
         self.assertNotIn('class="streak-title"', JS)
@@ -307,26 +313,21 @@ class DailyCardPostgres(DailyCard):
 class DailyHttp(tc.Http):
     def test_http_draw_is_stable_and_checkin_needs_an_account(self):
         code, data, _ = self.raw("POST", "/api/daily", {}, {})
-        self.assertEqual(code, 400)
+        self.assertEqual((code, data["code"]), (401, "login_required"))
         headers = {"X-Visitor-Id": "e" * 32}
         code, data, _ = self.raw("POST", "/api/daily", {}, headers)
-        self.assertEqual(code, 200, data)
-        self.assertTrue(data["ok"])
-        self.assertTrue(data["drawn"])
-        self.assertFalse(data["streak"]["signedIn"])
-        self.assertIn("th", data["message"])
-        self.assertIn("en", data["message"])
-        self.assertNotIn("balance", data)
-        again = self.raw("POST", "/api/daily", {}, headers)[1]
-        self.assertEqual(again["card"]["id"], data["card"]["id"])
-        self.assertEqual(again["card"]["reversed"], data["card"]["reversed"])
-        got = self.raw("GET", "/api/daily", None, headers)[1]
-        self.assertEqual(got["card"]["id"], data["card"]["id"])
+        self.assertEqual((code, data["code"]), (401, "login_required"))
+        code, data, _ = self.raw("GET", "/api/daily", None, headers)
+        self.assertEqual((code, data["code"]), (401, "login_required"))
 
         self.signup("f" * 32, "daily_user")
         cookie = self.sessions["f" * 32].split(";")[0]
         auth = {"X-Visitor-Id": "f" * 32, "Cookie": cookie}
-        out = self.raw("POST", "/api/daily", {}, auth)[1]
+        code, out, _ = self.raw("POST", "/api/daily", {}, auth)
+        self.assertEqual(code, 200, out)
+        self.assertTrue(out["drawn"])
+        self.assertIn("th", out["message"])
+        self.assertIn("en", out["message"])
         self.assertTrue(out["streak"]["checkedInToday"])
         self.assertEqual(out["streak"]["filled"], 1)
         self.assertEqual(out["balance"]["credits"], 0)
@@ -362,11 +363,17 @@ class DailyHttp(tc.Http):
         daily.DRAW_LIMIT.limit = 2
         daily.DRAW_LIMIT._hits.clear()
         try:
-            self.assertEqual(self.raw("POST", "/api/daily", {}, {"X-Visitor-Id": "1" * 32})[0], 200)
-            self.assertEqual(self.raw("POST", "/api/daily", {}, {"X-Visitor-Id": "2" * 32})[0], 200)
-            code, data, _ = self.raw("POST", "/api/daily", {}, {"X-Visitor-Id": "3" * 32})
+            def authed(n):
+                vid = str(n) * 32
+                if vid not in self.sessions:
+                    self.signup(vid, f"rate_{n}")
+                return {"X-Visitor-Id": vid, "Cookie": self.sessions[vid].split(";")[0]}
+            one = authed(1)
+            self.assertEqual(self.raw("POST", "/api/daily", {}, one)[0], 200)
+            self.assertEqual(self.raw("POST", "/api/daily", {}, authed(2))[0], 200)
+            code, data, _ = self.raw("POST", "/api/daily", {}, authed(3))
             self.assertEqual((code, data["code"]), (429, "rate_limited"))
-            self.assertEqual(self.raw("GET", "/api/daily", None, {"X-Visitor-Id": "1" * 32})[0], 200)
+            self.assertEqual(self.raw("GET", "/api/daily", None, one)[0], 200)
         finally:
             daily.DRAW_LIMIT.limit = old
             daily.DRAW_LIMIT._hits.clear()
