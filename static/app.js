@@ -220,7 +220,7 @@ const I18N = {
     followOpen: "ถามต่อ",
     followLabel: "คำถามต่อในเรื่องเดิม",
     followPh: "อยากถามต่อเรื่องนี้ว่าอะไร",
-    followHint: "เลือกจำนวนไพ่ หรือไพ่จากสำรับคุณ ด้านบน แล้วกดถามต่อ",
+    followHint: "แตะไพ่คว่ำให้ครบจำนวนที่เลือก หรือเลือกไพ่จากสำรับคุณ แล้วกดถามต่อ",
     followSend: "ถามต่อ",
     followCost: "คำถามนี้ใช้ 1 เครดิต",
     followCostDeep: "คำถามนี้ใช้ 20 เครดิต",
@@ -556,7 +556,7 @@ const I18N = {
     followOpen: "Ask a follow-up",
     followLabel: "Follow-up on this same reading",
     followPh: "What else do you want to ask about this?",
-    followHint: "Pick the number of cards, or cards from your own deck, above, then ask.",
+    followHint: "Tap face-down cards until you have the number you chose, or pick from your own deck, then ask.",
     followSend: "Ask follow-up",
     followCost: "This question uses 1 credit",
     followCostDeep: "This question uses 20 credits",
@@ -740,6 +740,7 @@ const state = {
   pickOrder: [], // visual permutation of the table slots
   pickTilts: [],
   cardCount: 3, // tarot 1–5 (also 12 = deep reading); oracle stays 1–3; default is 3
+  followCount: 1, // follow-up chooser, independent of the first reading; starts at one card
   cardBack: "/oracle/card-back.webp?v=1", // tarot keeps the shared navy back
   oracleBack: "/oracle/card-back-xmas.webp?v=2", // active oracle theme (Christmas); /api/oracle confirms it
 };
@@ -1024,8 +1025,17 @@ function setChoice(choice) {
 const PICK_N = 18;
 const PICK_N_DEEP = 24; // a 12-card pick gets a bigger table so it is not most of the deck
 
+function followPickOpen() {
+  const table = document.getElementById("pick-table");
+  return !!(table && table.parentElement && table.parentElement.id === "follow-pick");
+}
+
+function countInUse() {
+  return followPickOpen() ? state.followCount : state.cardCount;
+}
+
 function pickSlots() {
-  return state.cardCount === state.deepCount ? PICK_N_DEEP : PICK_N;
+  return countInUse() === state.deepCount ? PICK_N_DEEP : PICK_N;
 }
 
 function shufflePick() {
@@ -1062,8 +1072,8 @@ function pickToggle(slot) {
   const at = state.pick.indexOf(slot);
   if (at >= 0) {
     state.pick.splice(at, 1);
-  } else if (state.pick.length >= state.cardCount) {
-    toast(t().pickFull(state.cardCount));
+  } else if (state.pick.length >= countInUse()) {
+    toast(t().pickFull(countInUse()));
     return;
   } else {
     state.pick.push(slot);
@@ -1082,7 +1092,7 @@ function renderPick() {
     shufflePick();
     return;
   }
-  const need = state.cardCount;
+  const need = countInUse();
   if (state.pickOrder.length !== pickSlots()) {
     shufflePick();
     return;
@@ -1127,7 +1137,22 @@ function setupPick() {
   renderCardCount();
 }
 
+function setFollowCount(n) {
+  const allowed = [1, 2, 3, 4, 5, state.deepCount];
+  const next = allowed.includes(n) ? n : 1;
+  if (next !== state.followCount) {
+    state.followCount = next;
+    if (state.pick.length > next) state.pick = state.pick.slice(0, next);
+  }
+  renderCardCount();
+  renderPick();
+}
+
 function setCardCount(n) {
+  if (followPickOpen()) {
+    setFollowCount(n);
+    return;
+  }
   const isOracle = state.deckKind === "oracle";
   const allowed = isOracle ? [1, 2, 3] : [1, 2, 3, 4, 5, state.deepCount];
   const next = allowed.includes(n) ? n : 3;
@@ -1146,13 +1171,14 @@ function renderCardCount() {
   const group = document.getElementById("card-count");
   if (group) group.setAttribute("aria-label", dict.cardCountLabel);
   const isOracle = state.deckKind === "oracle";
-  if (isOracle && state.cardCount > 3) {
+  if (!followPickOpen() && isOracle && state.cardCount > 3) {
     state.cardCount = 3; // oracle stays 1/2/3
     state.pick = state.pick.slice(0, 3);
   }
+  const current = countInUse();
   document.querySelectorAll("[data-count]").forEach((btn) => {
     const n = Number(btn.dataset.count);
-    const on = n === state.cardCount;
+    const on = n === current;
     btn.hidden = isOracle && (n === 4 || n === 5 || n === state.deepCount);
     btn.classList.toggle("is-on", on);
     btn.setAttribute("aria-checked", on ? "true" : "false");
@@ -1160,8 +1186,8 @@ function renderCardCount() {
   });
   const note = document.getElementById("card-count-note");
   if (note) {
-    note.hidden = state.cardCount !== state.deepCount;
-    note.textContent = state.cardCount === state.deepCount ? dict.deepNote : "";
+    note.hidden = current !== state.deepCount;
+    note.textContent = current === state.deepCount ? dict.deepNote : "";
   }
   renderFollowCost();
 }
@@ -1785,8 +1811,8 @@ function renderThread() {
 function followSpend() {
   const own = state.mode === "own";
   const oracle = !own && state.deckKind === "oracle";
-  const n = own ? state.own.length : state.cardCount;
-  const deep = !oracle && (own ? state.own.length === state.deepCount : state.cardCount === state.deepCount);
+  const n = own ? state.own.length : state.followCount;
+  const deep = !oracle && (own ? state.own.length === state.deepCount : state.followCount === state.deepCount);
   if (deep) return { credits: state.deepCost, free: false };
   if (n > 0 && state.balance.freeAvailable) return { credits: 0, free: true };
   if (!n && state.balance.freeAvailable) return { credits: 0, free: true };
@@ -1801,17 +1827,62 @@ function renderFollowCost() {
   el.textContent = spend.free ? dict.followFree : (spend.credits === state.deepCost ? dict.followCostDeep : dict.followCost);
 }
 
+function parkPickers(intoFollow) {
+  const home = document.getElementById("picker-home");
+  const slot = document.getElementById("follow-pick");
+  const pick = document.getElementById("pick-table");
+  const own = document.getElementById("own-picker");
+  const dest = intoFollow ? slot : home;
+  if (!dest || !pick || !own) return;
+  if (pick.parentElement === dest && own.parentElement === dest) return;
+  dest.append(pick, own);
+}
+
+function holdAnchor(anchor, change) {
+  const before = anchor ? anchor.getBoundingClientRect().top : null;
+  change();
+  if (!anchor || before == null) return;
+  const delta = anchor.getBoundingClientRect().top - before;
+  if (delta) window.scrollBy(0, delta);
+}
+
+function revealFollowTurn() {
+  const turns = document.querySelectorAll("#thread-turns .thread-turn");
+  const target = turns.length ? turns[turns.length - 1] : document.getElementById("follow");
+  if (target) target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
 function openFollow() {
   const form = document.getElementById("follow-form");
   if (!form) return;
   form.hidden = false;
+  const anchor = document.getElementById("follow-open");
+  holdAnchor(anchor, () => {
+    state.followCount = 1;
+    parkPickers(true);
+    if (state.mode === "own") {
+      state.own = [];
+      renderOwn();
+    }
+    shufflePick();
+    renderCardCount();
+  });
   renderFollowCost();
+  const err = document.getElementById("follow-error");
+  if (err) err.hidden = true;
+  const status = document.getElementById("follow-status");
+  if (status) status.hidden = true;
   const box = document.getElementById("follow-question");
-  if (box) box.focus();
+  if (box) box.focus({ preventScroll: true });
+  const slot = document.getElementById("follow-pick");
+  if (slot) slot.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function clearThisThread() {
   clearThreadStore();
+  parkPickers(false);
+  renderCardCount();
+  renderPick();
   const form = document.getElementById("follow-form");
   const box = document.getElementById("follow-question");
   const err = document.getElementById("follow-error");
@@ -1892,11 +1963,19 @@ function renderResult(data) {
   result.hidden = false;
   const follow = document.getElementById("follow");
   const followForm = document.getElementById("follow-form");
+  const followStatus = document.getElementById("follow-status");
   const tarotRead = data.deck !== "oracle";
   if (follow) follow.hidden = !tarotRead;
-  if (followForm) followForm.hidden = true;
-  renderFollowCost();
-  renderThread();
+  const keep = jobIsFollow() ? follow : null;
+  holdAnchor(keep, () => {
+    parkPickers(false);
+    renderCardCount();
+    renderPick();
+    if (followForm) followForm.hidden = true;
+    if (followStatus) followStatus.hidden = true;
+    renderFollowCost();
+    renderThread();
+  });
 }
 
 async function onSubmit(event) {
@@ -1904,11 +1983,20 @@ async function onSubmit(event) {
   const follow = !!(event && event.target && event.target.id === "follow-form");
   const dict = t();
   const error = document.getElementById("form-error");
+  const ferr = document.getElementById("follow-error");
   const status = document.getElementById("status");
+  const followStatus = document.getElementById("follow-status");
   const result = document.getElementById("result");
   const button = follow ? document.getElementById("follow-send") : document.getElementById("submit-btn");
+  const say = (message, scrollEl) => {
+    const box = follow && ferr ? ferr : error;
+    box.textContent = message;
+    box.hidden = false;
+    if (scrollEl) scrollEl.scrollIntoView({ behavior: "smooth", block: follow ? "nearest" : "start" });
+  };
   error.hidden = true;
   error.textContent = "";
+  if (ferr) { ferr.hidden = true; ferr.textContent = ""; }
 
   const name = document.getElementById("name").value.trim() || (follow && state.last ? state.last.name : "");
   const question = follow
@@ -1920,55 +2008,46 @@ async function onSubmit(event) {
   const birthTime = document.getElementById("birthTime").value;
 
   if (!name) {
-    error.textContent = dict.needName;
-    error.hidden = false;
+    say(dict.needName);
     return;
   }
   if (!birthDate) {
-    error.textContent = dict.needDate;
-    error.hidden = false;
+    say(dict.needDate);
     return;
   }
   const ownMode = state.mode === "own";
   if (follow) {
-    const ferr = document.getElementById("follow-error");
-    if (ferr) ferr.hidden = true;
     if (!question) {
-      if (ferr) { ferr.textContent = dict.followNeed; ferr.hidden = false; }
+      say(dict.followNeed);
       return;
     }
     if (!ownMode && state.deckKind === "oracle") {
-      if (ferr) { ferr.textContent = dict.followOracle; ferr.hidden = false; }
+      say(dict.followOracle);
       return;
     }
   }
   if (ownMode && !state.own.length) {
-    error.textContent = dict.ownNeedCards;
-    error.hidden = false;
-    document.getElementById("own-picker").scrollIntoView({ behavior: "smooth", block: "start" });
+    say(dict.ownNeedCards, document.getElementById("own-picker"));
     return;
   }
   if (ownMode && state.own.length > state.deckMax && state.own.length !== state.deepCount) {
-    error.textContent = dict.ownNeedDeep(state.own.length);
-    error.hidden = false;
-    document.getElementById("own-picker").scrollIntoView({ behavior: "smooth", block: "start" });
+    say(dict.ownNeedDeep(state.own.length), document.getElementById("own-picker"));
     return;
   }
-  if (!ownMode && state.pick.length !== state.cardCount) {
-    error.textContent = dict.pickNeed(state.cardCount);
-    error.hidden = false;
-    document.getElementById("pick-table").scrollIntoView({ behavior: "smooth", block: "start" });
+  const drawCount = follow ? state.followCount : state.cardCount;
+  if (!ownMode && state.pick.length !== drawCount) {
+    say(dict.pickNeed(drawCount), document.getElementById("pick-table"));
     return;
   }
 
   if (!state.account) {
     // Every question (the free one too) needs an account.
-    state.afterLogin = () => document.getElementById("reading-form").requestSubmit();
+    state.afterLogin = () => document.getElementById(follow ? "follow-form" : "reading-form").requestSubmit();
     openAccountModal("signup", dict.accNeedLoginAsk);
     return;
   }
 
-  const deepRead = ownMode ? state.own.length === state.deepCount : state.cardCount === state.deepCount;
+  const deepRead = ownMode ? state.own.length === state.deepCount : drawCount === state.deepCount;
   if (deepRead && state.balance.credits < state.deepCost) {
     showNoCredits(dict.deepNeedCredits(state.balance.credits));
     return;
@@ -1979,8 +2058,15 @@ async function onSubmit(event) {
   }
 
   button.disabled = true;
-  status.hidden = false;
-  result.hidden = true;
+  if (follow) {
+    if (followStatus) {
+      followStatus.hidden = false;
+      followStatus.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  } else {
+    status.hidden = false;
+    result.hidden = true;
+  }
 
   try {
     const ownCards = ownMode ? { cards: state.own.map((c) => ({ id: c.id, reversed: Boolean(c.reversed) })) } : {};
@@ -1996,7 +2082,7 @@ async function onSubmit(event) {
         details: follow ? "" : details,
         lang: state.lang,
         deck: ownMode ? "tarot" : state.deckKind,
-        ...(ownMode ? {} : { cardCount: state.cardCount }),
+        ...(ownMode ? {} : { cardCount: follow ? state.followCount : state.cardCount }),
         ...ownCards,
         ...(follow ? { thread: priorPayload() } : {}),
         jobId,
@@ -2017,7 +2103,7 @@ async function onSubmit(event) {
         setStoredJob(null);
         state.account = null;
         renderAccountButton();
-        state.afterLogin = () => document.getElementById("reading-form").requestSubmit();
+        state.afterLogin = () => document.getElementById(follow ? "follow-form" : "reading-form").requestSubmit();
         openAccountModal("signup", dict.accNeedLoginAsk);
         return;
       }
@@ -2028,11 +2114,13 @@ async function onSubmit(event) {
     }
     await followJob(jobId, first ? null : start);
   } catch (err) {
-    error.textContent = err.message || (state.lang === "th" ? "เกิดข้อผิดพลาด กรุณาลองใหม่" : "Something went wrong. Please try again.");
-    error.hidden = false;
+    const box = follow && ferr ? ferr : error;
+    box.textContent = err.message || (state.lang === "th" ? "เกิดข้อผิดพลาด กรุณาลองใหม่" : "Something went wrong. Please try again.");
+    box.hidden = false;
   } finally {
     button.disabled = false;
     status.hidden = true;
+    if (followStatus) followStatus.hidden = true;
   }
 }
 
@@ -2077,7 +2165,8 @@ async function fetchTimeout(path, options, ms) {
 // stays saved, so a refresh or coming back to the page can pick it up again).
 async function followJob(jobId, retryStart) {
   const dict = t();
-  const error = document.getElementById("form-error");
+  const follow = jobIsFollow();
+  const error = document.getElementById(follow ? "follow-error" : "form-error") || document.getElementById("form-error");
   const result = document.getElementById("result");
   const started = Date.now();
   let failures = 0;
@@ -2115,10 +2204,12 @@ async function followJob(jobId, retryStart) {
             const reading = data.result;
             try {
               if (reading.balance) setBalance(reading.balance);
-              rememberReading(reading, jobIsFollow());
+              const wasFollow = jobIsFollow();
+              rememberReading(reading, wasFollow);
               state.last = reading;
               renderResult(reading);
-              result.scrollIntoView({ behavior: "smooth", block: "start" });
+              if (wasFollow) revealFollowTurn();
+              else if (result) result.scrollIntoView({ behavior: "smooth", block: "start" });
             } catch (_) {
               error.textContent = dict.jobShowFail; // the answer stays held for a few minutes: refresh fetches it again
               error.hidden = false;
@@ -2155,20 +2246,22 @@ async function followJob(jobId, retryStart) {
 async function resumeJob() {
   const jobId = getStoredJob();
   if (!jobId || state.jobBusy) return;
-  const error = document.getElementById("form-error");
-  const status = document.getElementById("status");
-  const button = document.getElementById("submit-btn");
+  const result = document.getElementById("result");
+  const follow = jobIsFollow() && result && !result.hidden;
+  const error = document.getElementById(follow ? "follow-error" : "form-error") || document.getElementById("form-error");
+  const status = document.getElementById(follow ? "follow-status" : "status");
+  const button = document.getElementById(follow ? "follow-send" : "submit-btn");
   error.hidden = true;
-  button.disabled = true;
-  status.hidden = false;
+  if (button) button.disabled = true;
+  if (status) status.hidden = false;
   try {
     await followJob(jobId, null);
   } catch (err) {
     error.textContent = err.message || t().jobNetwork;
     error.hidden = false;
   } finally {
-    button.disabled = false;
-    status.hidden = true;
+    if (button) button.disabled = false;
+    if (status) status.hidden = true;
   }
 }
 

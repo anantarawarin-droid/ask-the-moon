@@ -216,6 +216,7 @@
           </button>
         </div>
         <p class="oracle-theme" id="oracle-theme" hidden data-i18n="oracleTheme">ไพ่ออราเคิลคริสต์มาส 30 ใบ</p>
+        <div id="picker-home">
         <section class="pick-table" id="pick-table" aria-labelledby="pick-title">
           <div class="card-count" id="card-count" role="radiogroup" data-i18n-label="cardCountLabel" aria-label="จำนวนใบ">
             <p class="card-count-label" id="card-count-label" data-i18n="cardCountLabel">จำนวนใบ</p>
@@ -254,6 +255,7 @@
           <input type="search" class="own-search" id="own-search" autocomplete="off" data-i18n-placeholder="ownSearchPh" placeholder="ค้นหาชื่อไพ่ ไทยหรืออังกฤษ เช่น ถ้วย, Queen" />
           <div class="own-grid" id="own-grid"></div>
         </section>
+        </div>
         <div class="credit-strip" id="credit-strip">
           <p class="credit-text" id="credit-text"></p>
           <a class="credit-link" href="#pricing" data-i18n="topUp">เติมเครดิต</a>
@@ -305,11 +307,16 @@
                   <span data-i18n="followLabel">คำถามต่อในเรื่องเดิม</span>
                   <textarea id="follow-question" rows="3" maxlength="280" data-i18n-placeholder="followPh" placeholder="อยากถามต่อเรื่องนี้ว่าอะไร"></textarea>
                 </label>
+                <div id="follow-pick"></div>
                 <p class="follow-cost" id="follow-cost"></p>
-                <p class="follow-hint" data-i18n="followHint">เลือกจำนวนไพ่ หรือไพ่จากสำรับคุณ ด้านบน แล้วกดถามต่อ</p>
+                <p class="follow-hint" data-i18n="followHint">แตะไพ่คว่ำให้ครบจำนวนที่เลือก หรือเลือกไพ่จากสำรับคุณ แล้วกดถามต่อ</p>
                 <p class="form-error" id="follow-error" hidden></p>
                 <button type="submit" class="btn gold" id="follow-send" data-i18n="followSend">ถามต่อ</button>
               </form>
+              <div id="follow-status" class="status" hidden>
+                <div class="pulse" aria-hidden="true"></div>
+                <p data-i18n="loading">กำลังจัดเรียงดวงดาว...</p>
+              </div>
             </div>
           </article>
 

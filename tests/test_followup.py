@@ -116,17 +116,39 @@ class FollowHttp(tcc.Http):
         self.assertEqual(app.SERVICE.balance(uid)["credits"], 2)
         self.assertEqual(llm.call_args.kwargs["prior"][0]["cards"][0]["name"], "คนโง่")
 
+    def test_short_follow_up_is_not_priced_as_the_deep_reading(self):
+        self.signup()
+        uid = self._wallet(20)
+        with mock.patch.object(app, "llm_generate", return_value=("AI short follow", {})):
+            code, data, _ = self.req("POST", "/api/reading", {
+                **tcc.BASE, "cardCount": 1, "thread": PRIOR, "cost": 20, "price": 20,
+            })
+        self.assertEqual(code, 200, data)
+        self.assertEqual(len(data["tarot"]["cards"]), 1)
+        self.assertEqual(data["charge"], {"kind": "paid", "charged": True})
+        self.assertEqual(app.SERVICE.balance(uid)["credits"], 19)
+
     def test_page_offers_follow_up_without_a_banner(self):
         html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn('id="follow-open"', html)
         self.assertIn('id="follow-cost"', html)
+        self.assertIn('id="follow-pick"', html)
+        self.assertIn('id="follow-status"', html)
         self.assertIn('id="thread-clear"', html)
+        self.assertIn("parkPickers(true)", js)
+        self.assertIn("shufflePick()", js)
+        self.assertIn("followStatus.scrollIntoView({ behavior: \"smooth\", block: \"nearest\" });", js)
+        self.assertIn("if (wasFollow) revealFollowTurn();", js)
+        self.assertIn("result.hidden = true;", js[js.index("followStatus.hidden = false"):js.index("followStatus.hidden = false") + 280])
         self.assertIn('data-i18n="followOpen">ถามต่อ<', html)
         self.assertIn('followCost: "คำถามนี้ใช้ 1 เครดิต"', js)
         self.assertIn('followCostDeep: "คำถามนี้ใช้ 20 เครดิต"', js)
         self.assertIn('followFree: "คำถามนี้ใช้คำถามฟรี · ไม่หักเครดิต"', js)
         self.assertIn('followCost: "This question uses 1 credit"', js)
+        self.assertIn("followCount: 1", js)
+        self.assertIn("state.followCount = 1", js)
+        self.assertIn("cardCount: follow ? state.followCount : state.cardCount", js)
         self.assertIn("moon.thread", js)
         self.assertNotIn("ประกาศ", html[html.index('id="follow"'):html.index('id="follow-send"')])
 
