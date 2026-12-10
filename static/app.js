@@ -317,7 +317,7 @@ const I18N = {
     navDaily: "ไพ่ประจำวัน",
     dailyKicker: "ฟรีทุกวัน",
     dailyTitle: "ไพ่ประจำวัน",
-    dailyLede: "ฟรีวันละ 1 ใบ · วันเดียวกันได้ใบเดิม",
+    dailyLede: "ฟรีวันละ 1 ใบ",
     dailyDraw: "เปิดไพ่ประจำวัน",
     dailyLoading: "กำลังเปิดไพ่...",
     dailyAgain: "ใบนี้ทั้งวันนี้",
@@ -328,12 +328,12 @@ const I18N = {
     dailyFor: (day) => `สำหรับวันที่ ${day}`,
     dailyBar: (name) => `ไพ่วันนี้: ${name}`,
     dailyHide: "ซ่อนไพ่ประจำวัน",
-    streakSignedOut: "เข้าสู่ระบบแล้วเปิดทุกวัน · ครบ 7 วันรับ 1 เครดิต",
+    streakSignedOut: "0/7",
     streakGrant: "ครบ 7 วัน · ได้ 1 เครดิต",
-    streakProgress: (n) => `เช็คอิน ${n}/7 วัน`,
-    streakNewCycle: "ครบรอบแล้ว · เปิดวันนี้เพื่อเริ่มรอบใหม่",
-    streakKeep: (n) => `${n}/7 · เปิดวันนี้เพื่อเก็บสตรีค`,
-    streakStart: "เปิดไพ่เพื่อเริ่ม · ครบ 7 วันรับ 1 เครดิต",
+    streakProgress: (n) => `${n}/7`,
+    streakNewCycle: "7/7",
+    streakKeep: (n) => `${n}/7`,
+    streakStart: "0/7",
   },
   en: {
     docTitle: "Ask the Moon — 1–5 card tarot, straight answers | ถามจันทร์",
@@ -653,7 +653,7 @@ const I18N = {
     navDaily: "Daily card",
     dailyKicker: "Free each day",
     dailyTitle: "Card of the day",
-    dailyLede: "One free card a day. Same card if you come back today.",
+    dailyLede: "One free card a day.",
     dailyDraw: "Draw today's card",
     dailyLoading: "Drawing...",
     dailyAgain: "Yours for the rest of today.",
@@ -664,12 +664,12 @@ const I18N = {
     dailyFor: (day) => `For ${day}`,
     dailyBar: (name) => `Today's card: ${name}`,
     dailyHide: "Hide today's card",
-    streakSignedOut: "Sign in and open it daily. 7 days adds 1 credit.",
+    streakSignedOut: "0/7",
     streakGrant: "7 days complete · 1 credit added",
-    streakProgress: (n) => `Check-in ${n}/7 days`,
-    streakNewCycle: "Round complete. Open today to start the next.",
-    streakKeep: (n) => `${n}/7 · open today to keep it`,
-    streakStart: "Open today's card to start. 7 days adds 1 credit.",
+    streakProgress: (n) => `${n}/7`,
+    streakNewCycle: "7/7",
+    streakKeep: (n) => `${n}/7`,
+    streakStart: "0/7",
   },
 };
 
@@ -3176,13 +3176,9 @@ function formatDailyDay(iso) {
 }
 
 function streakNote(streak) {
-  const dict = t();
-  if (!streak || !streak.signedIn) return dict.streakSignedOut;
-  if (streak.grantedToday) return dict.streakGrant;
-  if (streak.checkedInToday) return dict.streakProgress(streak.filled || 0);
-  if (streak.filled && streak.filled === streak.goal) return dict.streakNewCycle;
-  if (streak.filled > 0) return dict.streakKeep(streak.filled);
-  return dict.streakStart;
+  const goal = (streak && streak.goal) || 7;
+  const filled = streak && streak.signedIn ? (streak.filled || 0) : 0;
+  return `${filled}/${goal}`;
 }
 
 function renderStreak(streak) {
