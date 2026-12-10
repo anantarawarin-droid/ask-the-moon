@@ -89,11 +89,8 @@ class PackageTable(unittest.TestCase):
         best = [p for p in pkgs if p["bestValue"]]
         self.assertEqual(len(best), 1)
         self.assertEqual((best[0]["price"], best[0]["questions"], best[0]["bonus"], best[0]["perQuestion"]),
-                         (215, 30, 16, "7.17"))
-        hot = [p for p in pkgs if p["hotPick"]]
-        self.assertEqual([(p["price"], p["questions"]) for p in hot], [(150, 20)])
-        self.assertFalse(hot[0]["bestValue"])
-        # Larger packs cost less per credit. The 20-credit pack is still one deep reading.
+                         (150, 20, 10, "7.50"))
+        # Larger packs cost less per credit. The 20-credit pack is the deep reading.
         from decimal import Decimal
         avgs = [Decimal(p["perQuestion"]) for p in pkgs]
         self.assertEqual(avgs, sorted(avgs, reverse=True))
@@ -112,9 +109,7 @@ class PackageTable(unittest.TestCase):
         big = billing.package_for_amount(215)
         self.assertEqual((big["questions"], big["baseQuestions"], big["bonus"], big["perQuestion"], big["savingsPercent"]),
                          (30, 14, 16, "7.17", 52))
-        self.assertTrue(big["bestValue"])
-        self.assertFalse(big["hotPick"])
-        self.assertTrue(billing.package_for_amount(150)["hotPick"])
+        self.assertFalse(big["bestValue"])
         self.assertIn("5406215.00", billing.promptpay_payload("0812345678", 215))
 
     def test_invalid_amounts(self):
