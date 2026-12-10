@@ -47,8 +47,8 @@ The package table lives once in `credits.py` (`PACKAGE_TABLE`) and the page read
 | 105 | 10 | 7 + 3 | 10.50 |
 | 120 | 12 | 8 + 4 | 10.00 |
 | 135 | 15 | 9 + 6 | 9.00 |
-| 150 | 20 | 10 + 10 | 7.50 (BEST VALUE — one 12-card reading) |
-| 215 | 30 | 14 + 16 | 7.17 |
+| 150 | 20 | 10 + 10 | 7.50 (HOT PICK — one 12-card reading) |
+| 215 | 30 | 14 + 16 | 7.17 (lowest per credit) |
 
 Flow: the browser keeps an anonymous visitor id in localStorage → `POST /api/orders {amount}` creates a pending order with a short code and a PromptPay QR for that exact amount → the visitor sends the slip and code on LINE `ivymoonask` → the owner approves on `/admin` → the package's questions (bonus included) are added once. `POST /api/reading` takes 1 credit atomically and keeps it only when the AI wrote the reading (a template fallback is free). New visitors get one free preview reading without the deep section. At 0 credits the API answers 402.
 

@@ -53,7 +53,8 @@ PACKAGE_TABLE: tuple[tuple[int, int], ...] = (
     (150, 20),
     (215, 30),
 )
-BEST_VALUE_PRICE = 150  # 20 credits stays the featured pack: one 12-card deep reading
+BEST_VALUE_PRICE = 215  # lowest price per credit (30 credits)
+HOT_PICK_PRICE = 150  # highlighted next to it; 20 credits, one 12-card reading
 # Google accounts live in moon_users with username_key "google:<sub>" (':' can't appear in a username).
 GOOGLE_KEY_PREFIX = "google:"
 
@@ -98,6 +99,7 @@ def build_packages(table: tuple[tuple[int, int], ...] | None = None) -> list[dic
                 "savings": max(0, savings),
                 "savingsPercent": savings_percent,
                 "bestValue": price == BEST_VALUE_PRICE,
+                "hotPick": price == HOT_PICK_PRICE,
             }
         )
     return packages
@@ -235,7 +237,7 @@ def order_has_slip(order: dict[str, Any]) -> bool:
 
 # The 12-card deep reading costs this many question credits (a normal reading costs 1).
 # Owner decision: 20. The 150-baht pack is 20 credits, exactly one deep reading.
-# The 215-baht pack is 30 credits and is not the featured pack.
+# It is highlighted as a hot pick. The 215-baht pack is cheaper per credit.
 DEEP_READING_COST = 20
 
 # Reading jobs: a charged reading runs as a short-lived job so a finished answer is never lost.
