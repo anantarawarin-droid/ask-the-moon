@@ -9,7 +9,7 @@ const I18N = {
     heroMeanings: "ความหมายไพ่",
     faqTitle: "คำถามที่พบบ่อย",
     faqQ1: "ถามไพ่ฟรีได้ไหม?",
-    faqA1: "ได้ค่ะ สมัครหรือเข้าสู่ระบบฟรี แล้วได้ถามฟรี 1 ข้อต่อบัญชี คำถามถัดไปซื้อเป็นแพ็กเกจ เริ่มต้น 11 บาท ได้ 1 เครดิต บทอ่านลึกเปิดเมื่อใช้เครดิตที่ซื้อ ไม่ใช่คำถามฟรี",
+    faqA1: "ได้ค่ะ สมัครหรือเข้าสู่ระบบฟรี แล้วได้ถามฟรี 1 ข้อต่อบัญชี คำถามถัดไปซื้อเป็นแพ็กเกจ เริ่มต้น 15 บาท ได้ 1 เครดิต บทอ่านลึกเปิดเมื่อใช้เครดิตที่ซื้อ ไม่ใช่คำถามฟรี",
     faqQ2: "ไพ่ยิปซีกับไพ่ทาโรต์ต่างกันไหม?",
     faqA2: "บนเว็บนี้ไพ่ยิปซีกับไพ่ทาโรต์หมายถึงสำรับเดียวกันทั้ง 78 ใบ (Rider-Waite-Smith) คนไทยมักเรียกว่าไพ่ยิปซี",
     faqQ3: "เปิดไพ่กี่ใบ?",
@@ -123,14 +123,19 @@ const I18N = {
     chargedFree: "ใช้คำถามฟรีแล้ว · เติมเครดิตเพื่อปลดล็อกบทอ่านลึก",
     pricingEyebrow: "แพ็กเกจเครดิต · เติมผ่านพร้อมเพย์",
     pricingTitle: "เติมพลังจันทร์ ถามได้มากขึ้น",
-    pricingLede: "เริ่ม 11 บาท ได้ 1 เครดิต · 79 บาท ได้ 20 เครดิต",
+    pricingLede: "คำถามละ 15 บาท ยิ่งเติมมาก ยิ่งได้คำถามโบนัสฟรี",
+    pricingNote: "ตอนนี้ถามจันทร์ปรับราคากลับมาเหมือนเดิมแล้ว ขอบคุณสำหรับเสียงตอบรับที่ดีในช่วง Special Sale 3 วัน",
     how1: "เลือกแพ็กเกจ แล้วสแกน QR พร้อมเพย์ด้วยแอปธนาคาร",
     how2: "อัปโหลดสลิปบนหน้านี้ ระบบตรวจสอบให้อัตโนมัติ",
     how3: "เครดิตเข้าบัญชีของคุณทันทีหลังตรวจผ่าน",
     baht: "บาท",
     questionsUnit: () => "เครดิต",
     totalLabel: "รวมทั้งหมด",
+    split: (b, x, q) => `${b} + โบนัส ${x} = รวม ${q} เครดิต`,
+    noBonus: (q) => `${q} เครดิต · ไม่มีโบนัส`,
     perQ: (v) => `เฉลี่ย ฿${v.replace(/\.00$/, "")} / เครดิต`,
+    save: (pct) => `ถูกลง ${pct}%`,
+    saveVs: (pct) => `ถูกลง ${pct}% จากราคาปกติเครดิตละ ฿15`,
     buy: "เลือกแพ็กเกจนี้",
     buyBest: "รับดีลที่คุ้มที่สุด",
     bestTag: "BEST VALUE · คุ้มที่สุด",
@@ -139,7 +144,7 @@ const I18N = {
     payTitle: "ชำระผ่านพร้อมเพย์",
     payRef: "อ้างอิง",
     payAmount: "ยอดชำระ",
-    payGet: (q) => `รับ ${q} เครดิต`,
+    payGet: (q, b) => b ? `รับรวม ${q} เครดิต (${q - b} + โบนัส ${b})` : `รับ ${q} เครดิต`,
     payStep1: (a) => `สแกน QR ด้วยแอปธนาคาร แล้วโอน <b>฿${a}</b> ให้ตรงยอด`,
     payLine: "มีปัญหา? ติดต่อ LINE",
     payWaiting: "รอสลิปของคุณ…",
@@ -345,7 +350,7 @@ const I18N = {
     heroMeanings: "Card meanings",
     faqTitle: "Frequently asked questions",
     faqQ1: "Can I ask a free question?",
-    faqA1: "Yes. Sign up or log in for free and you get 1 free question per account. After that, packages start at 11 baht for 1 credit. The deeper reading unlocks when you use a purchased credit, not the free question.",
+    faqA1: "Yes. Sign up or log in for free and you get 1 free question per account. After that, packages start at 15 baht for 1 credit. The deeper reading unlocks when you use a purchased credit, not the free question.",
     faqQ2: "Are ไพ่ยิปซี and tarot different?",
     faqA2: "On this site they mean the same 78-card Rider-Waite-Smith deck. In Thai people often call it ไพ่ยิปซี.",
     faqQ3: "How many cards are drawn?",
@@ -459,14 +464,19 @@ const I18N = {
     chargedFree: "Free question used · top up to unlock the deep reading",
     pricingEyebrow: "Credit packages · PromptPay",
     pricingTitle: "Charge the moon, ask more",
-    pricingLede: "From 11 THB for 1 credit · 79 THB for 20 credits",
+    pricingLede: "15 THB a question. Bigger top-ups include free bonus questions.",
+    pricingNote: "Prices are back to the way they were. Thank you for the kind feedback during the 3-day Special Sale.",
     how1: "Pick a package and scan the PromptPay QR with your banking app.",
     how2: "Upload your slip on this page and it's verified automatically.",
     how3: "Credits are added to your account right after the slip passes.",
     baht: "THB",
     questionsUnit: (n) => (n === 1 ? "credit" : "credits"),
     totalLabel: "Total",
+    split: (b, x, q) => `${b} + ${x} bonus = ${q} credits total`,
+    noBonus: (q) => `${q} ${q === 1 ? "credit" : "credits"} · no bonus`,
     perQ: (v) => `Avg ฿${v.replace(/\.00$/, "")} / credit`,
+    save: (pct) => `${pct}% off`,
+    saveVs: (pct) => `${pct}% off the regular ฿15 per credit`,
     buy: "Choose this pack",
     buyBest: "Get the best deal",
     bestTag: "BEST VALUE",
@@ -475,7 +485,7 @@ const I18N = {
     payTitle: "Pay with PromptPay",
     payRef: "ref",
     payAmount: "Amount",
-    payGet: (q) => `${q} ${q === 1 ? "credit" : "credits"}`,
+    payGet: (q, b) => b ? `${q} credits total (${q - b} + ${b} bonus)` : `${q} ${q === 1 ? "credit" : "credits"}`,
     payStep1: (a) => `Scan this QR in your banking app and pay exactly <b>฿${a}</b>.`,
     payLine: "Problem? Contact LINE",
     payWaiting: "Waiting for your slip…",
@@ -2354,8 +2364,8 @@ async function loadPackages() {
 
 function tierOf(pkg) {
   if (pkg.bestValue) return "tier-best";
-  if (pkg.questions >= 10) return "tier-high";
-  if (pkg.questions >= 5) return "tier-bonus";
+  if (pkg.bonus >= 2) return "tier-high";
+  if (pkg.bonus >= 1) return "tier-bonus";
   return "tier-base";
 }
 
@@ -2366,8 +2376,11 @@ function renderPricing() {
   // Price, total credits, and a quiet per-credit figure all come from the same package record.
   grid.innerHTML = state.packages.map((pkg, i) => {
     const tier = tierOf(pkg);
-    const qty = `<p class="qty"><b>${pkg.questions}</b> ${escapeHtml(dict.questionsUnit(pkg.questions))}</p>`;
-    const per = `<p class="meta"><span class="per">${escapeHtml(dict.perQ(pkg.perQuestion))}</span></p>`;
+    const qty = `<p class="qty"><small>${escapeHtml(dict.totalLabel)}</small> <b>${pkg.questions}</b> ${escapeHtml(dict.questionsUnit(pkg.questions))}</p>`;
+    const split = pkg.bonus
+      ? `<p class="bonus">${escapeHtml(dict.split(pkg.baseQuestions, pkg.bonus, pkg.questions))}</p>`
+      : `<p class="bonus none">${escapeHtml(dict.noBonus(pkg.questions))}</p>`;
+    const per = `<span class="per">${escapeHtml(dict.perQ(pkg.perQuestion))}</span>`;
     if (pkg.bestValue) {
       return `
       <article class="price-card ${tier}" style="--i:${i}">
@@ -2376,20 +2389,25 @@ function renderPricing() {
           <div class="best-main">
             <p class="price"><span class="cur">฿</span>${pkg.price}</p>
             ${qty}
+            ${split}
           </div>
           <p class="best-line">${escapeHtml(dict.bestBadge(pkg))}</p>
           <p class="best-note">${escapeHtml(dict.bestNote)}</p>
         </div>
-        ${per}
+        <p class="meta">${pkg.savingsPercent > 0 ? `<span class="save-pill inline">${escapeHtml(dict.saveVs(pkg.savingsPercent))}</span>` : per}</p>
         <button type="button" class="btn gold buy" data-amount="${pkg.price}">${escapeHtml(dict.buyBest)}</button>
       </article>`;
     }
+    const save = pkg.savingsPercent > 0
+      ? `<span class="save-pill">${escapeHtml(dict.save(pkg.savingsPercent))}</span>` : "";
     return `
-      <article class="price-card ${tier}" style="--i:${i}">
+      <article class="price-card ${tier}${pkg.bonus ? " has-save" : ""}" style="--i:${i}">
+        ${save}
         <p class="price"><span class="cur">฿</span>${pkg.price}</p>
         ${qty}
-        ${per}
-        <button type="button" class="btn soft buy" data-amount="${pkg.price}">${escapeHtml(dict.buy)}</button>
+        ${split}
+        <p class="meta">${per}</p>
+        <button type="button" class="btn ${pkg.bonus ? "gold" : "soft"} buy" data-amount="${pkg.price}">${escapeHtml(dict.buy)}</button>
       </article>`;
   }).join("");
 }
@@ -2465,7 +2483,7 @@ function renderPayModal() {
     <div class="pay-summary">
       <div><small>${escapeHtml(dict.payAmount)}</small><b>฿${order.price}</b></div>
     </div>
-    <p class="pay-get">${escapeHtml(dict.payGet(order.questions))}</p>
+    <p class="pay-get">${escapeHtml(dict.payGet(order.questions, order.bonus))}</p>
     <div class="qr-frame">
       <div class="qr-head">PromptPay · พร้อมเพย์</div>
       <div class="qr" id="qr">${qrSvg(o.promptpay.payload)}</div>
