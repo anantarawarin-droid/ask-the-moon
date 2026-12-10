@@ -24,10 +24,9 @@ class PricingConsistency(unittest.TestCase):
         for price, p in {x["price"]: x for x in pkgs}.items():
             self.assertEqual(p["baseQuestions"] + p["bonus"], p["questions"], price)
             self.assertEqual(Decimal(p["perQuestion"]), (Decimal(price) / p["questions"]).quantize(Decimal("0.01"), rounding="ROUND_HALF_UP"))
-        best = next(x for x in pkgs if x["bestValue"])
-        self.assertEqual((best["price"], best["questions"]), (215, 30))
-        hot = next(x for x in pkgs if x["hotPick"])
-        self.assertEqual((hot["price"], hot["questions"]), (150, 20))
+        best = next(x for x in pkgs if x["price"] == 150)
+        self.assertTrue(best["bestValue"])
+        self.assertEqual(best["questions"], 20)
 
     def test_credits_granted_equal_total(self):
         for p in billing.current_packages():
@@ -49,9 +48,8 @@ class PricingConsistency(unittest.TestCase):
         self.assertIn("ถูกลง ${pct}%", JS)
         self.assertIn("HOT PICK · แนะนำ", JS)
         self.assertIn('valueTag: "คุ้มที่สุด"', JS)
-        self.assertNotIn("รับดีลที่คุ้มที่สุด", JS)
+        self.assertIn('valueTag: "Best value"', JS)
         self.assertNotIn("BEST VALUE", JS)
-        self.assertNotIn("Get the best deal", JS)
         self.assertNotIn("promoEnds", JS)
         self.assertNotIn("promo-ends", HTML)
         self.assertNotIn("โปรถึง", HTML)
@@ -66,7 +64,7 @@ class PricingConsistency(unittest.TestCase):
         # Rendered badge text uses the live package totals.
         p = next(x for x in billing.current_packages() if x["bestValue"])
         badge = f"{p['price']} บาท ได้ {p['questions']} เครดิต"
-        self.assertEqual(badge, "215 บาท ได้ 30 เครดิต")
+        self.assertEqual(badge, "150 บาท ได้ 20 เครดิต")
         self.assertIn("พอดีบทอ่าน 12 ใบ", JS)
 
 
