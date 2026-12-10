@@ -20,7 +20,7 @@ JS = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
 class PricingConsistency(unittest.TestCase):
     def test_every_number_fits_the_total(self):
         pkgs = billing.current_packages()
-        self.assertEqual([p["price"] for p in pkgs], [15, 30, 45, 60, 75, 90, 105, 120, 135, 150])
+        self.assertEqual([p["price"] for p in pkgs], [15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 215])
         for price, p in {x["price"]: x for x in pkgs}.items():
             self.assertEqual(p["baseQuestions"] + p["bonus"], p["questions"], price)
             self.assertEqual(Decimal(p["perQuestion"]), (Decimal(price) / p["questions"]).quantize(Decimal("0.01"), rounding="ROUND_HALF_UP"))

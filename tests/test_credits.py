@@ -33,6 +33,7 @@ EXPECTED = {  # price: (credits, bonus, avg) — 15 baht per base credit, bonus 
     120: (12, 4, "10.00"),
     135: (15, 6, "9.00"),
     150: (20, 10, "7.50"),
+    215: (30, 16, "7.17"),
 }
 
 
@@ -75,16 +76,16 @@ class PackageTable(unittest.TestCase):
     def test_permanent_table(self):
         self.assertEqual(_summary(billing.build_packages(billing.PACKAGE_TABLE)), EXPECTED)
         self.assertEqual(_summary(billing.current_packages()), EXPECTED)
-        self.assertEqual([p["price"] for p in billing.current_packages()], [15, 30, 45, 60, 75, 90, 105, 120, 135, 150])
+        self.assertEqual([p["price"] for p in billing.current_packages()], [15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 215])
         self.assertFalse(hasattr(billing, "PROMO_PACKAGE_TABLE"))
         self.assertFalse(hasattr(billing, "promo_active"))
         self.assertFalse(hasattr(billing, "promo_ends_at"))
 
     def test_max_and_best_value(self):
-        self.assertEqual(billing.MAX_AMOUNT, 150)
+        self.assertEqual(billing.MAX_AMOUNT, 215)
         self.assertEqual(billing.BASE_PRICE, 15)
         pkgs = billing.current_packages()
-        self.assertTrue(all(1 <= p["price"] <= 150 for p in pkgs))
+        self.assertTrue(all(1 <= p["price"] <= 215 for p in pkgs))
         best = [p for p in pkgs if p["bestValue"]]
         self.assertEqual(len(best), 1)
         self.assertEqual((best[0]["price"], best[0]["questions"], best[0]["bonus"], best[0]["perQuestion"]),
@@ -105,6 +106,11 @@ class PackageTable(unittest.TestCase):
         body = payload[:-4]
         self.assertTrue(payload.endswith(billing.crc16_ccitt(body)))
         self.assertIn("5406150.00", billing.promptpay_payload("0812345678", 150))
+        big = billing.package_for_amount(215)
+        self.assertEqual((big["questions"], big["baseQuestions"], big["bonus"], big["perQuestion"], big["savingsPercent"]),
+                         (30, 14, 16, "7.17", 52))
+        self.assertFalse(big["bestValue"])
+        self.assertIn("5406215.00", billing.promptpay_payload("0812345678", 215))
 
     def test_invalid_amounts(self):
         for bad in (0, 1, 8, 9, 11, 19, 22, 29, 32, 49, 70, 79, 100, 165, 300, -15, 15.5, "abc", None, True, [], "", "15.00"):
@@ -636,7 +642,7 @@ class Http(unittest.TestCase):
         self.assertEqual({p["price"]: (p["questions"], p["bonus"], p["perQuestion"]) for p in data["packages"]}, EXPECTED)
         self.assertNotIn("promoEndsAt", data)
         self.assertEqual(data["basePrice"], 15)
-        self.assertEqual(data["maxAmount"], 150)
+        self.assertEqual(data["maxAmount"], 215)
 
     def test_full_flow(self):
         h = {"X-Visitor-Id": VISITOR}

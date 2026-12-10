@@ -39,7 +39,7 @@ import daily as moon_daily
 # BASE_PRICE is the 1-credit price. Bonus = total credits − price / 15.
 # ---------------------------------------------------------------------------
 BASE_PRICE = 15
-MAX_AMOUNT = 150
+MAX_AMOUNT = 215
 PACKAGE_TABLE: tuple[tuple[int, int], ...] = (
     (15, 1),
     (30, 2),
@@ -51,8 +51,9 @@ PACKAGE_TABLE: tuple[tuple[int, int], ...] = (
     (120, 12),
     (135, 15),
     (150, 20),
+    (215, 30),
 )
-BEST_VALUE_PRICE = 150  # 20 credits: exactly one 12-card deep reading
+BEST_VALUE_PRICE = 150  # 20 credits stays the featured pack: one 12-card deep reading
 # Google accounts live in moon_users with username_key "google:<sub>" (':' can't appear in a username).
 GOOGLE_KEY_PREFIX = "google:"
 
@@ -62,14 +63,15 @@ def _money(value: Decimal) -> str:
 
 
 def build_packages(table: tuple[tuple[int, int], ...] | None = None) -> list[dict[str, Any]]:
-    """Build the menu. Every price is a multiple of the 15-baht base credit.
+    """Build the menu. Base credits are price // 15, the same 15-baht unit.
 
-    bonus is total credits minus price/15. The column is stored on each order
+    A price that is not a multiple of 15 still uses that unit (215 is 14 + 16).
+    bonus is total credits minus that base. The column is stored on each order
     so an older order can still be approved from the credits it stored.
     """
     packages = []
     for price, questions in (PACKAGE_TABLE if table is None else table):
-        if isinstance(price, bool) or not isinstance(price, int) or price < 1 or price > MAX_AMOUNT or price % BASE_PRICE:
+        if isinstance(price, bool) or not isinstance(price, int) or price < 1 or price > MAX_AMOUNT:
             raise ValueError(f"Invalid package price {price}")
         if isinstance(questions, bool) or not isinstance(questions, int) or questions < 1:
             raise ValueError(f"Invalid package size {questions}")
@@ -233,6 +235,7 @@ def order_has_slip(order: dict[str, Any]) -> bool:
 
 # The 12-card deep reading costs this many question credits (a normal reading costs 1).
 # Owner decision: 20. The 150-baht pack is 20 credits, exactly one deep reading.
+# The 215-baht pack is 30 credits and is not the featured pack.
 DEEP_READING_COST = 20
 
 # Reading jobs: a charged reading runs as a short-lived job so a finished answer is never lost.
