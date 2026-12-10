@@ -1872,6 +1872,13 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send(200, {"ok": True, "items": items})
             self._handle(run)
             return
+        if route == "/api/admin/chart-poll":
+            def run() -> None:
+                if not self._admin_check():
+                    return
+                self._send(200, {"ok": True, **SERVICE.chart_poll_counts()})
+            self._handle(run)
+            return
         if route == "/api/admin/streak-grants":
             def run() -> None:
                 if not self._admin_check():
@@ -2029,6 +2036,16 @@ class Handler(SimpleHTTPRequestHandler):
                 rid, action = review_act.group(1), review_act.group(2)
                 result = SERVICE.approve_review(rid) if action == "approve" else SERVICE.reject_review(rid)
                 self._send(200, {"ok": True, **result})
+            self._handle(run)
+            return
+        if route == "/api/chart-poll":
+            def run() -> None:
+                body = self._json_body()
+                choice = body.get("vote")
+                if choice not in ("interested", "pass"):
+                    raise ValueError("Invalid vote.")
+                SERVICE.chart_poll_vote(choice)
+                self._send(200, {"ok": True})
             self._handle(run)
             return
         if route == "/api/feedback":

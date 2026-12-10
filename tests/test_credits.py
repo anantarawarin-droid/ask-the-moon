@@ -781,6 +781,24 @@ class Http(unittest.TestCase):
             code, data = self.req("POST", "/api/orders", {"amount": 15}, {"X-Visitor-Id": VISITOR})
             self.assertEqual((code, data["code"]), (503, "payment_disabled"))
 
+    def test_chart_poll_counts_only(self):
+        code, _, cookie = self.raw("POST", "/api/chart-poll", {"vote": "interested"},
+                                   {"X-Visitor-Id": VISITOR, "Cookie": "moon_session=nope"})
+        self.assertEqual(code, 200)
+        self.assertIsNone(cookie)
+        code, data = self.req("POST", "/api/chart-poll", {"vote": "nope"})
+        self.assertEqual(code, 400)
+        code, _ = self.req("GET", "/api/admin/chart-poll")
+        self.assertEqual(code, 401)
+        code, data = self.req("GET", "/api/admin/chart-poll", headers=self.ADMIN)
+        self.assertEqual(code, 200)
+        before = (data["interested"], data["pass"])
+        self.assertEqual(set(data), {"ok", "interested", "pass"})
+        self.req("POST", "/api/chart-poll", {"vote": "pass"})
+        code, data = self.req("GET", "/api/admin/chart-poll", headers=self.ADMIN)
+        self.assertEqual((data["interested"], data["pass"]), (before[0], before[1] + 1))
+        self.assertNotIn("visitor", json.dumps(data))
+
     def test_admin_disabled_without_token_env(self):
         with mock.patch.dict(os.environ, {"ADMIN_TOKEN": ""}):
             self.assertEqual(self.req("GET", "/api/admin/orders", headers={"X-Admin-Token": ""})[0], 503)

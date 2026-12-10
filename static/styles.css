@@ -275,6 +275,44 @@ body[data-lang="en"] .ad-heading {
 }
 .ad-after { margin-top: 1.6rem; }
 
+.chart-poll {
+  max-width: 32rem;
+  margin: 2rem auto 0;
+  padding: 1.15rem 1.25rem 1.2rem;
+}
+.chart-poll h2 {
+  font-family: "Noto Serif Thai", var(--font-display), serif;
+  font-weight: 600;
+  font-size: 1.12rem;
+  line-height: 1.45;
+  margin: 0 0 0.7rem;
+  text-align: center;
+  color: var(--gold-soft);
+}
+.chart-poll ul {
+  margin: 0;
+  padding: 0 0 0 1.15rem;
+  color: var(--lilac);
+  font-size: 0.92rem;
+}
+.chart-poll li { margin: 0.28rem 0; }
+.chart-poll-q {
+  margin: 0.85rem 0 0.65rem;
+  text-align: center;
+  font-size: 0.95rem;
+}
+.chart-poll-actions { display: flex; gap: 0.6rem; }
+.chart-poll[hidden],
+.chart-poll-actions[hidden],
+.chart-poll-thanks[hidden] { display: none; }
+.chart-poll .btn { width: auto; flex: 1; padding: 0.55rem 0.7rem; font-size: 0.92rem; }
+.chart-poll-thanks {
+  margin: 0.85rem 0 0;
+  text-align: center;
+  color: var(--gold-soft);
+  font-size: 0.95rem;
+}
+
 .panel {
   background: var(--card);
   border: 1px solid var(--card-border);
@@ -1389,6 +1427,7 @@ body[data-lang="en"] .form-panel h2,
 body[data-lang="en"] .reading-card h3,
 body[data-lang="en"] .lock-title,
 body[data-lang="en"] .modal-card h3,
+body[data-lang="en"] .chart-poll h2,
 body[data-lang="en"] .faq h2,
 body[data-lang="en"] .pick-title,
 body[data-lang="en"] .badge b {

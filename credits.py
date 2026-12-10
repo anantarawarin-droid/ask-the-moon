@@ -352,6 +352,7 @@ class JsonStore:
         data.setdefault("checkins", {})
         data.setdefault("streakGrants", {})
         data.setdefault("reviews", {})
+        data.setdefault("chartPoll", {"interested": 0, "pass": 0})
         return data
 
     def _save(self) -> None:
@@ -992,6 +993,23 @@ class CreditService:
             o["username"] = u["username"] if u else None
             o["email"] = u.get("email") if u else None
 
+    # -- birth-chart interest poll: two counters, nothing else -----------------
+    def chart_poll_vote(self, choice: str) -> dict[str, int]:
+        """Add one tally. The only stored fields are the two counters."""
+        if choice not in ("interested", "pass"):
+            raise ValueError("Invalid vote.")
+        with self.store.transaction() as data:
+            poll = data.setdefault("chartPoll", {"interested": 0, "pass": 0})
+            poll["interested"] = int(poll.get("interested") or 0)
+            poll["pass"] = int(poll.get("pass") or 0)
+            poll[choice] += 1
+            return {"interested": poll["interested"], "pass": poll["pass"]}
+
+    def chart_poll_counts(self) -> dict[str, int]:
+        with self.store.read() as data:
+            poll = data.get("chartPoll") or {}
+            return {"interested": int(poll.get("interested") or 0), "pass": int(poll.get("pass") or 0)}
+
     # -- visitor notes (no IP, question, or reading) ---------------------------
     def add_feedback(self, message: str, lang: str, page: str, user_id: str | None = None) -> dict[str, Any]:
         """Save a note. When user_id comes from the session, copy that account's email."""
@@ -1331,6 +1349,12 @@ CREATE TABLE IF NOT EXISTS moon_reviews (
 CREATE INDEX IF NOT EXISTS moon_reviews_status_idx ON moon_reviews (status, created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS moon_reviews_one_live
     ON moon_reviews (user_id) WHERE status IN ('pending', 'approved');
+CREATE TABLE IF NOT EXISTS moon_chart_poll (
+    id          INTEGER PRIMARY KEY,
+    interested  INTEGER NOT NULL DEFAULT 0,
+    pass_count  INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO moon_chart_poll (id, interested, pass_count) VALUES (1, 0, 0) ON CONFLICT (id) DO NOTHING;
 """
 
 
@@ -2307,6 +2331,32 @@ class PostgresCreditService:
         if email:
             item["senderEmail"] = email
         return item
+
+    def chart_poll_vote(self, choice: str) -> dict[str, int]:
+        """Add one tally. The only stored fields are the two counters."""
+        if choice not in ("interested", "pass"):
+            raise ValueError("Invalid vote.")
+        column = "interested" if choice == "interested" else "pass_count"
+
+        def fn(cur):
+            cur.execute(
+                f"UPDATE moon_chart_poll SET {column} = {column} + 1 WHERE id = 1 "
+                "RETURNING interested, pass_count"
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise ValueError("Poll storage is missing.")
+            return {"interested": int(row[0]), "pass": int(row[1])}
+        return self._run(fn)
+
+    def chart_poll_counts(self) -> dict[str, int]:
+        def fn(cur):
+            cur.execute("SELECT interested, pass_count FROM moon_chart_poll WHERE id = 1")
+            row = cur.fetchone()
+            if row is None:
+                return {"interested": 0, "pass": 0}
+            return {"interested": int(row[0]), "pass": int(row[1])}
+        return self._run(fn)
 
     def add_feedback(self, message: str, lang: str, page: str, user_id: str | None = None) -> dict[str, Any]:
         """Save a note. When user_id comes from the session, copy that account's email."""

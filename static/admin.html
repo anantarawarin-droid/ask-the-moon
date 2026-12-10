@@ -83,6 +83,10 @@
   </section>
 
   <section id="panel" hidden>
+    <div class="card" id="chart-poll-card">
+      <h3 style="margin:0 0 .35rem">ความสนใจดูดวงกำเนิด · Birth chart interest</h3>
+      <p class="sub" id="chart-poll-counts" style="margin:0">สนใจ — · ผ่านก่อน —</p>
+    </div>
     <div class="row" style="justify-content:space-between;margin-bottom:.8rem">
       <div class="row tabs">
         <button class="ghost on" data-status="pending">รอตรวจสอบ</button>
@@ -234,6 +238,15 @@
 
   let googleMode = false;
   const PAGE_TH = { home: "หน้าแรก", reading: "คำทำนาย", pricing: "แพ็กเกจ", faq: "คำถามที่พบบ่อย" };
+  async function loadChartPoll() {
+    try {
+      const data = await call("/api/admin/chart-poll");
+      $("chart-poll-counts").textContent = `สนใจ ${data.interested} · ผ่านก่อน ${data.pass}`;
+    } catch (err) {
+      $("chart-poll-counts").textContent = `โหลดไม่สำเร็จ: ${err.message}`;
+    }
+  }
+
   async function loadFeedback() {
     try {
       const data = await call("/api/admin/feedback");
@@ -316,6 +329,7 @@
   let loadSeq = 0;
   async function load() {
     loadUsers().catch(() => {});
+    loadChartPoll().catch(() => {});
     loadFeedback().catch(() => {});
     loadStreakGrants().catch(() => {});
     loadReviews().catch(() => {});
