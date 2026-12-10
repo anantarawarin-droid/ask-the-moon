@@ -214,7 +214,7 @@ class GoogleHttp(tc.Http):
         # Anonymous paid credits (bought before accounts) + a pending order follow the first Google login.
         tc_give = __import__("test_accounts")._give
         tc_give(app.SERVICE, vid, 4, free_used=True)
-        pending = app.SERVICE.create_order(vid, 11)
+        pending = app.SERVICE.create_order(vid, 15)
         code, data, ck = self.google(token(), vid)
         self.assertEqual(code, 201)
         self.assertIn("HttpOnly", ck)

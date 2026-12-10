@@ -710,7 +710,14 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 body[data-lang="en"] .pricing h2 { font-family: var(--font-en-serif); letter-spacing: 0.01em; }
-.pricing-lede { max-width: 40rem; margin: 0 auto 2rem; color: var(--lilac); }
+.pricing-lede { max-width: 40rem; margin: 0 auto 0.55rem; color: var(--lilac); }
+.pricing-note {
+  max-width: 36rem;
+  margin: 0 auto 1.7rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
 
 .price-grid {
   display: grid;

@@ -36,13 +36,18 @@ Optional environment variables:
 
 The package table lives once in `credits.py` (`PACKAGE_TABLE`) and the page reads it from `GET /api/packages`. These prices are permanent (no end date, no bonus promo). Each order snapshots its questions and bonus at creation time, and approval always grants that stored total — a pending order from an older menu is credited exactly as it was created, even if that price is no longer for sale.
 
-| THB | Credits | Avg / credit |
-| --- | --- | --- |
-| 11 | 1 | 11.00 |
-| 22 | 3 | 7.33 |
-| 32 | 5 | 6.40 |
-| 49 | 10 | 4.90 |
-| 79 | 20 | 3.95 (BEST VALUE — one 12-card reading) |
+| THB | Credits | Base + bonus | Avg / credit |
+| --- | --- | --- | --- |
+| 15 | 1 | 1 + 0 | 15.00 |
+| 30 | 2 | 2 + 0 | 15.00 |
+| 45 | 3 | 3 + 0 | 15.00 |
+| 60 | 4 | 4 + 0 | 15.00 |
+| 75 | 5 | 5 + 0 | 15.00 |
+| 90 | 8 | 6 + 2 | 11.25 |
+| 105 | 10 | 7 + 3 | 10.50 |
+| 120 | 12 | 8 + 4 | 10.00 |
+| 135 | 15 | 9 + 6 | 9.00 |
+| 150 | 20 | 10 + 10 | 7.50 (BEST VALUE — one 12-card reading) |
 
 Flow: the browser keeps an anonymous visitor id in localStorage → `POST /api/orders {amount}` creates a pending order with a short code and a PromptPay QR for that exact amount → the visitor sends the slip and code on LINE `ivymoonask` → the owner approves on `/admin` → the package's questions (bonus included) are added once. `POST /api/reading` takes 1 credit atomically and keeps it only when the AI wrote the reading (a template fallback is free). New visitors get one free preview reading without the deep section. At 0 credits the API answers 402.
 
