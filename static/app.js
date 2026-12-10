@@ -137,8 +137,10 @@ const I18N = {
     save: (pct) => `ถูกลง ${pct}%`,
     saveVs: (pct) => `ถูกลง ${pct}% จากราคาปกติเครดิตละ ฿15`,
     buy: "เลือกแพ็กเกจนี้",
-    buyBest: "รับดีลที่คุ้มที่สุด",
-    bestTag: "BEST VALUE · คุ้มที่สุด",
+    buyBest: "เลือกแพ็กเกจนี้",
+    hotTag: "HOT PICK · แนะนำ",
+    valueTag: "คุ้มที่สุด",
+    bestTag: "HOT PICK · แนะนำ",
     bestBadge: (pkg) => `${pkg.price} บาท ได้ ${pkg.questions} เครดิต`,
     bestNote: "พอดีบทอ่าน 12 ใบ",
     payTitle: "ชำระผ่านพร้อมเพย์",
@@ -478,8 +480,10 @@ const I18N = {
     save: (pct) => `${pct}% off`,
     saveVs: (pct) => `${pct}% off the regular ฿15 per credit`,
     buy: "Choose this pack",
-    buyBest: "Get the best deal",
-    bestTag: "BEST VALUE",
+    buyBest: "Choose this pack",
+    hotTag: "HOT PICK",
+    valueTag: "Best value",
+    bestTag: "HOT PICK",
     bestBadge: (pkg) => `${pkg.price} THB for ${pkg.questions} credits`,
     bestNote: "Covers one 12-card reading",
     payTitle: "Pay with PromptPay",
@@ -2363,53 +2367,48 @@ async function loadPackages() {
 }
 
 function tierOf(pkg) {
-  if (pkg.bestValue) return "tier-best";
+  if (pkg.hotPick) return "tier-hot";
+  if (pkg.bestValue) return "tier-value";
   if (pkg.bonus >= 2) return "tier-high";
   if (pkg.bonus >= 1) return "tier-bonus";
   return "tier-base";
+}
+
+function priceCard(pkg, i, dict) {
+  const tier = tierOf(pkg);
+  const qty = `<p class="qty"><small>${escapeHtml(dict.totalLabel)}</small> <b>${pkg.questions}</b> ${escapeHtml(dict.questionsUnit(pkg.questions))}</p>`;
+  const split = pkg.bonus
+    ? `<p class="bonus">${escapeHtml(dict.split(pkg.baseQuestions, pkg.bonus, pkg.questions))}</p>`
+    : `<p class="bonus none">${escapeHtml(dict.noBonus(pkg.questions))}</p>`;
+  const per = `<span class="per">${escapeHtml(dict.perQ(pkg.perQuestion))}</span>`;
+  const save = pkg.savingsPercent > 0
+    ? `<span class="save-pill inline">${escapeHtml(dict.save(pkg.savingsPercent))}</span>` : "";
+  let label = "";
+  if (pkg.hotPick) label = `<p class="pair-label">${escapeHtml(dict.hotTag)}</p>`;
+  else if (pkg.bestValue) label = `<p class="pair-label is-value">${escapeHtml(dict.valueTag)} · ${escapeHtml(dict.save(pkg.savingsPercent))}</p>`;
+  const note = pkg.hotPick ? `<p class="best-note">${escapeHtml(dict.bestNote)}</p>` : "";
+  const line = (pkg.hotPick || pkg.bestValue) ? `<p class="best-line">${escapeHtml(dict.bestBadge(pkg))}</p>` : "";
+  return `
+      <article class="price-card ${tier}${pkg.bonus ? " has-save" : ""}" style="--i:${i}">
+        ${label}
+        <p class="price"><span class="cur">฿</span>${pkg.price}</p>
+        ${qty}
+        ${split}
+        ${line}
+        ${note}
+        <p class="meta">${save || per}</p>
+        <button type="button" class="btn ${pkg.bonus || pkg.hotPick || pkg.bestValue ? "gold" : "soft"} buy" data-amount="${pkg.price}">${escapeHtml(dict.buy)}</button>
+      </article>`;
 }
 
 function renderPricing() {
   const grid = document.getElementById("price-grid");
   if (!grid || !state.packages.length) return;
   const dict = t();
-  // Price, total credits, and a quiet per-credit figure all come from the same package record.
-  grid.innerHTML = state.packages.map((pkg, i) => {
-    const tier = tierOf(pkg);
-    const qty = `<p class="qty"><small>${escapeHtml(dict.totalLabel)}</small> <b>${pkg.questions}</b> ${escapeHtml(dict.questionsUnit(pkg.questions))}</p>`;
-    const split = pkg.bonus
-      ? `<p class="bonus">${escapeHtml(dict.split(pkg.baseQuestions, pkg.bonus, pkg.questions))}</p>`
-      : `<p class="bonus none">${escapeHtml(dict.noBonus(pkg.questions))}</p>`;
-    const per = `<span class="per">${escapeHtml(dict.perQ(pkg.perQuestion))}</span>`;
-    if (pkg.bestValue) {
-      return `
-      <article class="price-card ${tier}" style="--i:${i}">
-        <div class="best-badge">${escapeHtml(dict.bestTag)}</div>
-        <div class="best-body">
-          <div class="best-main">
-            <p class="price"><span class="cur">฿</span>${pkg.price}</p>
-            ${qty}
-            ${split}
-          </div>
-          <p class="best-line">${escapeHtml(dict.bestBadge(pkg))}</p>
-          <p class="best-note">${escapeHtml(dict.bestNote)}</p>
-        </div>
-        <p class="meta">${pkg.savingsPercent > 0 ? `<span class="save-pill inline">${escapeHtml(dict.saveVs(pkg.savingsPercent))}</span>` : per}</p>
-        <button type="button" class="btn gold buy" data-amount="${pkg.price}">${escapeHtml(dict.buyBest)}</button>
-      </article>`;
-    }
-    const save = pkg.savingsPercent > 0
-      ? `<span class="save-pill">${escapeHtml(dict.save(pkg.savingsPercent))}</span>` : "";
-    return `
-      <article class="price-card ${tier}${pkg.bonus ? " has-save" : ""}" style="--i:${i}">
-        ${save}
-        <p class="price"><span class="cur">฿</span>${pkg.price}</p>
-        ${qty}
-        ${split}
-        <p class="meta">${per}</p>
-        <button type="button" class="btn ${pkg.bonus ? "gold" : "soft"} buy" data-amount="${pkg.price}">${escapeHtml(dict.buy)}</button>
-      </article>`;
-  }).join("");
+  const pair = state.packages.filter((pkg) => pkg.hotPick || pkg.bestValue);
+  const rest = state.packages.filter((pkg) => !pkg.hotPick && !pkg.bestValue);
+  const cards = (list, start) => list.map((pkg, i) => priceCard(pkg, start + i, dict)).join("");
+  grid.innerHTML = `<div class="price-pair">${cards(pair, 0)}</div><div class="price-rest">${cards(rest, pair.length)}</div>`;
 }
 
 function stopPolling() {
