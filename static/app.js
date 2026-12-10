@@ -121,6 +121,14 @@ const I18N = {
     jobNetwork: "สัญญาณไม่เสถียร ยังไม่ทราบผล หากไม่ได้รับคำทำนาย ระบบจะคืนเครดิตให้อัตโนมัติ รีเฟรชหน้านี้เพื่อลองดึงผลอีกครั้งค่ะ",
     chargedPaid: "ใช้ 1 เครดิต · บทอ่านลึกปลดล็อกแล้ว",
     chargedFree: "ใช้คำถามฟรีแล้ว · เติมเครดิตเพื่อปลดล็อกบทอ่านลึก",
+    chartPollTitle: "ดูดวงกำเนิด กำลังจะมา",
+    chartPoll1: "กรอกวัน เวลา และจังหวัดเกิด ได้ชาร์ตพร้อมคำอ่านทันที",
+    chartPoll2: "ถามต่อเรื่องชาร์ตตัวเองได้เรื่อยๆ ไม่ต้องก๊อปไปถามที่อื่น",
+    chartPoll3: "ดู transit รายเดือน รายปี หรือวันสำคัญที่เลือกเองได้",
+    chartPollQ: "สนใจไหม",
+    chartPollYes: "สนใจ",
+    chartPollNo: "ผ่านก่อน",
+    chartPollThanks: "ขอบคุณที่ช่วยตอบนะ",
     pricingEyebrow: "แพ็กเกจเครดิต · เติมผ่านพร้อมเพย์",
     pricingTitle: "เติมพลังจันทร์ ถามได้มากขึ้น",
     pricingLede: "คำถามละ 15 บาท ยิ่งเติมมาก ยิ่งได้คำถามโบนัสฟรี",
@@ -463,6 +471,14 @@ const I18N = {
     jobNetwork: "Connection is unstable and the result is unknown. If no reading arrives, your credits are refunded automatically. Refresh to try fetching it again.",
     chargedPaid: "1 credit used · deep reading unlocked",
     chargedFree: "Free question used · top up to unlock the deep reading",
+    chartPollTitle: "Birth charts are coming",
+    chartPoll1: "Enter your birth date, time, and province for a chart and a reading right away",
+    chartPoll2: "Keep asking about your own chart, without copying it somewhere else",
+    chartPoll3: "See monthly or yearly transits, or any day you choose",
+    chartPollQ: "Interested?",
+    chartPollYes: "Interested",
+    chartPollNo: "Maybe later",
+    chartPollThanks: "Thanks for answering.",
     pricingEyebrow: "Credit packages · PromptPay",
     pricingTitle: "Charge the moon, ask more",
     pricingLede: "15 THB a question. Bigger top-ups include free bonus questions.",
@@ -3608,6 +3624,7 @@ function setup() {
   setupOwn();
   setupPick();
   setupFeedback();
+  setupChartPoll();
   loadAuthConfig().then(maybeResumeLogin);
   applyLang();
   paintStars();
@@ -3620,6 +3637,45 @@ function setup() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) resumeJob(); });
   window.addEventListener("pageshow", (e) => { if (e.persisted) resumeJob(); });
   resumeJob();
+}
+
+const CHART_POLL_KEY = "moon-chart-poll";
+
+function setupChartPoll() {
+  const box = document.getElementById("chart-poll");
+  const actions = document.getElementById("chart-poll-actions");
+  const thanks = document.getElementById("chart-poll-thanks");
+  const yes = document.getElementById("chart-poll-yes");
+  const no = document.getElementById("chart-poll-no");
+  if (!box || !actions || !thanks || !yes || !no) return;
+  let voted = "";
+  try { voted = localStorage.getItem(CHART_POLL_KEY) || ""; } catch (_) { voted = ""; }
+  if (voted === "interested" || voted === "pass") {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  const vote = async (choice) => {
+    yes.disabled = true;
+    no.disabled = true;
+    try {
+      const response = await fetch("/api/chart-poll", {
+        method: "POST",
+        credentials: "omit",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ vote: choice }),
+      });
+      if (!response.ok) throw new Error("vote");
+      try { localStorage.setItem(CHART_POLL_KEY, choice); } catch (_) { /* still thank them this visit */ }
+      actions.hidden = true;
+      thanks.hidden = false;
+    } catch (_) {
+      yes.disabled = false;
+      no.disabled = false;
+    }
+  };
+  yes.addEventListener("click", () => vote("interested"));
+  no.addEventListener("click", () => vote("pass"));
 }
 
 function setupFeedback() {
