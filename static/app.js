@@ -137,7 +137,7 @@ const I18N = {
     save: (pct) => `ถูกลง ${pct}%`,
     saveVs: (pct) => `ถูกลง ${pct}% จากราคาปกติเครดิตละ ฿15`,
     buy: "เลือกแพ็กเกจนี้",
-    buyBest: "รับดีลที่คุ้มที่สุด",
+    buyBest: "เลือกแพ็กเกจนี้",
     bestTag: "HOT PICK · แนะนำ",
     valueTag: "คุ้มที่สุด",
     bestBadge: (pkg) => `${pkg.price} บาท ได้ ${pkg.questions} เครดิต`,
