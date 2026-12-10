@@ -311,7 +311,7 @@ class Charging(unittest.TestCase):
 
     def give(self, n):
         left = n
-        for price, qty in ((70, 20), (45, 10), (29, 5), (19, 3), (9, 1)):
+        for price, qty in ((79, 20), (49, 10), (32, 5), (22, 3), (11, 1)):
             while left >= qty:
                 app.SERVICE.approve(app.SERVICE.create_order(VISITOR, price)["code"])
                 left -= qty

@@ -33,19 +33,20 @@ import daily as moon_daily
 # (price in THB, total credits). Permanent menu: no end date, no bonus promo.
 # Each order snapshots questions + bonus at creation. Approval always grants
 # the stored questions, so a pending order from an older menu (for example
-# 150 baht / 20 credits) is credited exactly as it was created.
+# 9 baht / 1 credit, or 70 baht / 20 credits) is credited exactly as it was
+# created, even after this menu replaced those prices.
 # BASE_PRICE is the 1-credit price, used only to describe per-pack value.
 # ---------------------------------------------------------------------------
-BASE_PRICE = 9
-MAX_AMOUNT = 70
+BASE_PRICE = 11
+MAX_AMOUNT = 79
 PACKAGE_TABLE: tuple[tuple[int, int], ...] = (
-    (9, 1),
-    (19, 3),
-    (29, 5),
-    (45, 10),
-    (70, 20),
+    (11, 1),
+    (22, 3),
+    (32, 5),
+    (49, 10),
+    (79, 20),
 )
-BEST_VALUE_PRICE = 70  # 20 credits: exactly one 12-card deep reading
+BEST_VALUE_PRICE = 79  # 20 credits: exactly one 12-card deep reading
 # Google accounts live in moon_users with username_key "google:<sub>" (':' can't appear in a username).
 GOOGLE_KEY_PREFIX = "google:"
 
@@ -55,7 +56,7 @@ def _money(value: Decimal) -> str:
 
 
 def build_packages(table: tuple[tuple[int, int], ...] | None = None) -> list[dict[str, Any]]:
-    """Build the menu. Prices need not be multiples of BASE_PRICE (19, 29, …).
+    """Build the menu. Prices need not be multiples of BASE_PRICE (22, 32, …).
 
     bonus is 0 on this permanent menu. The column stays on each order so an
     older promo order can still be approved from the credits it stored.
@@ -102,10 +103,11 @@ def packages_by_price() -> dict[int, dict[str, Any]]:
 def package_for_amount(amount: Any) -> dict[str, Any]:
     """Return the package for an exact THB amount, or raise ValueError.
 
-    Small amounts are valid: the 1-credit pack is 9 baht. Amounts that are
-    not on the current menu (including old prices such as 15 or 150) are
-    rejected for new orders. Approving an order never calls this; it uses
-    the credits stored on that order.
+    Small amounts are valid: the 1-credit pack is 11 baht. Amounts that are
+    not on the current menu (including old prices such as 9, 19, 29, 45, 70,
+    15, or 150) are rejected for new orders. Approving an order never calls
+    this; it uses the credits stored on that order. A slip is matched against
+    that same stored price, not against today's menu.
     """
     by_price = packages_by_price()
     if isinstance(amount, bool):
@@ -168,7 +170,7 @@ def promptpay_payload(promptpay_id: str, amount: int | float | None = None) -> s
         _tlv("53", "764"),
     ]
     if amount:
-        # Any positive amount, including a 9-baht pack. Zero omits the amount (static QR).
+        # Any positive amount, including an 11-baht pack. Zero omits the amount (static QR).
         parts.append(_tlv("54", f"{Decimal(str(amount)).quantize(Decimal('0.01'))}"))
     body = "".join(parts) + "6304"
     return body + crc16_ccitt(body)
@@ -220,7 +222,7 @@ def order_has_slip(order: dict[str, Any]) -> bool:
 
 
 # The 12-card deep reading costs this many question credits (a normal reading costs 1).
-# Owner decision: 20. The 70-baht pack is 20 credits, exactly one deep reading.
+# Owner decision: 20. The 79-baht pack is 20 credits, exactly one deep reading.
 DEEP_READING_COST = 20
 
 # Reading jobs: a charged reading runs as a short-lived job so a finished answer is never lost.
