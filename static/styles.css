@@ -835,6 +835,7 @@ body[data-lang="en"] .pricing h2 { font-family: var(--font-en-serif); letter-spa
   width: 100%;
   margin-top: 0.4rem;
 }
+.tier-best .best-body { flex-direction: column; align-items: center; }
 .best-main { display: flex; flex-direction: column; align-items: center; }
 .tier-best .price { font-size: 2.6rem; color: #fff6d6; text-shadow: 0 0 24px rgba(243, 226, 168, 0.45); }
 .tier-best .bonus { background: linear-gradient(90deg, #fff1c4, #f5a3d0); }

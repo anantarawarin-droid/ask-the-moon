@@ -2393,10 +2393,10 @@ function renderPricing() {
             ${qty}
             ${split}
           </div>
-          <p class="best-line">${escapeHtml(dict.bestBadge(pkg))}</p>
           <p class="best-note">${escapeHtml(dict.bestNote)}</p>
         </div>
-        <p class="meta">${pkg.savingsPercent > 0 ? `<span class="save-pill inline">${escapeHtml(dict.saveVs(pkg.savingsPercent))}</span>` : per}</p>
+        <p class="meta">${per}</p>
+        ${pkg.savingsPercent > 0 ? `<p class="meta"><span class="save-pill inline">${escapeHtml(dict.saveVs(pkg.savingsPercent))}</span></p>` : ""}
         <button type="button" class="btn gold buy" data-amount="${pkg.price}">${escapeHtml(dict.buyBest)}</button>
       </article>`;
     }
