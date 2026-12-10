@@ -38,11 +38,11 @@ The package table lives once in `credits.py` (`PACKAGE_TABLE`) and the page read
 
 | THB | Credits | Avg / credit |
 | --- | --- | --- |
-| 9 | 1 | 9.00 |
-| 19 | 3 | 6.33 |
-| 29 | 5 | 5.80 |
-| 45 | 10 | 4.50 |
-| 70 | 20 | 3.50 (BEST VALUE — one 12-card reading) |
+| 11 | 1 | 11.00 |
+| 22 | 3 | 7.33 |
+| 32 | 5 | 6.40 |
+| 49 | 10 | 4.90 |
+| 79 | 20 | 3.95 (BEST VALUE — one 12-card reading) |
 
 Flow: the browser keeps an anonymous visitor id in localStorage → `POST /api/orders {amount}` creates a pending order with a short code and a PromptPay QR for that exact amount → the visitor sends the slip and code on LINE `ivymoonask` → the owner approves on `/admin` → the package's questions (bonus included) are added once. `POST /api/reading` takes 1 credit atomically and keeps it only when the AI wrote the reading (a template fallback is free). New visitors get one free preview reading without the deep section. At 0 credits the API answers 402.
 

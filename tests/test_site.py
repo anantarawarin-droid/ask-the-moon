@@ -20,12 +20,12 @@ JS = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
 class PricingConsistency(unittest.TestCase):
     def test_every_number_fits_the_total(self):
         pkgs = billing.current_packages()
-        self.assertEqual([p["price"] for p in pkgs], [9, 19, 29, 45, 70])
+        self.assertEqual([p["price"] for p in pkgs], [11, 22, 32, 49, 79])
         for price, p in {x["price"]: x for x in pkgs}.items():
             self.assertEqual(p["baseQuestions"] + p["bonus"], p["questions"], price)
             self.assertEqual(p["bonus"], 0, price)
             self.assertEqual(Decimal(p["perQuestion"]), (Decimal(price) / p["questions"]).quantize(Decimal("0.01"), rounding="ROUND_HALF_UP"))
-        best = next(x for x in pkgs if x["price"] == 70)
+        best = next(x for x in pkgs if x["price"] == 79)
         self.assertTrue(best["bestValue"])
         self.assertEqual(best["questions"], 20)
 
@@ -55,11 +55,11 @@ class PricingConsistency(unittest.TestCase):
         self.assertNotIn("moon-price-notice", JS)
         self.assertNotIn("return-notice", HTML)
         self.assertNotIn("price-banner", HTML)
-        self.assertIn("เริ่ม 9 บาท ได้ 1 เครดิต", HTML)
+        self.assertIn("เริ่ม 11 บาท ได้ 1 เครดิต", HTML)
         # Rendered badge text uses the live package totals.
         p = next(x for x in billing.current_packages() if x["bestValue"])
         badge = f"{p['price']} บาท ได้ {p['questions']} เครดิต"
-        self.assertEqual(badge, "70 บาท ได้ 20 เครดิต")
+        self.assertEqual(badge, "79 บาท ได้ 20 เครดิต")
         self.assertIn("พอดีบทอ่าน 12 ใบ", JS)
 
 

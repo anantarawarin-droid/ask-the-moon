@@ -255,10 +255,10 @@ class Credits(unittest.TestCase):
             first = app.paid_reading({**BASE, "cardCount": 1, "deck": "tarot"}, vid)
             self.assertEqual(first["charge"], {"kind": "free", "charged": True})
             self.assertEqual(len(first["tarot"]["cards"]), 1)
-            order = app.SERVICE.create_order(vid, 9)
+            order = app.SERVICE.create_order(vid, 11)
             app.SERVICE.approve(order["code"])
-            # 9 baht is 1 credit; buy a second for the 3-card reading.
-            order2 = app.SERVICE.create_order(vid, 9)
+            # 11 baht is 1 credit; buy a second for the 3-card reading.
+            order2 = app.SERVICE.create_order(vid, 11)
             app.SERVICE.approve(order2["code"])
             second = app.paid_reading({**BASE, "cardCount": 1, "deck": "oracle"}, vid)
             third = app.paid_reading({**BASE, "cardCount": 3, "deck": "tarot"}, vid)
@@ -275,7 +275,7 @@ class Credits(unittest.TestCase):
             self.assertEqual(first["charge"], {"kind": "free", "charged": True})
             self.assertEqual(len(first["tarot"]["cards"]), 4)
             self.assertEqual(first["tarot"]["lean"], tarot.verdict_scaled(first["tarot"]["cards"]))
-            order = app.SERVICE.create_order(vid, 9)
+            order = app.SERVICE.create_order(vid, 11)
             app.SERVICE.approve(order["code"])
             second = app.paid_reading({**BASE, "cardCount": 5, "deck": "tarot"}, vid)
         self.assertEqual(second["charge"], {"kind": "paid", "charged": True})
@@ -348,7 +348,7 @@ class Http(unittest.TestCase):
         self.signup()
         uid = self._user_id()
         # Six readings (1/2/3 x two decks): one free question + five paid.
-        order = app.SERVICE.create_order(uid, 29)
+        order = app.SERVICE.create_order(uid, 32)
         app.SERVICE.approve(order["code"])
         with mock.patch.object(app, "llm_generate", return_value=("AI count test", {})):
             for deck in ("tarot", "oracle"):
@@ -383,7 +383,7 @@ class Http(unittest.TestCase):
             self.assertEqual(code, 200, data)
             self.assertEqual(len(data["tarot"]["cards"]), 4)
             self.assertEqual(data["charge"], {"kind": "free", "charged": True})
-            order = app.SERVICE.create_order(uid, 9)  # exactly 1 credit
+            order = app.SERVICE.create_order(uid, 11)  # exactly 1 credit
             app.SERVICE.approve(order["code"])
             code, data, _ = self.req("POST", "/api/reading", {**BASE, "cardCount": 5})
             self.assertEqual(code, 200, data)
