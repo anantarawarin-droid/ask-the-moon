@@ -2256,6 +2256,11 @@ def main() -> None:
     else:
         print("Credit store: JSON file in DATA_DIR (no DATABASE_URL; resets on redeploy)", flush=True)
     try:
+        import migrate_neon_to_render  # temporary one-off copy; no-op unless MIGRATE_TARGET_URL is set
+        migrate_neon_to_render.start_background()
+    except Exception as exc:  # never block startup
+        print(f"[MIGRATE] could not start: {type(exc).__name__}", flush=True)
+    try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\nBye.")

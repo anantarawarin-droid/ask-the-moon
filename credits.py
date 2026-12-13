@@ -1214,7 +1214,8 @@ def parse_database_url(url: str) -> dict[str, Any]:
         raise DatabaseConfigError("DATABASE_URL has no user name.")
     database = unquote(parts.path.lstrip("/")) or "postgres"
     query = {k: v[-1] for k, v in parse_qs(parts.query).items()}
-    sslmode = query.get("sslmode", "require")
+    # Render internal hostnames have no dot and do not use TLS; external hosts (Neon etc.) keep "require".
+    sslmode = query.get("sslmode", "disable" if "." not in parts.hostname else "require")
     if sslmode == "prefer":
         sslmode = "require"
     if sslmode not in ("disable", "require", "verify-ca", "verify-full", "prefer"):
