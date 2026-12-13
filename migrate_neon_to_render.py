@@ -91,6 +91,14 @@ def run() -> bool:
         d = dst.cursor()
         d.execute("SET TIME ZONE 'UTC'")
 
+        # 0. moon_poll_votes exists in Neon but the app no longer creates it.
+        d.execute(
+            "CREATE TABLE IF NOT EXISTS moon_poll_votes ("
+            "voter_hash TEXT PRIMARY KEY, "
+            "\"option\" TEXT NOT NULL CHECK (\"option\" IN ('yes', 'no')), "
+            "created_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+        )
+
         # 1. Same schema, constraints and indexes as the app itself creates.
         for stmt in [x for x in credits.SCHEMA.split(";") if x.strip()]:
             d.execute(stmt)
