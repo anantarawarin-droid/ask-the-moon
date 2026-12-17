@@ -53,54 +53,115 @@
       <p class="ss-lede">ตั้งคำถามในใจ แล้วกดปุ่มค้างไว้<br>ปล่อยมือเมื่อพร้อม</p>
 
       <div class="ss-stage" id="ss-stage">
-        <svg class="ss-cup" viewBox="0 0 200 260" role="img" aria-label="กระบอกเซียมซี">
+        <svg class="ss-cup" viewBox="0 0 200 286" role="img" aria-label="กระบอกเซียมซี">
           <defs>
             <linearGradient id="ssStick" x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0%" stop-color="#b8975a"/>
-              <stop offset="45%" stop-color="#f6e7bf"/>
-              <stop offset="100%" stop-color="#a88446"/>
+              <stop offset="0%" stop-color="#9a8056"/>
+              <stop offset="12%" stop-color="#cdb68a"/>
+              <stop offset="38%" stop-color="#e8d8b4"/>
+              <stop offset="72%" stop-color="#dcc9a0"/>
+              <stop offset="90%" stop-color="#b89c6e"/>
+              <stop offset="100%" stop-color="#8a7048"/>
             </linearGradient>
-            <linearGradient id="ssCup" x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0%" stop-color="#1a0d2e"/>
-              <stop offset="38%" stop-color="#3b2063"/>
-              <stop offset="62%" stop-color="#2c1650"/>
-              <stop offset="100%" stop-color="#12081f"/>
+            <linearGradient id="ssStickSide" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0%" stop-color="#8a7046"/>
+              <stop offset="100%" stop-color="#5a4428"/>
+            </linearGradient>
+            <linearGradient id="ssLacquer" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0%" stop-color="#05030a"/>
+              <stop offset="14%" stop-color="#120a1e"/>
+              <stop offset="30%" stop-color="#2a1840"/>
+              <stop offset="40%" stop-color="#3a2258"/>
+              <stop offset="52%" stop-color="#261540"/>
+              <stop offset="78%" stop-color="#120a20"/>
+              <stop offset="93%" stop-color="#1c1030"/>
+              <stop offset="100%" stop-color="#07040d"/>
+            </linearGradient>
+            <linearGradient id="ssFoot" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0%" stop-color="#5e4716"/>
+              <stop offset="30%" stop-color="#d9bd72"/>
+              <stop offset="42%" stop-color="#f6e7b4"/>
+              <stop offset="70%" stop-color="#b08c36"/>
+              <stop offset="100%" stop-color="#4e3a12"/>
+            </linearGradient>
+            <linearGradient id="ssRim" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0%" stop-color="#6e531c"/>
+              <stop offset="28%" stop-color="#e3c984"/>
+              <stop offset="40%" stop-color="#fff3cc"/>
+              <stop offset="62%" stop-color="#c39f49"/>
+              <stop offset="100%" stop-color="#5c4414"/>
             </linearGradient>
             <linearGradient id="ssGold" x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0%" stop-color="#8a6a20"/>
-              <stop offset="50%" stop-color="#f3e2a8"/>
-              <stop offset="100%" stop-color="#8a6a20"/>
+              <stop offset="0%" stop-color="#7a5c1c"/>
+              <stop offset="38%" stop-color="#f1dc9c"/>
+              <stop offset="60%" stop-color="#c9a64e"/>
+              <stop offset="100%" stop-color="#6b4f16"/>
             </linearGradient>
-            <radialGradient id="ssMouth" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#05020a"/>
-              <stop offset="100%" stop-color="#1c0f33"/>
+            <radialGradient id="ssMouth" cx="50%" cy="42%" r="60%">
+              <stop offset="0%" stop-color="#020104"/>
+              <stop offset="100%" stop-color="#140a22"/>
             </radialGradient>
+            <radialGradient id="ssSpot" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#e8cf8a" stop-opacity="0.20"/>
+              <stop offset="55%" stop-color="#c9a64e" stop-opacity="0.06"/>
+              <stop offset="100%" stop-color="#c9a64e" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="ssHalo" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#b99cff" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#b99cff" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="ssPool" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#f0d998" stop-opacity="0.30"/>
+              <stop offset="100%" stop-color="#f0d998" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="ssRefl" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stop-color="#fff" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+            </linearGradient>
+            <mask id="ssReflMask"><rect x="0" y="262" width="200" height="24" fill="url(#ssRefl)"/></mask>
+            <clipPath id="ssStickClip"><path d="M0 0 H200 V137 H138.5 V240 H61.5 V137 H0 Z"/></clipPath>
+            <filter id="ssBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
           </defs>
-          <ellipse class="ss-glow" cx="100" cy="240" rx="62" ry="8"/>
-          <ellipse cx="100" cy="118" rx="46" ry="10" fill="url(#ssMouth)"/>
-          <path d="M54 118 A46 10 0 0 1 146 118" fill="none" stroke="url(#ssGold)" stroke-width="1.2" opacity="0.8"/>
-          <g class="ss-sticks" id="ss-sticks" fill="url(#ssStick)">
-            <g class="ss-stick" style="--r:0.0deg"><rect x="97.6" y="38" width="4.8" height="162" rx="2.4"/></g>
-            <g class="ss-stick" style="--r:-4.0deg"><rect x="78.9" y="57" width="4.8" height="143" rx="2.4"/></g>
-            <g class="ss-stick" style="--r:4.0deg"><rect x="116.3" y="59" width="4.8" height="141" rx="2.4"/></g>
-            <g class="ss-stick" style="--r:-2.0deg"><rect x="88.3" y="53" width="4.8" height="147" rx="2.4"/></g>
-            <g class="ss-stick" style="--r:2.0deg"><rect x="106.9" y="55" width="4.8" height="145" rx="2.4"/></g>
-            <g class="ss-stick" style="--r:-6.0deg"><rect x="69.6" y="62" width="4.8" height="138" rx="2.4"/></g>
-            <g class="ss-stick" style="--r:6.0deg"><rect x="125.6" y="64" width="4.8" height="136" rx="2.4"/></g>
-            <g class="ss-stick" style="--r:-1.0deg"><rect x="92.9" y="42" width="4.8" height="158" rx="2.4"/></g>
-            <g class="ss-stick" style="--r:1.0deg"><rect x="102.3" y="44" width="4.8" height="156" rx="2.4"/></g>
-            <g class="ss-stick" style="--r:-3.0deg"><rect x="83.6" y="46" width="4.8" height="154" rx="2.4"/></g>
-            <g class="ss-stick" style="--r:3.0deg"><rect x="111.6" y="48" width="4.8" height="152" rx="2.4"/></g>
-            <g class="ss-stick" style="--r:-5.0deg"><rect x="74.3" y="52" width="4.8" height="148" rx="2.4"/></g>
-            <g class="ss-stick" style="--r:5.0deg"><rect x="120.9" y="50" width="4.8" height="150" rx="2.4"/></g>
+
+          <ellipse cx="100" cy="150" rx="96" ry="130" fill="url(#ssHalo)"/>
+          <ellipse cx="100" cy="96" rx="70" ry="92" fill="url(#ssSpot)"/>
+
+          <g mask="url(#ssReflMask)" transform="translate(0 524) scale(1 -1)" opacity="0.9">
+            <path d="M60 146 A40 9 0 0 0 140 146 L140 250 A40 8 0 0 1 60 250 Z" fill="url(#ssLacquer)"/>
+            <path d="M60 250 A40 8 0 0 0 140 250 L140 258 A40 7 0 0 1 60 258 Z" fill="url(#ssFoot)"/>
           </g>
-          <path d="M54 118 A46 10 0 0 0 146 118 L146 230 A46 10 0 0 1 54 230 Z" fill="url(#ssCup)"/>
-          <path d="M60 128 L60 226" stroke="rgba(255,240,210,0.07)" stroke-width="6" stroke-linecap="round"/>
-          <path d="M54 118 A46 10 0 0 0 146 118" fill="none" stroke="url(#ssGold)" stroke-width="2.2"/>
-          <path d="M54 136 A46 10 0 0 0 146 136" fill="none" stroke="url(#ssGold)" stroke-width="0.8" opacity="0.6"/>
-          <path d="M54 212 A46 10 0 0 0 146 212" fill="none" stroke="url(#ssGold)" stroke-width="0.8" opacity="0.6"/>
-          <path d="M54 230 A46 10 0 0 0 146 230" fill="none" stroke="url(#ssGold)" stroke-width="1.6"/>
-          <path class="ss-emblem" d="M104 160a13 13 0 1 0 9 19.5 10.4 10.4 0 1 1 -9 -19.5z"/>
+          <ellipse cx="100" cy="262" rx="62" ry="6" fill="#000" opacity="0.55" filter="url(#ssBlur)"/>
+          <ellipse cx="100" cy="263" rx="84" ry="10" fill="url(#ssPool)"/>
+
+          <ellipse cx="100" cy="146" rx="40" ry="9" fill="url(#ssMouth)"/>
+          <path d="M60 146 A40 9 0 0 1 140 146" fill="none" stroke="#000" stroke-width="1.2" opacity="0.6"/>
+          <g class="ss-sticks" id="ss-sticks" fill="url(#ssStick)">
+            <g class="ss-stick" style="--r:-0.9deg"><path class="ss-face" d="M92.50 15.50 L98.10 15.50 V166 H92.50 Z"/><path class="ss-side" d="M98.10 15.50 L99.70 14.00 V164.50 L98.10 166 Z"/><path class="ss-top" d="M92.50 15.50 L94.10 14.00 L99.70 14.00 L98.10 15.50 Z"/><path class="ss-grain" d="M94.50 20 V163"/><path class="ss-grain" d="M96.30 25 V163"/></g>
+            <g class="ss-stick" style="--r:-6deg"><path class="ss-face" d="M69.40 41.50 L75.00 41.50 V166 H69.40 Z"/><path class="ss-side" d="M75.00 41.50 L76.60 40.00 V164.50 L75.00 166 Z"/><path class="ss-top" d="M69.40 41.50 L71.00 40.00 L76.60 40.00 L75.00 41.50 Z"/><path class="ss-grain" d="M71.40 46 V163"/><path class="ss-grain" d="M73.20 51 V163"/></g>
+            <g class="ss-stick" style="--r:4.3deg"><path class="ss-face" d="M115.70 25.50 L121.30 25.50 V166 H115.70 Z"/><path class="ss-side" d="M121.30 25.50 L122.90 24.00 V164.50 L121.30 166 Z"/><path class="ss-top" d="M115.70 25.50 L117.30 24.00 L122.90 24.00 L121.30 25.50 Z"/><path class="ss-grain" d="M117.70 30 V163"/><path class="ss-grain" d="M119.50 35 V163"/></g>
+            <g class="ss-stick" style="--r:-2.6deg"><path class="ss-face" d="M84.80 35.50 L90.40 35.50 V166 H84.80 Z"/><path class="ss-side" d="M90.40 35.50 L92.00 34.00 V164.50 L90.40 166 Z"/><path class="ss-top" d="M84.80 35.50 L86.40 34.00 L92.00 34.00 L90.40 35.50 Z"/><path class="ss-grain" d="M86.80 40 V163"/><path class="ss-grain" d="M88.60 45 V163"/></g>
+            <g class="ss-stick" style="--r:2.6deg"><path class="ss-face" d="M108.00 37.50 L113.60 37.50 V166 H108.00 Z"/><path class="ss-side" d="M113.60 37.50 L115.20 36.00 V164.50 L113.60 166 Z"/><path class="ss-top" d="M108.00 37.50 L109.60 36.00 L115.20 36.00 L113.60 37.50 Z"/><path class="ss-grain" d="M110.00 42 V163"/><path class="ss-grain" d="M111.80 47 V163"/></g>
+            <g class="ss-stick" style="--r:6deg"><path class="ss-face" d="M123.40 43.50 L129.00 43.50 V166 H123.40 Z"/><path class="ss-side" d="M129.00 43.50 L130.60 42.00 V164.50 L129.00 166 Z"/><path class="ss-top" d="M123.40 43.50 L125.00 42.00 L130.60 42.00 L129.00 43.50 Z"/><path class="ss-grain" d="M125.40 48 V163"/><path class="ss-grain" d="M127.20 53 V163"/></g>
+            <g class="ss-stick" style="--r:-4.3deg"><path class="ss-face" d="M77.10 27.50 L82.70 27.50 V166 H77.10 Z"/><path class="ss-side" d="M82.70 27.50 L84.30 26.00 V164.50 L82.70 166 Z"/><path class="ss-top" d="M77.10 27.50 L78.70 26.00 L84.30 26.00 L82.70 27.50 Z"/><path class="ss-grain" d="M79.10 32 V163"/><path class="ss-grain" d="M80.90 37 V163"/></g>
+            <g class="ss-stick" style="--r:0.9deg"><path class="ss-face" d="M100.30 19.50 L105.90 19.50 V166 H100.30 Z"/><path class="ss-side" d="M105.90 19.50 L107.50 18.00 V164.50 L105.90 166 Z"/><path class="ss-top" d="M100.30 19.50 L101.90 18.00 L107.50 18.00 L105.90 19.50 Z"/><path class="ss-grain" d="M102.30 24 V163"/><path class="ss-grain" d="M104.10 29 V163"/></g>
+          </g>
+
+          <path d="M60 146 A40 9 0 0 0 140 146 L140 250 A40 8 0 0 1 60 250 Z" fill="url(#ssLacquer)"/>
+          <path d="M67 156 C66 190 66 220 67 246" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M60 146 A40 9 0 0 0 140 146 L140 150.5 A40 9 0 0 1 60 150.5 Z" fill="url(#ssRim)"/>
+          <path d="M60 146 A40 9 0 0 0 140 146" fill="none" stroke="url(#ssRim)" stroke-width="2.2"/>
+          <path d="M60.6 155.5 A40 9 0 0 0 139.4 155.5" fill="none" stroke="url(#ssGold)" stroke-width="0.5" opacity="0.75"/>
+
+          <path d="M60.8 166 A40 8.6 0 0 0 139.2 166" fill="none" stroke="url(#ssGold)" stroke-width="0.55" opacity="0.8"/>
+          <path d="M60.8 168.4 A40 8.6 0 0 0 139.2 168.4" fill="none" stroke="url(#ssGold)" stroke-width="0.3" opacity="0.5"/>
+          <path d="M61 236 A40 8.4 0 0 0 139 236" fill="none" stroke="url(#ssGold)" stroke-width="0.55" opacity="0.8"/>
+          <path d="M61 238.4 A40 8.4 0 0 0 139 238.4" fill="none" stroke="url(#ssGold)" stroke-width="0.3" opacity="0.5"/>
+
+          <circle cx="100" cy="201" r="17" fill="none" stroke="url(#ssGold)" stroke-width="0.45" opacity="0.55"/>
+          <path class="ss-emblem" d="M103.6 190.5a10.8 10.8 0 1 0 7.4 16.3 8.6 8.6 0 1 1 -7.4 -16.3z"/>
+
+          <path d="M60 250 A40 8 0 0 0 140 250 L140 258 A40 7 0 0 1 60 258 Z" fill="url(#ssFoot)"/>
+          <path d="M60 250 A40 8 0 0 0 140 250" fill="none" stroke="#fff3cc" stroke-width="0.4" opacity="0.55"/>
         </svg>
       </div>
 

@@ -30,21 +30,17 @@
 }
 .ss-stage {
   position: relative;
-  width: min(220px, 62vw);
-  margin: 1rem auto 1.1rem;
-}
-.ss-stage::before {
-  content: "";
-  position: absolute;
-  inset: 8% 4% 0;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(212, 175, 55, 0.14), transparent 75%);
-  pointer-events: none;
+  width: min(250px, 70vw);
+  margin: 0.7rem auto 0.8rem;
 }
 .ss-cup { position: relative; display: block; width: 100%; height: auto; overflow: visible; }
 .ss-glow { fill: rgba(0, 0, 0, 0.45); filter: blur(4px); }
 .ss-stick { transform-box: fill-box; transform-origin: 50% 100%; transform: rotate(var(--r, 0deg)); }
-.ss-stick rect { stroke: rgba(90, 64, 20, 0.35); stroke-width: 0.6; }
+.ss-stick .ss-face { fill: url(#ssStick); stroke: rgba(60, 42, 20, 0.35); stroke-width: 0.3; }
+.ss-stick .ss-side { fill: url(#ssStickSide); stroke: rgba(40, 26, 12, 0.35); stroke-width: 0.25; }
+.ss-stick .ss-top { fill: #f3e7c9; stroke: rgba(60, 42, 20, 0.3); stroke-width: 0.25; }
+.ss-stick .ss-grain { stroke: rgba(110, 86, 50, 0.22); stroke-width: 0.28; fill: none; }
+.ss-stick .ss-edge { stroke: rgba(255, 246, 222, 0.35); stroke-width: 0.35; fill: none; }
 .ss-emblem { fill: url(#ssGold); opacity: 0.85; }
 .ss-hold {
   width: auto;
