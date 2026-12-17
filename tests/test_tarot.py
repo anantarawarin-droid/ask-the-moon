@@ -204,7 +204,7 @@ class DirectAnswers(unittest.TestCase):
         self.assertIn("ไม่ค่ะ", first)
         for banned in ("ราศี", "นักษัตร", "เลขศาสตร์", "วันเกิด", "เวลาเกิด", "ขึ้นอยู่กับตัวคุณ"):
             self.assertNotIn(banned, text)
-        self.assertIn("คำแนะนำ", text)
+        self.assertNotIn("คำแนะนำ", text)
         good = [self.card("major-19"), self.card("cups-10"), self.card("wands-06")]
         self.assertIn("ใช่ค่ะ", tarot.fallback_reading("A", "งานใหม่ที่สมัครไว้จะได้ไหม", "การงาน", "career", good, "th"))
         en = tarot.fallback_reading("Nam", "Will he come back?", "love", "love", bad, "en")

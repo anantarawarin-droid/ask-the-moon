@@ -678,12 +678,7 @@ def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
         else:
             p1 = f"{name}ค่ะ {lead} ในภาพรวมตอนนี้"
         p2 = " ".join(c["meaningTh"].strip() for c in cards)
-        p3 = (
-            f"คำแนะนำที่ใช้ได้เลย: นำความหมายนี้ไปลงมือได้เลย "
-            f"โดยเฉพาะ {cards[-1]['meaningTh']} "
-            f"อย่าฝืนเรื่องที่ยังไม่สุก และอย่าทิ้งสิ่งที่ชี้ชัดแล้ว"
-        )
-        return "\n\n".join([p1, p2, p3])
+        return "\n\n".join([p1, p2])
     lead = ANSWER_EN[lean]
     if q:
         p1 = f"{name}, {lead} To the question “{q}”"
@@ -692,13 +687,7 @@ def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
     else:
         p1 = f"{name}, {lead} About your life right now."
     p2 = " ".join(c["meaningEn"].strip() for c in cards)
-    p3 = (
-        f"Advice you can use now: act on what this means, "
-        f"especially this — {cards[-1]['meaningEn']} "
-        f"Do not force what is not ripe, "
-        f"and do not ignore what has already been made clear."
-    )
-    return "\n\n".join([p1, p2, p3])
+    return "\n\n".join([p1, p2])
 
 
 def premium_from_cards(cards: list[dict[str, Any]], lang: str) -> dict[str, Any]:

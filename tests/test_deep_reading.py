@@ -259,9 +259,20 @@ class DeepPrompt(unittest.TestCase):
         self.assertIn("2–3 strongest messages", prompt)
         self.assertIn("overall picture", prompt)
         self.assertIn("practical", prompt)
+        self.assertNotIn(app.NO_ADVICE_RULE, prompt)
         self.assertIn("900–1400 Thai words", prompt)
         self.assertIn("polite ค่ะ/คะ", prompt)
         self.assertNotIn("Topic:", prompt)
+
+    def test_deep_follow_up_keeps_advice_behaviour(self):
+        prior = [{"question": "งานจะไปทางไหน", "answer": "คำตอบเดิม", "cards": []}]
+        _, deep = app.build_deep_prompt("น้ำเพชร", "", "ถามต่อ", "th", tarot.draw(12), prior=prior)
+        self.assertIn("FOLLOW-UP", deep)
+        self.assertNotIn("do NOT copy that pattern", deep)
+        self.assertIn("3–5 concrete, practical pieces of advice", deep)
+        _, normal = app.build_prompt("น้ำเพชร", "", "ถามต่อ", "th", tarot.draw(3), prior=prior)
+        self.assertIn("do NOT copy that pattern", normal)
+
 
     def test_own_cards_wording_and_english(self):
         cards = tarot.parse_own_cards(OWN12)

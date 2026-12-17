@@ -139,7 +139,10 @@ class FallbackOmitsNames(unittest.TestCase):
                 text = tarot.fallback_reading("น้ำเพชร", "จะได้งานไหม", "", "", cards, lang)
                 with self.subTest(n=n, lang=lang):
                     self.assert_no_citation(text, cards, lang)
-                    self.assertIn("คำแนะนำ" if lang == "th" else "Advice", text)
+                    if n == tarot.DEEP_COUNT:  # the 12-card deep reading keeps its advice
+                        self.assertIn("คำแนะนำ" if lang == "th" else "Advice", text)
+                    else:
+                        self.assertNotIn("คำแนะนำ" if lang == "th" else "Advice", text)
 
     def test_own_five_uses_the_same_unnamed_fallback(self):
         cards = tarot.parse_own_cards(

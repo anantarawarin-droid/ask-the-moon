@@ -158,7 +158,7 @@ class Prompts(unittest.TestCase):
         self.assertIn("the second is the advice", two)
         three = app.build_oracle_prompt("น้ำเพชร", "love", "เขาจะกลับมาไหม", "th", oracle.draw(3))[1]
         self.assertIn("These three Ask the Moon oracle cards are one spread", three)
-        self.assertIn("the three cards together", three)
+        self.assertIn(app.NO_ADVICE_RULE, three)
         self.assertNotIn("the first is the situation", three)
 
     def test_tarot_prompt_handles_four_and_five_without_naming_positions(self):
