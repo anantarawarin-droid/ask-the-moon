@@ -536,6 +536,9 @@ def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
     v = lean or verdict_scaled(cards)
     yn = is_yes_no(question)
     best, worst = best_and_worst(cards)
+    # The 12-card deep reading keeps its closing advice paragraph; other counts do not give advice.
+    deep = len(cards) == DEEP_COUNT
+    act_th, act_en = ACTION[suit_of(best["id"])] if deep else ("", "")
     th = lang == "th"
     answer_th = _yes_spread(len(cards), "th") if yn and v == "yes" else ANSWER_TH[yn][v]
     answer_en = _yes_spread(len(cards), "en") if yn and v == "yes" else ANSWER_EN[yn][v]
@@ -551,7 +554,15 @@ def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
             link = f"ตัวที่ฉุดไว้ชัดที่สุดคือ{worst['meaningTh']} ซึ่งยังไม่คลี่คลายง่าย ๆ"
         lead = "ความหมายที่ออกมาคือ" if len(cards) == 1 else "เมื่ออ่านรวมกัน คือ"
         p2 = f"{lead}{story}. {link}."
-        return "\n\n".join([p1, p2])
+        if not deep:
+            return "\n\n".join([p1, p2])
+        m = worst["meaningTh"]
+        caution = (f"ระวัง{m}" if m.startswith("เรื่อง") else f"ระวังเรื่อง{m}") if card_score(worst) < 0 \
+            else "อย่าประมาทแม้ทิศทางจะดี"
+        if v in ("unlikely", "no"):
+            act_th = "ถ้ายังอยากผลักดันเรื่องนี้ " + act_th + " แต่ควรเตรียมทางเลือกอื่นไว้ด้วย"
+        p3 = f"คำแนะนำ: 1) {act_th} 2) {caution}."
+        return "\n\n".join([p1, p2, p3])
     about = f"about “{question}”" if question else "about your life right now"
     p1 = f"{name}, {about}: {answer_en}"
     parts = [c["meaningEn"] for c in cards]
@@ -569,7 +580,13 @@ def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
         link = f"the clearest block is {worst['meaningEn']}, and it won't lift easily"
     lead = "What comes through is" if len(cards) == 1 else "Read together, this is"
     p2 = f"{lead} {story}. {link[0].upper() + link[1:]}."
-    return "\n\n".join([p1, p2])
+    if not deep:
+        return "\n\n".join([p1, p2])
+    caution = f"watch out for {worst['meaningEn']}" if card_score(worst) < 0 else "don't get careless even though it looks good"
+    if v in ("unlikely", "no"):
+        act_en = "If you still want to push for it: " + act_en[0].lower() + act_en[1:] + " Keep another option ready too."
+    p3 = f"Advice: 1) {act_en} 2) {caution[0].upper() + caution[1:]}."
+    return "\n\n".join([p1, p2, p3])
 
 
 def premium_from_cards(cards: list[dict[str, Any]], lang: str) -> dict[str, Any]:
