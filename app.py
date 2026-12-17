@@ -44,6 +44,7 @@ import feedback as moon_feedback
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 LEGAL_PAGES = {"/privacy": "privacy.html", "/terms": "terms.html"}
+SIAMSEE_PAGE = ("/siamsee", "siamsee.html")
 SITE_ORIGIN = "https://foolmoon.lol"
 CANONICAL_HOST = "foolmoon.lol"
 # Render healthCheckPath is empty (TCP bind only). If a path is added later,
@@ -1784,6 +1785,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if route in LEGAL_PAGES:
             self._serve_page(LEGAL_PAGES[route])
+            return
+        if route == SIAMSEE_PAGE[0]:
+            self._serve_page(SIAMSEE_PAGE[1])
             return
         if route == "/api/packages":
             self._send(200, packages_payload())
