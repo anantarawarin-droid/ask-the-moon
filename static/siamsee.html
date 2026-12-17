@@ -58,7 +58,22 @@
           <img class="bw-img" src="/willow-night.jpg" alt="" width="864" height="1152" />
         </picture>
       </div>
+      <div class="ss-result" id="ss-result" hidden>
+        <img class="ss-result-leaf" id="ss-result-leaf" src="/bodhi-gold.png" alt="" width="142" height="360" />
+        <p class="ss-fortune">เรื่องที่นึกว่าจบไปแล้ว จริง ๆ แค่เงียบไปเฉย ๆ ช่วงนี้มันจะวนกลับมาให้เห็นหน้าอีกรอบ ไม่ใช่เรื่องร้ายอะไร แค่เป็นผลของสิ่งที่เคยทำค้างไว้แล้วถึงเวลาต้องเก็บกวาด ถ้าตอนนั้นวางไว้ดี คราวนี้จะกลายเป็นโชคช่วย แต่ถ้าตอนนั้นเลือกหนี รอบนี้คงเลี่ยงไม่พ้นต้องหันมาคุยให้จบ</p>
+      </div>
     </section>
   </main>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      if (q.get("mock") !== "result") return;
+      document.getElementById("ss-result").hidden = false;
+      document.querySelector(".ss-lede").hidden = true;
+      document.getElementById("bw-scene").hidden = true;
+      if (q.get("leaf") === "silver") document.getElementById("ss-result-leaf").src = "/bodhi-silver.png";
+      document.querySelector(".ss-tree").classList.add("is-result");
+    })();
+  </script>
 </body>
 </html>
