@@ -1984,6 +1984,8 @@ function renderResult(data) {
     renderCardCount();
     renderPick();
     if (followForm) followForm.hidden = true;
+    const followBox = document.getElementById("follow-question");
+    if (followBox) followBox.value = ""; // a new follow-up starts with an empty question box
     if (followStatus) followStatus.hidden = true;
     renderFollowCost();
     renderThread();

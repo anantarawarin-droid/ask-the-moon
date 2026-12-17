@@ -152,6 +152,11 @@ class FollowHttp(tcc.Http):
         self.assertIn("moon.thread", js)
         self.assertNotIn("ประกาศ", html[html.index('id="follow"'):html.index('id="follow-send"')])
 
+    def test_follow_up_question_box_is_cleared_when_a_result_is_shown(self):
+        js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+        start = js.index("if (followForm) followForm.hidden = true;")
+        self.assertIn('followBox.value = "";', js[start:start + 300])
+
 
 if __name__ == "__main__":
     unittest.main()
