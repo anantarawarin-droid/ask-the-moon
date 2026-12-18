@@ -146,9 +146,23 @@
   background: linear-gradient(180deg, rgba(212, 175, 55, 0.14) 0%, rgba(212, 175, 55, 0.05) 100%); box-shadow: inset 0 0 14px rgba(212, 175, 55, 0.08); -webkit-tap-highlight-color: transparent; }
 .fx-again:active { background: rgba(212, 175, 55, 0.2); }
 .fx-share { font-family: "Noto Sans Thai", sans-serif; font-size: 0.8rem; line-height: 1.7; color: #d9cba8; background: none; border: none; border-bottom: 1px solid rgba(212, 175, 55, 0.35); padding: 0 2px 1px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.fx-result.show .fx-halo, .fx-result.show .fx-div, .fx-result.show .fx-actions { opacity: 1; }
-.fx-result.show .fx-rleaf { opacity: 1; transform: translateY(0); }
-.fx-result.show .fx-fortune { opacity: 1; transform: translateY(0); }
+/* staged reveal: halo + leaf bloom first, then divider, fortune and buttons */
+.fx-result.leaf-in .fx-halo { opacity: 1; }
+.fx-result.leaf-in .fx-rleaf { opacity: 1; transform: translateY(0); }
+.fx-result.text-in .fx-div, .fx-result.text-in .fx-actions { opacity: 1; }
+.fx-result.text-in .fx-fortune { opacity: 1; transform: translateY(0); }
+.fx-halo { transition: opacity 0.6s ease; }
+.fx-rleaf { transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.fx-div { transition: opacity 0.6s ease 0.05s; }
+.fx-fortune { transition: opacity 0.7s ease 0.12s, transform 0.7s ease 0.12s; }
+.fx-actions { transition: opacity 0.6s ease 0.35s; }
+
+/* reset: overlay fades out (~350ms) while willow unblurs (~450ms), no hard cut */
+.fx-result { transition: opacity 0.35s ease-out; }
+.fx-result.out { opacity: 0; pointer-events: none; }
+.bw-scene.fx-clearing .bw-img { transition: filter 0.45s ease-out, transform 0.45s ease-out; }
+.bw-scene.fx-clearing::after { transition: opacity 0.45s ease-out; }
+.bw-scene.fx-clearing .fx-motes { transition: opacity 0.45s ease-out; }
 
 .ss-note { margin: 0.8rem 0 0.2rem; color: var(--muted); font-size: 0.82rem; line-height: 1.7; }
 

@@ -162,32 +162,59 @@
     });
   }
 
-  // ---- step 4: veil + fortune ----
+  // ---- step 4: veil + fortune (single-leaf handoff) ----
+  function clearFx() {
+    layer.querySelectorAll(".fx-leaf, .fx-trail, .fx-dust, .fx-spark, .fx-ripple").forEach(function (el) { el.remove(); });
+  }
+
+  // Falling leaf dissolves into a soft glow; resolves only once it is fully gone and removed.
+  function dissolveLeaf(falling) {
+    if (!falling) return wait(reduceMotion ? 0 : 120);
+    var els = [falling.img, falling.svg, falling.dust, falling.spark].filter(Boolean);
+    var ms = reduceMotion ? 200 : 480;
+    els.forEach(function (el) {
+      el.style.transition = "opacity " + ms + "ms ease-out, filter " + ms + "ms ease-out";
+    });
+    if (falling.img) {
+      var silver = falling.img.classList.contains("silver");
+      falling.img.style.filter = silver
+        ? "drop-shadow(0 0 18px rgba(230, 238, 255, 0.95)) brightness(1.35) blur(2px)"
+        : "drop-shadow(0 0 18px rgba(255, 230, 160, 0.95)) brightness(1.35) blur(2px)";
+    }
+    els.forEach(function (el) { el.style.opacity = "0"; });
+    return wait(ms + 40).then(function () {
+      els.forEach(function (el) { el.remove(); });
+      clearFx();
+    });
+  }
+
   function showResult(draw, falling) {
     current = draw;
     var silver = draw.leaf === "silver";
     resultLeaf.src = silver ? "/bodhi-silver.png" : "/bodhi-gold.png";
     fortuneEl.textContent = draw.fortune;
     result.classList.toggle("silver", silver);
-    result.classList.remove("show");
+    result.classList.remove("show", "leaf-in", "text-in", "out");
+    result.hidden = true;
+    // night veil dims/blurs in while the drifting leaf dissolves into glow
     scene.classList.add("fx-veil");
-    result.hidden = false;
-    // fade the drifting leaf out as the settled leaf fades in
-    if (falling) {
-      [falling.img, falling.svg, falling.dust, falling.spark].forEach(function (el) {
-        if (!el) return;
-        el.style.transition = "opacity 0.6s ease";
-        el.style.opacity = "0";
+    return dissolveLeaf(falling).then(function () {
+      // falling leaf is 100% gone: now bloom the result leaf in its halo
+      result.hidden = false;
+      return new Promise(function (resolve) {
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () { result.classList.add("show", "leaf-in"); resolve(); });
+        });
       });
-    }
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () { result.classList.add("show"); });
-    });
-    return wait(reduceMotion ? 350 : 850).then(function () {
-      if (falling) [falling.img, falling.svg, falling.dust, falling.spark].forEach(function (el) { if (el) el.remove(); });
-      layer.innerHTML = "";
+    }).then(function () {
+      return wait(reduceMotion ? 200 : 520);
+    }).then(function () {
+      // then the gold divider, fortune text and buttons
+      result.classList.add("text-in");
       left = Math.max(0, left - 1);
       renderHearts();
+      return wait(reduceMotion ? 300 : 900);
+    }).then(function () {
       state = "result";
       scene.classList.add("is-result");
       scene.classList.remove("is-busy");
@@ -198,6 +225,7 @@
     if (state !== "idle" || left <= 0) return;
     state = "busy";
     scene.classList.add("is-busy");
+    clearFx(); // never carry a leaf over from a previous draw
     showNote("");
     ripple(x, y);
 
@@ -224,14 +252,23 @@
   }
 
   function resetToWillow() {
-    result.classList.remove("show");
-    setTimeout(function () {
-      result.hidden = true;
-      scene.classList.remove("fx-veil", "is-result");
+    // mist clears: fortune overlay fades out while the willow unblurs/brightens at the same time
+    result.classList.add("out");
+    scene.classList.add("fx-clearing");
+    scene.classList.remove("fx-veil");
+    var fade = reduceMotion ? 250 : 350;
+    var clear = reduceMotion ? 300 : 450;
+    return wait(fade).then(function () {
+      result.hidden = true; // only after the fade has finished
+      result.classList.remove("show", "leaf-in", "text-in", "out");
       fortuneEl.textContent = "";
       current = null;
+      clearFx();
+      return wait(Math.max(0, clear - fade));
+    }).then(function () {
+      scene.classList.remove("fx-clearing", "is-result");
       state = "idle";
-    }, reduceMotion ? 150 : 450);
+    });
   }
 
   function pointFromEvent(ev) {
