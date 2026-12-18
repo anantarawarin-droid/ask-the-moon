@@ -40,10 +40,12 @@ import accounts
 import birthprofile
 import google_auth
 import feedback as moon_feedback
+import siamsee
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 LEGAL_PAGES = {"/privacy": "privacy.html", "/terms": "terms.html"}
+SIAMSEE_PAGE = ("/siamsee", "siamsee.html")
 SITE_ORIGIN = "https://foolmoon.lol"
 CANONICAL_HOST = "foolmoon.lol"
 # Render healthCheckPath is empty (TCP bind only). If a path is added later,
@@ -1785,6 +1787,9 @@ class Handler(SimpleHTTPRequestHandler):
         if route in LEGAL_PAGES:
             self._serve_page(LEGAL_PAGES[route])
             return
+        if route == SIAMSEE_PAGE[0]:
+            self._serve_page(SIAMSEE_PAGE[1])
+            return
         if route == "/api/packages":
             self._send(200, packages_payload())
             return
@@ -1828,6 +1833,17 @@ class Handler(SimpleHTTPRequestHandler):
         if route == "/api/health":
             self._send(200, {"ok": True, "store": STORE_KIND, "databaseConfigured": bool(os.environ.get("DATABASE_URL")),
                              "storeError": STORE_PROBLEM is not None})
+            return
+        if route == "/api/siamsee/state":
+            # Hearts on page load: is a paid 2nd draw waiting, and the credit balance.
+            def run() -> None:
+                user = self._user()
+                if not user:
+                    self._send(200, {"ok": True, "loggedIn": False, "credits": 0,
+                                     "pendingDraw": False, "drawsLeft": 2, "nextDrawCost": 1})
+                    return
+                self._send(200, {"ok": True, "loggedIn": True, **siamsee_billing(SERVICE.siamsee_state(user["id"]))})
+            self._handle(run)
             return
         if route in ("/api/balance", "/api/auth/me"):
             def run() -> None:
@@ -2055,6 +2071,20 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send(200, {"ok": True, **result})
             self._handle(run)
             return
+        if route == "/api/siamsee/draw":
+            # 1 credit = 2 draws. The first draw takes 1 credit and keeps the 2nd draw
+            # server-side; the 2nd draw uses it for free. Needs a signed-in account,
+            # like every paid reading. Only billing state is stored, never the fortune.
+            def run() -> None:
+                user = self._user()
+                if not user:
+                    raise billing.PaymentError(
+                        "กรุณาสมัครหรือเข้าสู่ระบบก่อนเสี่ยงทายนะคะ · Please sign up or log in first.",
+                        401, "login_required")
+                paid = SERVICE.siamsee_take_draw(user["id"])
+                self._send(200, {"ok": True, **siamsee.draw(), **siamsee_billing(paid)})
+            self._handle(run)
+            return
         match = ORDER_PATH.match(route)
         if match:
             def run() -> None:
@@ -2073,6 +2103,18 @@ class Handler(SimpleHTTPRequestHandler):
             self._handle(run)
             return
         self._send(404, {"ok": False, "error": "Not found."})
+
+
+def siamsee_billing(state: dict[str, Any]) -> dict[str, Any]:
+    """Public billing fields: hearts left in the current credit, and what the next draw costs."""
+    pending = bool(state.get("pendingDraw"))
+    out = {"credits": int(state["credits"]), "pendingDraw": pending,
+           "drawsLeft": 1 if pending else 2, "nextDrawCost": 0 if pending else 1}
+    if "charged" in state:
+        out["charged"] = bool(state["charged"])
+        # Hearts right after this draw: 1 after the paid first draw, 0 after the free 2nd.
+        out["drawsLeft"] = 1 if state["charged"] else 0
+    return out
 
 
 def google_ux_mode() -> str:

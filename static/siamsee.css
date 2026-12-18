@@ -1,0 +1,178 @@
+/* ---- โพธิ์เงิน โพธิ์ทอง (/siamsee) ---- */
+[hidden] { display: none !important; }
+.siamsee-page { min-height: 100vh; min-height: 100dvh; overflow-x: hidden; }
+.ss {
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 1.6rem 1rem 2.5rem;
+}
+.ss-panel {
+  padding: 1.6rem 1.25rem 1.5rem;
+  text-align: center;
+}
+.ss-title {
+  margin: 0;
+  padding-block: 0.12em;
+  font-family: "Noto Serif Thai", var(--font-display), serif;
+  font-weight: 600;
+  font-size: 1.6rem;
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #fff6d6 0%, var(--gold) 60%, #a8842c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.ss-lede {
+  margin: 0.25rem auto 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.7;
+  transition: opacity 0.5s ease;
+}
+
+/* ---- hearts: 1 credit = 2 draws ---- */
+.ss-hearts { display: flex; justify-content: center; gap: 9px; margin-top: 9px; height: 15px; }
+.ss-heart { width: 15px; height: 14px; display: block; overflow: visible; }
+.ss-heart path { fill: url(#ssHg); stroke: rgba(255, 240, 200, 0.55); stroke-width: 0.9; transition: fill 0.7s ease, stroke 0.7s ease; }
+.ss-heart.lit { filter: drop-shadow(0 0 4px rgba(240, 210, 130, 0.45)); transition: filter 0.7s ease; }
+.ss-heart.dark path { fill: rgba(0, 0, 0, 0); stroke: rgba(183, 168, 201, 0.38); }
+.ss-heart.dark { filter: none; }
+
+/* ---- weeping willow scene ---- */
+.ss-tree .ss-panel { padding: 1.3rem 0.7rem 0.7rem; overflow: hidden; }
+.bw-scene {
+  position: relative;
+  margin: 0.9rem 0 0;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.22);
+  aspect-ratio: 864 / 1152;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  outline: none;
+}
+.bw-scene:focus-visible { box-shadow: inset 0 0 0 1px rgba(240, 214, 140, 0.6); }
+.bw-scene.is-busy, .bw-scene.is-result { cursor: default; }
+/* overflow visible so a long fortune can grow the veiled scene instead of being clipped */
+.bw-scene { overflow: visible; }
+.ss-tree .ss-panel { overflow: visible; }
+.bw-scene picture { position: absolute; inset: 0; display: block; border-radius: 16px; overflow: hidden; }
+.bw-img { display: block; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 100%; will-change: transform, filter; pointer-events: none; }
+
+/* ambient moonlight + drifting motes */
+.fx-moonglow { position: absolute; right: -8%; top: -6%; width: 55%; height: 42%; pointer-events: none;
+  background: radial-gradient(circle at 62% 38%, rgba(255, 240, 205, 0.16) 0%, rgba(230, 210, 255, 0.06) 40%, transparent 70%);
+  animation: fxBreathe 7s ease-in-out infinite; }
+@keyframes fxBreathe { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+.fx-motes, .fx-layer, .fx-dust { position: absolute; inset: 0; pointer-events: none; }
+.fx-motes i, .fx-dust i { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); }
+.fx-motes i { background: #fff6dc; box-shadow: 0 0 7px 2.5px rgba(255, 236, 185, 0.85);
+  animation: fxDrift var(--d, 9s) ease-in-out var(--dl, 0s) infinite alternate; }
+@keyframes fxDrift {
+  0% { transform: translate(-50%, -50%); opacity: calc(var(--o, 0.6) * 0.55); }
+  50% { opacity: var(--o, 0.6); }
+  100% { transform: translate(calc(-50% + var(--dx, 6px)), calc(-50% - 14px)); opacity: calc(var(--o, 0.6) * 0.7); }
+}
+.fx-motes { transition: opacity 0.8s ease; }
+
+/* step 2: ripple + sway */
+.fx-ripple { position: absolute; width: 0; height: 0; pointer-events: none; }
+.fx-ripple span { position: absolute; left: 0; top: 0; border-radius: 50%; transform: translate(-50%, -50%); }
+.fx-ripple .r1 { width: 74px; height: 74px; border: 1px solid rgba(255, 240, 205, 0.55); box-shadow: 0 0 10px rgba(255, 236, 190, 0.25), inset 0 0 10px rgba(255, 236, 190, 0.12);
+  animation: fxRip1 0.9s cubic-bezier(0.2, 0.6, 0.3, 1) both; }
+.fx-ripple .r2 { width: 124px; height: 124px; border: 1px solid rgba(236, 226, 255, 0.22);
+  animation: fxRip2 1.1s cubic-bezier(0.2, 0.6, 0.3, 1) 0.08s both; }
+.fx-ripple .core { width: 26px; height: 26px; background: radial-gradient(circle, rgba(255, 246, 220, 0.55) 0%, rgba(255, 236, 190, 0.18) 45%, transparent 72%);
+  animation: fxCore 0.8s ease-out both; }
+@keyframes fxRip1 { 0% { transform: translate(-50%, -50%) scale(0.15); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.35); opacity: 0; } }
+@keyframes fxRip2 { 0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; } 25% { opacity: 0.9; } 100% { transform: translate(-50%, -50%) scale(1.3); opacity: 0; } }
+@keyframes fxCore { 0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; } }
+.fx-sway .bw-img { animation: fxSway 1.3s ease-in-out both; }
+@keyframes fxSway {
+  0% { transform: rotate(0deg) translateX(0); }
+  30% { transform: rotate(0.55deg) translateX(1.5px); }
+  65% { transform: rotate(-0.3deg) translateX(-1px); }
+  100% { transform: rotate(0deg) translateX(0); }
+}
+
+/* step 3: spark + falling leaf + stardust */
+.fx-spark { position: absolute; width: 64px; height: 64px; transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 244, 214, 0.85) 0%, rgba(246, 220, 150, 0.38) 18%, rgba(230, 190, 110, 0.12) 42%, transparent 70%);
+  animation: fxSpark 1.1s ease-in-out both; }
+.fx-spark.silver { background: radial-gradient(circle, rgba(250, 252, 255, 0.88) 0%, rgba(214, 226, 246, 0.4) 18%, rgba(180, 196, 226, 0.12) 42%, transparent 70%); }
+.fx-spark::before, .fx-spark::after { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: linear-gradient(90deg, transparent, rgba(255, 246, 220, 0.75), transparent); }
+.fx-spark::before { width: 30px; height: 1px; opacity: 0.6; }
+.fx-spark::after { width: 1px; height: 30px; opacity: 0.6; background: linear-gradient(180deg, transparent, rgba(255, 246, 220, 0.75), transparent); }
+.fx-spark.silver::before { background: linear-gradient(90deg, transparent, rgba(240, 246, 255, 0.8), transparent); }
+.fx-spark.silver::after { background: linear-gradient(180deg, transparent, rgba(240, 246, 255, 0.8), transparent); }
+@keyframes fxSpark { 0% { opacity: 0; scale: 0.3; } 35% { opacity: 1; scale: 1; } 70% { opacity: 0.8; scale: 1.08; } 100% { opacity: 0; scale: 1.2; } }
+.fx-trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 0.6s ease; }
+.fx-trail.on { opacity: 1; }
+.fx-dust i { background: #ffedb8; box-shadow: 0 0 6px 2px rgba(255, 228, 150, 0.85); opacity: 0; animation: fxTwinkle 1.2s ease-out var(--dl, 0s) both; }
+.fx-dust.silver i { background: #eef3ff; box-shadow: 0 0 6px 2px rgba(206, 220, 246, 0.85); }
+@keyframes fxTwinkle { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); } 30% { opacity: var(--o, 0.65); transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, calc(-50% + 6px)) scale(0.7); } }
+.fx-leaf { position: absolute; left: 0; top: 0; height: 50px; width: auto; opacity: 0; pointer-events: none; will-change: transform, opacity;
+  filter: drop-shadow(0 0 7px rgba(255, 222, 140, 0.45)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
+.fx-leaf.silver { filter: drop-shadow(0 0 7px rgba(214, 226, 250, 0.45)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
+
+/* step 4: night veil + result */
+.fx-veil .bw-img { filter: blur(7px) brightness(0.42) saturate(0.8); transform: scale(1.05); }
+.bw-img { transition: filter 0.8s ease, transform 0.8s ease; }
+.fx-veil .fx-motes { opacity: 0.35; }
+.bw-scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.8s ease;
+  background: radial-gradient(ellipse at 50% 40%, rgba(22, 12, 44, 0.25) 0%, rgba(12, 6, 26, 0.62) 100%); border-radius: 16px; }
+.fx-veil::after { opacity: 1; }
+.fx-result { position: relative; z-index: 3; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; padding: 30px 24px 22px; text-align: center; cursor: default; }
+.fx-halo { position: absolute; top: 4px; left: 50%; width: 170px; height: 150px; transform: translateX(-50%); opacity: 0; transition: opacity 0.8s ease;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 232, 170, 0.22) 0%, rgba(220, 190, 255, 0.07) 45%, transparent 72%); pointer-events: none; }
+.fx-result.silver .fx-halo { background: radial-gradient(circle at 50% 45%, rgba(226, 234, 252, 0.22) 0%, rgba(200, 196, 255, 0.07) 45%, transparent 72%); }
+.fx-rleaf { position: relative; height: 70px; width: auto; opacity: 0; transform: translateY(-8px); transition: opacity 0.7s ease 0.1s, transform 0.8s cubic-bezier(0.2, 0.7, 0.3, 1) 0.1s;
+  filter: drop-shadow(0 0 10px rgba(255, 226, 150, 0.32)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
+.fx-result.silver .fx-rleaf { filter: drop-shadow(0 0 10px rgba(214, 226, 250, 0.34)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
+.fx-div { display: flex; align-items: center; gap: 8px; margin: 16px 0 14px; opacity: 0; transition: opacity 0.6s ease 0.25s; }
+.fx-div span { display: block; width: 46px; height: 1px; background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.6)); }
+.fx-div span:last-child { background: linear-gradient(90deg, rgba(212, 175, 55, 0.6), transparent); }
+.fx-div i { display: block; width: 4px; height: 4px; transform: rotate(45deg); border: 1px solid rgba(226, 196, 120, 0.75); }
+.fx-fortune { margin: 0; color: #f6f0e6; font-family: "Noto Serif Thai", var(--font-display), serif; font-size: 0.95rem; font-weight: 400; line-height: 1.95; text-align: left; text-wrap: pretty;
+  opacity: 0; transform: translateY(6px); transition: opacity 0.7s ease 0.3s, transform 0.7s ease 0.3s; }
+.fx-actions { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; padding-top: 14px;
+  opacity: 0; transition: opacity 0.6s ease 0.55s; }
+.fx-again { font-family: "Noto Sans Thai", sans-serif; font-size: 0.88rem; line-height: 1.7; color: #f1e2b6; padding: 7px 30px; border-radius: 999px; border: 1px solid rgba(222, 190, 112, 0.55); cursor: pointer;
+  background: linear-gradient(180deg, rgba(212, 175, 55, 0.14) 0%, rgba(212, 175, 55, 0.05) 100%); box-shadow: inset 0 0 14px rgba(212, 175, 55, 0.08); -webkit-tap-highlight-color: transparent; }
+.fx-again:active { background: rgba(212, 175, 55, 0.2); }
+.fx-share { font-family: "Noto Sans Thai", sans-serif; font-size: 0.8rem; line-height: 1.7; color: #d9cba8; background: none; border: none; border-bottom: 1px solid rgba(212, 175, 55, 0.35); padding: 0 2px 1px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* staged reveal: halo + leaf bloom first, then divider, fortune and buttons */
+.fx-result.leaf-in .fx-halo { opacity: 1; }
+.fx-result.leaf-in .fx-rleaf { opacity: 1; transform: translateY(0); }
+.fx-result.text-in .fx-div, .fx-result.text-in .fx-actions { opacity: 1; }
+.fx-result.text-in .fx-fortune { opacity: 1; transform: translateY(0); }
+.fx-halo { transition: opacity 0.6s ease; }
+.fx-rleaf { transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.fx-div { transition: opacity 0.6s ease 0.05s; }
+.fx-fortune { transition: opacity 0.7s ease 0.12s, transform 0.7s ease 0.12s; }
+.fx-actions { transition: opacity 0.6s ease 0.35s; }
+
+/* reset: overlay fades out (~350ms) while willow unblurs (~450ms), no hard cut */
+.fx-result { transition: opacity 0.35s ease-out; }
+.fx-result.out { opacity: 0; pointer-events: none; }
+.bw-scene.fx-clearing .bw-img { transition: filter 0.45s ease-out, transform 0.45s ease-out; }
+.bw-scene.fx-clearing::after { transition: opacity 0.45s ease-out; }
+.bw-scene.fx-clearing .fx-motes { transition: opacity 0.45s ease-out; }
+
+.ss-cost { margin: 7px 0 -0.35rem; color: var(--muted); font-size: 0.78rem; line-height: 1.7; letter-spacing: 0.01em; opacity: 0.85; }
+.ss-note { margin: 0.8rem 0 0.2rem; color: var(--muted); font-size: 0.82rem; line-height: 1.7; }
+
+@media (max-height: 760px) {
+  .ss { padding-top: 0.9rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-moonglow, .fx-motes i, .fx-sway .bw-img { animation: none; }
+  .fx-ripple .r1, .fx-ripple .r2, .fx-ripple .core { animation-duration: 0.4s; }
+  .fx-leaf, .fx-trail, .fx-dust { display: none; }
+  .bw-img, .fx-halo, .fx-rleaf, .fx-div, .fx-fortune, .fx-actions { transition-duration: 0.3s; }
+}
