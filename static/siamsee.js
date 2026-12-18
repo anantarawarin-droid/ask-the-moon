@@ -1,4 +1,4 @@
-/* โพธิ์เงิน โพธิ์ทอง — tap the willow, the backend draws a fortune + gold/silver bodhi leaf. */
+/* เซียมซี — press and hold, release, a stick falls out; the backend draws a fortune. */
 (function () {
   "use strict";
 
@@ -113,143 +113,111 @@
     });
   }
 
-  // ---- step 2: ripple at the tap point ----
-  function ripple(x, y) {
-    var rip = document.createElement("div");
-    rip.className = "fx-ripple";
-    rip.style.left = x + "px";
-    rip.style.top = y + "px";
-    rip.innerHTML = '<span class="r1"></span><span class="r2"></span><span class="core"></span>';
-    layer.appendChild(rip);
-    scene.classList.remove("fx-sway");
-    void scene.offsetWidth;
-    scene.classList.add("fx-sway");
-    setTimeout(function () { rip.remove(); scene.classList.remove("fx-sway"); }, 1300);
+
+  // ---- เซียมซี: press and hold; sticks pop up one at a time; release drops the raised stick ----
+  var holdBtn = document.getElementById("ss-hold");
+  var cupWrap = document.getElementById("ss-cupwrap");
+  var sepSticks = Array.prototype.slice.call(document.querySelectorAll("#ss-cup .ss-stick.ss-sep"));
+  var holding = false;
+  var cycleTimer = null;
+  var cycleIdx = -1;
+  var raised = null;
+
+  var STICK_SVG = '<svg viewBox="0 0 16 120" aria-hidden="true"><defs>' +
+    '<linearGradient id="fsStick" x1="0" x2="1" y1="0" y2="0"><stop offset="0%" stop-color="#56070d"/><stop offset="26%" stop-color="#a3161f"/><stop offset="45%" stop-color="#cc2f36"/><stop offset="60%" stop-color="#a81720"/><stop offset="84%" stop-color="#7a0d15"/><stop offset="100%" stop-color="#440509"/></linearGradient>' +
+    '<linearGradient id="fsGold" x1="0" x2="1" y1="0" y2="0"><stop offset="0%" stop-color="#8a6a22"/><stop offset="40%" stop-color="#f4e0a0"/><stop offset="65%" stop-color="#d4af52"/><stop offset="100%" stop-color="#7a5a1a"/></linearGradient></defs>' +
+    '<rect x="3" y="3" width="10" height="114" rx="3" fill="url(#fsStick)"/><rect x="3" y="3" width="10" height="13" rx="3" fill="url(#fsGold)"/><rect x="3" y="13" width="10" height="3" fill="url(#fsGold)"/></svg>';
+
+  function clearFx() {
+    layer.querySelectorAll(".ss-fallen").forEach(function (el) { el.remove(); });
+    sepSticks.forEach(function (s) { s.classList.remove("up"); s.style.opacity = ""; });
+    raised = null;
   }
 
-  // ---- step 3: spark + leaf drifting down a smooth curve ----
-  function revealLeaf(leaf, x, y) {
-    var rect = scene.getBoundingClientRect();
-    var W = rect.width, H = rect.height;
-    var sx = Math.min(Math.max(x, W * 0.22), W * 0.78);
-    var sy = Math.min(Math.max(y, H * 0.18), H * 0.5);
-    var silver = leaf === "silver";
+  function stepCycle() {
+    if (raised) raised.classList.remove("up");
+    cycleIdx = (cycleIdx + 1) % sepSticks.length;
+    raised = sepSticks[cycleIdx];
+    raised.classList.add("up");
+  }
 
-    var spark = document.createElement("div");
-    spark.className = "fx-spark" + (silver ? " silver" : "");
-    spark.style.left = sx + "px";
-    spark.style.top = sy + "px";
-    layer.appendChild(spark);
+  function beginHold() {
+    if (state !== "idle" || holding) return;
+    holding = true;
+    holdBtn.classList.add("is-held");
+    scene.classList.add("is-shaking");
+    showNote("");
+    if (!sepSticks.length) return;
+    stepCycle();
+    if (!reduceMotion) cycleTimer = setInterval(stepCycle, 230);
+  }
 
+  // The raised stick jumps out of the cylinder, tumbles and lands in front of it.
+  function dropStick() {
+    var stick = raised;
+    if (cycleTimer) { clearInterval(cycleTimer); cycleTimer = null; }
+    scene.classList.remove("is-shaking");
+    var sr = scene.getBoundingClientRect();
+    var x0 = sr.width * 0.5, y0 = sr.height * 0.22;
+    if (stick) {
+      var br = stick.getBoundingClientRect();
+      x0 = br.left + br.width / 2 - sr.left;
+      y0 = br.top - sr.top;
+    }
+    var el = document.createElement("div");
+    el.className = "ss-fallen";
+    el.innerHTML = STICK_SVG;
+    layer.appendChild(el);
+    if (stick) stick.style.opacity = "0";
+    var dir = x0 > sr.width * 0.5 ? 1 : -1;
+    var landX = sr.width * 0.5 + dir * sr.width * 0.2;
+    var landY = sr.height * 0.62;
     if (reduceMotion) {
-      return wait(500).then(function () { spark.remove(); });
+      el.style.opacity = "1";
+      el.style.transform = "translate(" + landX + "px," + landY + "px) translate(-50%,-50%) rotate(" + (dir * 64) + "deg)";
+      return wait(250).then(function () { return el; });
     }
-
-    var ex = W * 0.5, ey = H * 0.66;
-    var dir = sx > W * 0.5 ? -1 : 1;
-    var bend = W * 0.07 * dir;
-    var c1x = sx + bend * 0.4, c1y = sy + (ey - sy) * 0.35;
-    var c2x = ex + bend, c2y = sy + (ey - sy) * 0.7;
-    function bez(t) {
-      var u = 1 - t;
-      return {
-        x: u*u*u*sx + 3*u*u*t*c1x + 3*u*t*t*c2x + t*t*t*ex,
-        y: u*u*u*sy + 3*u*u*t*c1y + 3*u*t*t*c2y + t*t*t*ey
-      };
-    }
-
-    var NS = "http://www.w3.org/2000/svg";
-    var svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("class", "fx-trail");
-    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-    svg.setAttribute("preserveAspectRatio", "none");
-    var gid = "fxTg" + Date.now();
-    var col = silver ? "#e6edfb" : "#f6e2a0";
-    var d = "M" + sx + " " + sy + " C" + c1x + " " + c1y + " " + c2x + " " + c2y + " " + ex + " " + ey;
-    svg.innerHTML = '<defs><linearGradient id="' + gid + '" x1="0" y1="' + sy + '" x2="0" y2="' + ey + '" gradientUnits="userSpaceOnUse">' +
-      '<stop offset="0" stop-color="' + col + '" stop-opacity="0"/><stop offset="0.5" stop-color="' + col + '" stop-opacity="0.7"/><stop offset="1" stop-color="' + col + '" stop-opacity="0.12"/></linearGradient></defs>' +
-      '<path d="' + d + '" fill="none" stroke="url(#' + gid + ')" stroke-width="1.1" stroke-linecap="round"/>';
-    layer.appendChild(svg);
-
-    var dust = document.createElement("div");
-    dust.className = "fx-dust" + (silver ? " silver" : "");
-    var dh = "";
-    for (var i = 1; i <= 11; i++) {
-      var t = i / 12, p = bez(t);
-      var off = ((i % 3) - 1) * 5;
-      var s = 1.4 + ((i * 7) % 5) * 0.25;
-      dh += '<i style="left:' + (p.x + off) + 'px;top:' + p.y + 'px;width:' + s + 'px;height:' + s + 'px;--o:' + (0.5 + ((i * 3) % 4) * 0.07) + ';--dl:' + (0.15 + t * 0.7) + 's"></i>';
-    }
-    dust.innerHTML = dh;
-    layer.appendChild(dust);
-
-    var img = document.createElement("img");
-    img.className = "fx-leaf" + (silver ? " silver" : "");
-    img.src = silver ? "/bodhi-silver.png" : "/bodhi-gold.png";
-    img.alt = "";
-    layer.appendChild(img);
-
     return new Promise(function (resolve) {
-      var DUR = 1200, DELAY = 220;
-      var start = null;
+      var DUR = 1050, start = null;
       function frame(now) {
         if (start === null) start = now;
-        var e = now - start - DELAY;
-        if (e < 0) { requestAnimationFrame(frame); return; }
-        svg.classList.add("on");
-        var t = Math.min(e / DUR, 1);
-        var te = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // ease in-out
-        var p = bez(te);
-        var rot = 18 * Math.sin(te * Math.PI * 1.15) - 6 * te + 4 * Math.sin(te * Math.PI * 3);
-        var sc = 0.7 + 0.3 * Math.min(te * 2.5, 1);
-        var op = Math.min(e / 260, 1);
-        img.style.opacity = String(op);
-        img.style.transform = "translate(" + p.x + "px," + p.y + "px) translate(-50%,-50%) rotate(" + rot.toFixed(2) + "deg) scale(" + sc.toFixed(3) + ")";
+        var t = Math.min((now - start) / DUR, 1);
+        var x, y, rot;
+        if (t < 0.42) {
+          // rise out of the mouth
+          var u = t / 0.42, e = 1 - Math.pow(1 - u, 2);
+          x = x0 + dir * 10 * e;
+          y = y0 - 70 * e;
+          rot = dir * 12 * e;
+        } else {
+          // tumble down and settle
+          var u = (t - 0.42) / 0.58, e = u * u;
+          x = x0 + dir * 10 + (landX - x0 - dir * 10) * u;
+          y = y0 - 70 + (landY - (y0 - 70)) * e - Math.sin(u * Math.PI) * 10;
+          rot = dir * (12 + 52 * u + Math.sin(u * Math.PI * 2) * 10 * (1 - u));
+        }
+        el.style.opacity = String(Math.min(t / 0.08, 1));
+        el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-50%) rotate(" + rot.toFixed(2) + "deg)";
         if (t < 1) requestAnimationFrame(frame);
-        else resolve({ img: img, svg: svg, dust: dust, spark: spark, x: ex, y: ey });
+        else resolve(el);
       }
       requestAnimationFrame(frame);
     });
   }
 
-  // ---- step 4: veil + fortune (single-leaf handoff) ----
-  function clearFx() {
-    layer.querySelectorAll(".fx-leaf, .fx-trail, .fx-dust, .fx-spark, .fx-ripple").forEach(function (el) { el.remove(); });
-  }
-
-  // Falling leaf dissolves into a soft glow; resolves only once it is fully gone and removed.
-  function dissolveLeaf(falling) {
-    if (!falling) return wait(reduceMotion ? 0 : 120);
-    var els = [falling.img, falling.svg, falling.dust, falling.spark].filter(Boolean);
-    var ms = reduceMotion ? 200 : 480;
-    els.forEach(function (el) {
-      el.style.transition = "opacity " + ms + "ms ease-out, filter " + ms + "ms ease-out";
-    });
-    if (falling.img) {
-      var silver = falling.img.classList.contains("silver");
-      falling.img.style.filter = silver
-        ? "drop-shadow(0 0 18px rgba(230, 238, 255, 0.95)) brightness(1.35) blur(2px)"
-        : "drop-shadow(0 0 18px rgba(255, 230, 160, 0.95)) brightness(1.35) blur(2px)";
-    }
-    els.forEach(function (el) { el.style.opacity = "0"; });
-    return wait(ms + 40).then(function () {
-      els.forEach(function (el) { el.remove(); });
-      clearFx();
-    });
-  }
-
-  function showResult(draw, falling) {
+  function showResult(draw, fallen) {
     current = draw;
-    var silver = draw.leaf === "silver";
-    resultLeaf.src = silver ? "/bodhi-silver.png" : "/bodhi-gold.png";
     fortuneEl.textContent = draw.fortune;
-    result.classList.toggle("silver", silver);
     result.classList.remove("show", "leaf-in", "text-in", "out");
     result.hidden = true;
-    // night veil dims/blurs in while the drifting leaf dissolves into glow
     scene.classList.add("fx-veil");
-    return dissolveLeaf(falling).then(function () {
-      // falling leaf is 100% gone: now bloom the result leaf in its halo
+    var ms = reduceMotion ? 200 : 480;
+    if (fallen) {
+      fallen.style.transition = "opacity " + ms + "ms ease-out";
+      fallen.style.opacity = "0";
+    }
+    return wait(ms + 40).then(function () {
+      if (fallen) fallen.remove();
       result.hidden = false;
       return new Promise(function (resolve) {
         requestAnimationFrame(function () {
@@ -259,7 +227,6 @@
     }).then(function () {
       return wait(reduceMotion ? 200 : 520);
     }).then(function () {
-      // then the gold divider, fortune text and buttons
       result.classList.add("text-in");
       renderHearts();
       return wait(reduceMotion ? 300 : 900);
@@ -270,58 +237,50 @@
     });
   }
 
-  function startDraw(x, y) {
+  function releaseHold() {
+    if (!holding) return;
+    holding = false;
+    holdBtn.classList.remove("is-held");
     if (state !== "idle") return;
     state = "busy";
     scene.classList.add("is-busy");
-    clearFx(); // never carry a leaf over from a previous draw
-    showNote("");
-    ripple(x, y);
-
+    holdBtn.hidden = true;
+    // the backend picks the fortune when released; how long it was held plays no part
     var drawP = drawFromServer();
-    var failed = false;
-    drawP.catch(function () { failed = true; });
-
-    wait(reduceMotion ? 250 : 450)
-      .then(function () { return drawP; })
-      .then(function (draw) {
-        return preload(draw.leaf === "silver" ? "/bodhi-silver.png" : "/bodhi-gold.png").then(function () { return draw; });
-      })
-      .then(function (draw) {
-        return Promise.resolve(revealLeaf(draw.leaf, x, y)).then(function (falling) {
-          return wait(reduceMotion ? 0 : 120).then(function () { return showResult(draw, falling); });
-        });
-      })
-      .catch(function (err) {
-        layer.innerHTML = "";
-        scene.classList.remove("is-busy", "fx-sway");
-        state = "idle";
-        if (err && err.status === 401 && err.code === "login_required") {
-          // same account login as paid readings (the home page opens its login)
-          window.location.href = "/?login=1";
-          return;
-        }
-        if (err && err.status === 402) {
-          // out of credits: the site's existing buy-credits section
-          billing.credits = 0;
-          billing.pendingDraw = false;
-          renderHearts();
-          window.location.href = "/#pricing";
-          return;
-        }
-        showNote("แสงจันทร์ยังไม่ตอบกลับ ลองแตะที่ต้นหลิวอีกครั้งนะ");
+    drawP.catch(function () {});
+    dropStick().then(function (fallen) {
+      return drawP.then(function (draw) {
+        return wait(reduceMotion ? 100 : 380).then(function () { return showResult(draw, fallen); });
       });
+    }).catch(function (err) {
+      layer.innerHTML = "";
+      clearFx();
+      scene.classList.remove("is-busy", "is-shaking", "fx-veil");
+      state = "idle";
+      holdBtn.hidden = false;
+      if (err && err.status === 401 && err.code === "login_required") {
+        window.location.href = "/?login=1";
+        return;
+      }
+      if (err && err.status === 402) {
+        billing.credits = 0;
+        billing.pendingDraw = false;
+        renderHearts();
+        window.location.href = "/#pricing";
+        return;
+      }
+      showNote("แสงจันทร์ยังไม่ตอบกลับ ลองกดค้างไว้อีกครั้งนะ");
+    });
   }
 
-  function resetToWillow() {
-    // mist clears: fortune overlay fades out while the willow unblurs/brightens at the same time
+  function resetToCylinder() {
     result.classList.add("out");
     scene.classList.add("fx-clearing");
     scene.classList.remove("fx-veil");
     var fade = reduceMotion ? 250 : 350;
     var clear = reduceMotion ? 300 : 450;
     return wait(fade).then(function () {
-      result.hidden = true; // only after the fade has finished
+      result.hidden = true;
       result.classList.remove("show", "leaf-in", "text-in", "out");
       fortuneEl.textContent = "";
       current = null;
@@ -331,30 +290,31 @@
       scene.classList.remove("fx-clearing", "is-result");
       state = "idle";
       finishedPair = false;
+      holdBtn.hidden = false;
       renderHearts();
     });
   }
 
-  function pointFromEvent(ev) {
-    var rect = scene.getBoundingClientRect();
-    var x = (typeof ev.clientX === "number" && (ev.clientX || ev.clientY)) ? ev.clientX - rect.left : rect.width * 0.42;
-    var y = (typeof ev.clientX === "number" && (ev.clientX || ev.clientY)) ? ev.clientY - rect.top : rect.height * 0.36;
-    return { x: x, y: y };
-  }
-
-  scene.addEventListener("click", function (ev) {
-    if (state !== "idle") return;
-    var p = pointFromEvent(ev);
-    startDraw(p.x, p.y);
-  });
-  scene.addEventListener("keydown", function (ev) {
-    if (ev.key !== "Enter" && ev.key !== " ") return;
-    if (ev.target !== scene) return;
+  holdBtn.addEventListener("pointerdown", function (ev) {
+    if (ev.button !== undefined && ev.button !== 0) return;
     ev.preventDefault();
-    if (state !== "idle") return;
-    var rect = scene.getBoundingClientRect();
-    startDraw(rect.width * 0.42, rect.height * 0.36);
+    try { holdBtn.setPointerCapture(ev.pointerId); } catch (e) {}
+    beginHold();
   });
+  holdBtn.addEventListener("pointerup", function (ev) { ev.preventDefault(); releaseHold(); });
+  holdBtn.addEventListener("pointercancel", function () { releaseHold(); });
+  holdBtn.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+  holdBtn.addEventListener("keydown", function (ev) {
+    if (ev.key !== " " && ev.key !== "Enter") return;
+    ev.preventDefault();
+    if (!ev.repeat) beginHold();
+  });
+  holdBtn.addEventListener("keyup", function (ev) {
+    if (ev.key !== " " && ev.key !== "Enter") return;
+    ev.preventDefault();
+    releaseHold();
+  });
+  holdBtn.addEventListener("click", function (ev) { ev.preventDefault(); });
 
   loadState();
   window.addEventListener("pageshow", function (ev) { if (ev.persisted) loadState(); });
@@ -363,7 +323,7 @@
     ev.stopPropagation();
     if (state !== "result") return;
     state = "busy";
-    resetToWillow();
+    resetToCylinder();
   });
 
   // ---- share as image: clean canvas card in the site's dark-luxury look ----
@@ -414,7 +374,6 @@
     var c = document.createElement("canvas");
     c.width = W; c.height = H;
     var ctx = c.getContext("2d");
-    var silver = draw.leaf === "silver";
     var fontsReady = (document.fonts && document.fonts.load)
       ? Promise.all([
           document.fonts.load('600 64px "Noto Serif Thai"'),
@@ -422,8 +381,7 @@
           document.fonts.load('500 30px "Noto Serif Thai"')
         ]).catch(function () {})
       : Promise.resolve();
-    return Promise.all([fontsReady, loadImg(silver ? "/bodhi-silver.png" : "/bodhi-gold.png"), loadImg("/willow-night.jpg")]).then(function (r) {
-      var leaf = r[1], willow = r[2];
+    return fontsReady.then(function () {
       // background
       var bg = ctx.createLinearGradient(0, 0, 0, H);
       bg.addColorStop(0, "#1b0f33");
@@ -431,15 +389,14 @@
       bg.addColorStop(1, "#0a0614");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
-      // faint willow, veiled
-      ctx.save();
-      ctx.globalAlpha = 0.16;
-      var s = Math.max(W / willow.width, H / willow.height);
-      ctx.drawImage(willow, (W - willow.width * s) / 2, (H - willow.height * s) / 2, willow.width * s, willow.height * s);
-      ctx.restore();
+      var glow = ctx.createRadialGradient(W / 2, H * 0.36, 60, W / 2, H * 0.42, H * 0.6);
+      glow.addColorStop(0, "rgba(120, 86, 190, 0.16)");
+      glow.addColorStop(1, "rgba(120, 86, 190, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
       var veil = ctx.createRadialGradient(W / 2, H * 0.4, 80, W / 2, H * 0.45, H * 0.75);
-      veil.addColorStop(0, "rgba(18, 10, 36, 0.35)");
-      veil.addColorStop(1, "rgba(8, 4, 18, 0.85)");
+      veil.addColorStop(0, "rgba(18, 10, 36, 0.2)");
+      veil.addColorStop(1, "rgba(8, 4, 18, 0.7)");
       ctx.fillStyle = veil;
       ctx.fillRect(0, 0, W, H);
       // thin gold frame
@@ -459,28 +416,35 @@
       tg.addColorStop(0, "#fff6d6"); tg.addColorStop(0.6, "#d4af37"); tg.addColorStop(1, "#a8842c");
       ctx.fillStyle = tg;
       ctx.font = '600 62px "Noto Serif Thai", serif';
-      ctx.fillText("โพธิ์เงิน โพธิ์ทอง", W / 2, 168);
+      ctx.fillText("เซียมซี", W / 2, 168);
 
-      // halo + leaf
-      var leafH = 250, leafW = leaf.width * (leafH / leaf.height);
-      var leafTop = 226;
-      var halo = ctx.createRadialGradient(W / 2, leafTop + leafH * 0.45, 10, W / 2, leafTop + leafH * 0.45, 230);
-      if (silver) {
-        halo.addColorStop(0, "rgba(226, 234, 252, 0.26)"); halo.addColorStop(0.5, "rgba(200, 196, 255, 0.07)");
-      } else {
-        halo.addColorStop(0, "rgba(255, 232, 170, 0.26)"); halo.addColorStop(0.5, "rgba(220, 190, 255, 0.07)");
-      }
+      // halo + one plain stick (no number)
+      var stH = 250, stW = 24;
+      var stTop = 226;
+      var halo = ctx.createRadialGradient(W / 2, stTop + stH * 0.45, 10, W / 2, stTop + stH * 0.45, 230);
+      halo.addColorStop(0, "rgba(255, 232, 170, 0.22)"); halo.addColorStop(0.5, "rgba(220, 190, 255, 0.07)");
       halo.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = halo;
-      ctx.fillRect(W / 2 - 260, leafTop - 80, 520, 420);
+      ctx.fillRect(W / 2 - 260, stTop - 80, 520, 420);
       ctx.save();
-      ctx.shadowColor = silver ? "rgba(214, 226, 250, 0.35)" : "rgba(255, 226, 150, 0.35)";
-      ctx.shadowBlur = 28;
-      ctx.drawImage(leaf, W / 2 - leafW / 2, leafTop, leafW, leafH);
+      ctx.shadowColor = "rgba(255, 226, 150, 0.3)";
+      ctx.shadowBlur = 26;
+      var sg = ctx.createLinearGradient(W / 2 - stW / 2, 0, W / 2 + stW / 2, 0);
+      sg.addColorStop(0, "#56070d"); sg.addColorStop(0.26, "#a3161f"); sg.addColorStop(0.45, "#cc2f36");
+      sg.addColorStop(0.6, "#a81720"); sg.addColorStop(0.84, "#7a0d15"); sg.addColorStop(1, "#440509");
+      ctx.fillStyle = sg;
+      roundRect(ctx, W / 2 - stW / 2, stTop, stW, stH, 7);
+      ctx.fill();
       ctx.restore();
+      var gg = ctx.createLinearGradient(W / 2 - stW / 2, 0, W / 2 + stW / 2, 0);
+      gg.addColorStop(0, "#8a6a22"); gg.addColorStop(0.4, "#f4e0a0"); gg.addColorStop(0.65, "#d4af52"); gg.addColorStop(1, "#7a5a1a");
+      ctx.fillStyle = gg;
+      roundRect(ctx, W / 2 - stW / 2, stTop, stW, 34, 7);
+      ctx.fill();
+      ctx.fillRect(W / 2 - stW / 2, stTop + 26, stW, 8);
 
       // divider
-      var dy = leafTop + leafH + 62;
+      var dy = stTop + stH + 62;
       var dl = ctx.createLinearGradient(W / 2 - 170, 0, W / 2 - 22, 0);
       dl.addColorStop(0, "rgba(212,175,55,0)"); dl.addColorStop(1, "rgba(212,175,55,0.65)");
       ctx.strokeStyle = dl; ctx.lineWidth = 2;
@@ -510,7 +474,6 @@
       var blockH = lines.length * lh;
       var y0 = top + Math.max(0, (bottom - top - blockH) / 2) + size * 1.25;
       lines.forEach(function (ln, i) {
-        // centre each line for a calm card look
         var w = ctx.measureText(ln).width;
         ctx.fillText(ln, (W - w) / 2, y0 + i * lh);
       });
@@ -544,14 +507,14 @@
     renderCard(draw).then(function (blob) {
       if (!blob) throw new Error("no blob");
       var file = null;
-      try { file = new File([blob], "pho-ngern-pho-thong.png", { type: "image/png" }); } catch (e) { file = null; }
+      try { file = new File([blob], "siamsee.png", { type: "image/png" }); } catch (e) { file = null; }
       if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
         return navigator.share({ files: [file] }).catch(function (err) {
           if (err && err.name === "AbortError") return;
-          downloadBlob(blob, "pho-ngern-pho-thong.png");
+          downloadBlob(blob, "siamsee.png");
         });
       }
-      downloadBlob(blob, "pho-ngern-pho-thong.png");
+      downloadBlob(blob, "siamsee.png");
     }).catch(function () {
       showNote("สร้างภาพไม่สำเร็จ ลองอีกครั้งนะ");
     }).then(function () { shareBtn.disabled = false; });

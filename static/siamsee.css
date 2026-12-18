@@ -1,4 +1,4 @@
-/* ---- โพธิ์เงิน โพธิ์ทอง (/siamsee) ---- */
+/* ---- เซียมซี (/siamsee) ---- */
 [hidden] { display: none !important; }
 .siamsee-page { min-height: 100vh; min-height: 100dvh; overflow-x: hidden; }
 .ss {
@@ -176,3 +176,40 @@
   .fx-leaf, .fx-trail, .fx-dust { display: none; }
   .bw-img, .fx-halo, .fx-rleaf, .fx-div, .fx-fortune, .fx-actions { transition-duration: 0.3s; }
 }
+
+/* ---- เซียมซี: cylinder + press-and-hold ---- */
+.siamsee-page .ss-lede { display: none; }
+.ss-cyl .bw-scene { cursor: default; aspect-ratio: auto; box-shadow: none; display: flex; flex-direction: column; align-items: center; margin-top: 0.4rem; }
+.ss-cyl .bw-scene::after { display: none; }
+.ss-cupwrap { position: relative; width: min(270px, 74vw); margin: 0 auto; transition: opacity 0.6s ease, filter 0.6s ease; }
+.ss-cup { position: relative; display: block; width: 100%; height: auto; overflow: visible; }
+.ss-stick.ss-sep { transition: translate 0.2s cubic-bezier(0.2, 0.8, 0.3, 1), filter 0.2s ease; }
+.ss-stick.ss-sep.up { translate: 0 -30px; filter: drop-shadow(0 0 3px rgba(255, 214, 140, 0.55)); }
+.ss-stage.is-shaking .ss-cupwrap { animation: ssShake 0.42s ease-in-out infinite; }
+@keyframes ssShake { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-1.1deg) translateX(-1px); } 75% { transform: rotate(1.1deg) translateX(1px); } }
+.ss-cupwrap { transform-origin: 50% 92%; }
+
+.ss-hold {
+  width: auto; min-width: 15rem; margin: 0.2rem auto 0; padding: 0.85rem 1.6rem; line-height: 1.5;
+  font-family: "Noto Sans Thai", sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.4s ease;
+}
+.ss-hold.is-held { transform: translateY(1px) scale(0.985); box-shadow: 0 4px 16px rgba(212, 175, 55, 0.35), inset 0 2px 6px rgba(80, 50, 0, 0.35); }
+.ss-hold[hidden] { display: none !important; }
+
+/* fallen stick */
+.ss-fallen { position: absolute; left: 0; top: 0; width: 13px; height: 118px; pointer-events: none; opacity: 0; will-change: transform, opacity;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 6px rgba(255, 214, 140, 0.25)); }
+.ss-fallen svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* result: cylinder recedes, stick + fortune */
+.ss-cyl .fx-result { position: absolute; inset: 0; min-height: 100%; padding: 18px 20px 18px; }
+.ss-cyl .bw-scene.is-result, .ss-cyl .bw-scene.fx-veil { min-height: 470px; }
+.fx-rstick { position: relative; height: 84px; width: auto; opacity: 0; transform: translateY(-8px); transition: opacity 0.7s ease 0.1s, transform 0.8s cubic-bezier(0.2, 0.7, 0.3, 1) 0.1s;
+  filter: drop-shadow(0 0 10px rgba(255, 226, 150, 0.28)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
+.fx-result.leaf-in .fx-rstick { opacity: 1; transform: translateY(0); }
+.ss-cyl .fx-veil .ss-cupwrap { opacity: 0.16; filter: blur(6px) brightness(0.5); }
+.ss-cyl .bw-scene.fx-clearing .ss-cupwrap { transition: opacity 0.45s ease-out, filter 0.45s ease-out; }
+
+.ss-cup, .ss-cupwrap, .ss-cyl .fx-layer, .ss-cyl .fx-motes { pointer-events: none; }
