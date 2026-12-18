@@ -12,6 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Noto+Serif+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/siamsee.css" />
+  <link rel="preload" href="/bodhi-gold.png" as="image" />
+  <link rel="preload" href="/bodhi-silver.png" as="image" />
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
@@ -50,30 +52,35 @@
   <main class="ss ss-tree">
     <section class="panel ss-panel" aria-labelledby="ss-title">
       <h1 class="ss-title" id="ss-title">เซียมซีจันทร์</h1>
-      <p class="ss-lede">แตะที่ต้นหลิว</p>
+      <p class="ss-lede" id="ss-lede">แตะที่ต้นหลิว</p>
+      <div class="ss-hearts" id="ss-hearts" role="img" aria-label="สิทธิ์เสี่ยงทาย 2 ครั้ง">
+        <svg viewBox="0 0 24 22" class="ss-heart lit" aria-hidden="true"><defs><linearGradient id="ssHg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3cf"/><stop offset="0.55" stop-color="#e2c27a"/><stop offset="1" stop-color="#a9853a"/></linearGradient></defs><path d="M12 20.2 C10.6 18.9 2.2 13.4 2.2 7.9 C2.2 4.8 4.5 2.6 7.2 2.6 C9.2 2.6 10.9 3.7 12 5.4 C13.1 3.7 14.8 2.6 16.8 2.6 C19.5 2.6 21.8 4.8 21.8 7.9 C21.8 13.4 13.4 18.9 12 20.2 Z"/></svg>
+        <svg viewBox="0 0 24 22" class="ss-heart lit" aria-hidden="true"><path d="M12 20.2 C10.6 18.9 2.2 13.4 2.2 7.9 C2.2 4.8 4.5 2.6 7.2 2.6 C9.2 2.6 10.9 3.7 12 5.4 C13.1 3.7 14.8 2.6 16.8 2.6 C19.5 2.6 21.8 4.8 21.8 7.9 C21.8 13.4 13.4 18.9 12 20.2 Z"/></svg>
+      </div>
 
-      <div class="bw-scene" id="bw-scene">
+      <div class="bw-scene" id="bw-scene" role="button" tabindex="0" aria-label="แตะที่ต้นหลิว">
         <picture>
           <source srcset="/willow-night.webp" type="image/webp" />
-          <img class="bw-img" src="/willow-night.jpg" alt="" width="864" height="1152" />
+          <img class="bw-img" src="/willow-night.jpg" alt="" width="864" height="1152" draggable="false" />
         </picture>
+        <div class="fx-moonglow" aria-hidden="true"></div>
+        <div class="fx-motes" aria-hidden="true" id="fx-motes"></div>
+        <div class="fx-layer" id="fx-layer" aria-hidden="true"></div>
+
+        <div class="fx-result" id="ss-result" hidden aria-live="polite">
+          <div class="fx-halo" aria-hidden="true"></div>
+          <img class="fx-rleaf" id="ss-result-leaf" src="/bodhi-gold.png" alt="" width="366" height="720" />
+          <div class="fx-div" aria-hidden="true"><span></span><i></i><span></span></div>
+          <p class="fx-fortune" id="ss-fortune"></p>
+          <div class="fx-actions" id="ss-actions">
+            <button type="button" class="fx-again" id="ss-again">เสี่ยงทายอีกครั้ง</button>
+            <button type="button" class="fx-share" id="ss-share">แชร์เป็นภาพ</button>
+          </div>
+        </div>
       </div>
-      <div class="ss-result" id="ss-result" hidden>
-        <img class="ss-result-leaf" id="ss-result-leaf" src="/bodhi-gold.png" alt="" width="142" height="360" />
-        <p class="ss-fortune">เรื่องที่นึกว่าจบไปแล้ว จริง ๆ แค่เงียบไปเฉย ๆ ช่วงนี้มันจะวนกลับมาให้เห็นหน้าอีกรอบ ไม่ใช่เรื่องร้ายอะไร แค่เป็นผลของสิ่งที่เคยทำค้างไว้แล้วถึงเวลาต้องเก็บกวาด ถ้าตอนนั้นวางไว้ดี คราวนี้จะกลายเป็นโชคช่วย แต่ถ้าตอนนั้นเลือกหนี รอบนี้คงเลี่ยงไม่พ้นต้องหันมาคุยให้จบ</p>
-      </div>
+      <p class="ss-note" id="ss-note" role="status" hidden></p>
     </section>
   </main>
-  <script>
-    (function () {
-      var q = new URLSearchParams(location.search);
-      if (q.get("mock") !== "result") return;
-      document.getElementById("ss-result").hidden = false;
-      document.querySelector(".ss-lede").hidden = true;
-      document.getElementById("bw-scene").hidden = true;
-      if (q.get("leaf") === "silver") document.getElementById("ss-result-leaf").src = "/bodhi-silver.png";
-      document.querySelector(".ss-tree").classList.add("is-result");
-    })();
-  </script>
+  <script src="/siamsee.js" defer></script>
 </body>
 </html>

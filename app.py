@@ -40,6 +40,7 @@ import accounts
 import birthprofile
 import google_auth
 import feedback as moon_feedback
+import siamsee
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
@@ -2058,6 +2059,10 @@ class Handler(SimpleHTTPRequestHandler):
                 result = SERVICE.delete_feedback(fb_del.group(1))
                 self._send(200, {"ok": True, **result})
             self._handle(run)
+            return
+        if route == "/api/siamsee/draw":
+            # Random fortune + leaf. Credits are not deducted here yet (later step).
+            self._handle(lambda: self._send(200, {"ok": True, **siamsee.draw()}))
             return
         match = ORDER_PATH.match(route)
         if match:
