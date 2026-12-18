@@ -1,4 +1,4 @@
-"""โพธิ์เงิน โพธิ์ทอง: 33 verbatim fortunes and the uniform random draw endpoint."""
+"""โพธิ์เงิน โพธิ์ทอง: 53 verbatim fortunes and the uniform random draw endpoint."""
 
 import json
 import sys
@@ -16,14 +16,14 @@ import app  # noqa: E402
 import siamsee  # noqa: E402
 from siamsee_fortunes import FORTUNES  # noqa: E402
 
-# The owner's 33 fortunes, verbatim (one per paragraph, blank line between).
+# The owner's 53 fortunes, verbatim (one per paragraph, blank line between).
 SOURCE = Path("/workspace/siamsee-concept/fortunes.txt")
 
 
 class FortunesVerbatim(unittest.TestCase):
     def test_thirty_three_unique(self):
-        self.assertEqual(len(FORTUNES), 33)
-        self.assertEqual(len(set(FORTUNES)), 33)
+        self.assertEqual(len(FORTUNES), 53)
+        self.assertEqual(len(set(FORTUNES)), 53)
         for f in FORTUNES:
             self.assertEqual(f, f.strip())
             self.assertNotIn("\n", f)
@@ -90,8 +90,8 @@ class DrawEndpoint(unittest.TestCase):
             fortunes[d["fortune"]] += 1
             leaves[d["leaf"]] += 1
         self.assertEqual(set(fortunes), set(FORTUNES))
-        # uniform: each fortune ~1/33; loose bounds catch gross bias only
-        expected = 6000 / 33
+        # uniform: each fortune ~1/53; loose bounds catch gross bias only
+        expected = 6000 / 53
         for f, n in fortunes.items():
             self.assertTrue(expected * 0.6 < n < expected * 1.4, (n, expected))
         self.assertTrue(2400 < leaves["gold"] < 3600, leaves)
