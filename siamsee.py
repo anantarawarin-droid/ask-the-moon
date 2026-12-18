@@ -1,4 +1,4 @@
-"""เซียมซีจันทร์ — random fortune draw.
+"""โพธิ์เงิน โพธิ์ทอง — random fortune draw.
 
 Each draw picks one of the 33 verbatim fortunes and a leaf colour (gold or
 silver), both uniformly at random with secrets.SystemRandom. No credits are

@@ -1,4 +1,4 @@
-/* เซียมซีจันทร์ — tap the willow, the backend draws a fortune + gold/silver bodhi leaf. */
+/* โพธิ์เงิน โพธิ์ทอง — tap the willow, the backend draws a fortune + gold/silver bodhi leaf. */
 (function () {
   "use strict";
 
@@ -459,7 +459,7 @@
       tg.addColorStop(0, "#fff6d6"); tg.addColorStop(0.6, "#d4af37"); tg.addColorStop(1, "#a8842c");
       ctx.fillStyle = tg;
       ctx.font = '600 62px "Noto Serif Thai", serif';
-      ctx.fillText("เซียมซีจันทร์", W / 2, 168);
+      ctx.fillText("โพธิ์เงิน โพธิ์ทอง", W / 2, 168);
 
       // halo + leaf
       var leafH = 250, leafW = leaf.width * (leafH / leaf.height);
@@ -544,14 +544,14 @@
     renderCard(draw).then(function (blob) {
       if (!blob) throw new Error("no blob");
       var file = null;
-      try { file = new File([blob], "siamsee-chan.png", { type: "image/png" }); } catch (e) { file = null; }
+      try { file = new File([blob], "pho-ngern-pho-thong.png", { type: "image/png" }); } catch (e) { file = null; }
       if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
         return navigator.share({ files: [file] }).catch(function (err) {
           if (err && err.name === "AbortError") return;
-          downloadBlob(blob, "siamsee-chan.png");
+          downloadBlob(blob, "pho-ngern-pho-thong.png");
         });
       }
-      downloadBlob(blob, "siamsee-chan.png");
+      downloadBlob(blob, "pho-ngern-pho-thong.png");
     }).catch(function () {
       showNote("สร้างภาพไม่สำเร็จ ลองอีกครั้งนะ");
     }).then(function () { shareBtn.disabled = false; });

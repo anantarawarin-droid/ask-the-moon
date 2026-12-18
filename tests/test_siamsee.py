@@ -1,4 +1,4 @@
-"""เซียมซีจันทร์: 33 verbatim fortunes and the uniform random draw endpoint."""
+"""โพธิ์เงิน โพธิ์ทอง: 33 verbatim fortunes and the uniform random draw endpoint."""
 
 import json
 import sys

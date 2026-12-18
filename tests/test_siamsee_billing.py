@@ -1,4 +1,4 @@
-"""เซียมซีจันทร์ billing: 1 credit = 2 draws, the unused 2nd draw kept server-side."""
+"""โพธิ์เงิน โพธิ์ทอง billing: 1 credit = 2 draws, the unused 2nd draw kept server-side."""
 
 import http.cookiejar
 import json
