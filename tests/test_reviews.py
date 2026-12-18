@@ -32,7 +32,9 @@ class ReviewRulesOnThePage(unittest.TestCase):
         self.assertIn('id="review-open"', HTML)
         self.assertIn('id="review-modal"', HTML)
         hero_links = HTML[HTML.index('class="hero-links"'):HTML.index("</p>", HTML.index('class="hero-links"'))]
-        self.assertIn('id="review-open"', hero_links)
+        self.assertNotIn('id="review-open"', hero_links)  # moved to the footer
+        footer = HTML[HTML.index("<footer>"):HTML.index("</footer>")]
+        self.assertIn('id="review-open"', footer)
         pricing = HTML[HTML.index('id="pricing"'):HTML.index('id="faq"')]
         self.assertNotIn("review-open", pricing)
         self.assertNotIn("review-entry", HTML)
