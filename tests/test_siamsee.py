@@ -46,9 +46,27 @@ class DrawEndpoint(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.shutdown()
 
-    def draw(self):
-        req = urllib.request.Request(self.base + "/api/siamsee/draw", data=b"{}", method="POST",
+    cookie = None
+
+    def login(self):
+        import accounts
+        for lim in (accounts.SIGNUP_BY_IP, accounts.SIGNUP_GLOBAL):
+            lim._hits.clear()
+        if DrawEndpoint.cookie:
+            return
+        req = urllib.request.Request(self.base + "/api/auth/signup", method="POST",
+                                     data=json.dumps({"username": "siam_draw_shape", "password": "moonlight-88"}).encode(),
                                      headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=5) as res:
+            DrawEndpoint.cookie = res.headers.get("Set-Cookie").split(";", 1)[0]
+        uid = app.SERVICE.session_user(accounts.token_hash(DrawEndpoint.cookie.split("=", 1)[1]))["id"]
+        with app.SERVICE.store.transaction() as data:
+            app.SERVICE._visitor(data, uid)["credits"] = 10 ** 6
+
+    def draw(self):
+        self.login()
+        req = urllib.request.Request(self.base + "/api/siamsee/draw", data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json", "Cookie": DrawEndpoint.cookie})
         with urllib.request.urlopen(req, timeout=5) as res:
             self.assertEqual(res.status, 200)
             self.assertEqual(res.headers.get("Cache-Control"), "no-store")
@@ -59,7 +77,7 @@ class DrawEndpoint(unittest.TestCase):
         self.assertTrue(d["ok"])
         self.assertIn(d["fortune"], FORTUNES)
         self.assertIn(d["leaf"], ("gold", "silver"))
-        self.assertEqual(set(d) - {"ok"}, {"fortune", "leaf"})
+        self.assertEqual(set(d) - {"ok"}, {"fortune", "leaf", "credits", "pendingDraw", "drawsLeft", "nextDrawCost", "charged"})
 
     def test_get_not_allowed_as_draw(self):
         with self.assertRaises(urllib.error.HTTPError):

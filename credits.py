@@ -352,6 +352,7 @@ class JsonStore:
         data.setdefault("checkins", {})
         data.setdefault("streakGrants", {})
         data.setdefault("reviews", {})
+        data.setdefault("siamseePending", {})
         return data
 
     def _save(self) -> None:
@@ -429,6 +430,29 @@ class CreditService:
                 raise PaymentError(f"This reading needs {cost} question credits.", status=402,
                                    code="not_enough_credits")
             raise PaymentError("No question credits left.", status=402, code="no_credits")
+
+    # -- siamsee: 1 credit = 2 draws; the unused 2nd draw is kept server-side ------
+    def siamsee_state(self, owner: str) -> dict[str, Any]:
+        with self.store.read() as data:
+            wallet = _wallet_id(data, owner)
+            v = data["visitors"].get(wallet) or {"credits": 0}
+            return {"credits": int(v["credits"]), "pendingDraw": wallet in data["siamseePending"]}
+
+    def siamsee_take_draw(self, owner: str) -> dict[str, Any]:
+        """Use the pending 2nd draw if there is one; otherwise take exactly 1 credit and
+        grant the 2nd draw. Raises 402 (nothing changes) when there is no credit."""
+        with self.store.transaction() as data:
+            wallet = _wallet_id(data, owner)
+            v = self._visitor(data, wallet)
+            pending = data["siamseePending"]
+            if wallet in pending:
+                del pending[wallet]
+                return {"charged": False, "credits": int(v["credits"]), "pendingDraw": False}
+            if int(v["credits"]) < 1:
+                raise PaymentError("No question credits left.", status=402, code="no_credits")
+            v["credits"] = int(v["credits"]) - 1
+            pending[wallet] = _now()
+            return {"charged": True, "credits": int(v["credits"]), "pendingDraw": True}
 
     def release_reading(self, visitor_id: str, kind: str, cost: int = 1) -> None:
         """Give back a reservation when the reading failed or was not AI-written."""
@@ -1332,6 +1356,10 @@ CREATE TABLE IF NOT EXISTS moon_reviews (
 CREATE INDEX IF NOT EXISTS moon_reviews_status_idx ON moon_reviews (status, created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS moon_reviews_one_live
     ON moon_reviews (user_id) WHERE status IN ('pending', 'approved');
+CREATE TABLE IF NOT EXISTS moon_siamsee_pending (
+    owner       TEXT PRIMARY KEY,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
 
 
@@ -1542,6 +1570,41 @@ class PostgresCreditService:
         if kind is None:
             raise PaymentError("No question credits left.", status=402, code="no_credits")
         return kind
+
+    # -- siamsee: 1 credit = 2 draws; the unused 2nd draw is kept server-side ------
+    def siamsee_state(self, owner: str) -> dict[str, Any]:
+        def fn(cur):
+            cur.execute("SELECT credits FROM moon_visitors WHERE id = %s", (owner,))
+            row = cur.fetchone()
+            cur.execute("SELECT 1 FROM moon_siamsee_pending WHERE owner = %s", (owner,))
+            return {"credits": int(row[0]) if row else 0, "pendingDraw": cur.fetchone() is not None}
+        return self._run(fn)
+
+    def siamsee_take_draw(self, owner: str) -> dict[str, Any]:
+        """Use the pending 2nd draw if there is one; otherwise take exactly 1 credit and
+        grant the 2nd draw. Raises 402 (nothing changes) when there is no credit.
+        A per-owner advisory lock serializes concurrent draws (double taps, several tabs),
+        so one credit can never pay for more than 2 draws and the balance never goes negative."""
+        def fn(cur):
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("moon-siamsee:" + owner,))
+            cur.execute("DELETE FROM moon_siamsee_pending WHERE owner = %s RETURNING owner", (owner,))
+            if cur.fetchone():
+                cur.execute("SELECT credits FROM moon_visitors WHERE id = %s", (owner,))
+                row = cur.fetchone()
+                return {"charged": False, "credits": int(row[0]) if row else 0, "pendingDraw": False}
+            cur.execute(
+                "UPDATE moon_visitors SET credits = credits - 1 WHERE id = %s AND credits >= 1 RETURNING credits",
+                (owner,),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            cur.execute("INSERT INTO moon_siamsee_pending (owner) VALUES (%s)", (owner,))
+            return {"charged": True, "credits": int(row[0]), "pendingDraw": True}
+        result = self._run(fn)
+        if result is None:
+            raise PaymentError("No question credits left.", status=402, code="no_credits")
+        return result
 
     def release_reading(self, visitor_id: str, kind: str, cost: int = 1) -> None:
         def fn(cur):

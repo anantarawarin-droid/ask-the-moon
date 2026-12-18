@@ -17,6 +17,9 @@
 
   var state = "idle"; // idle | busy | result
   var left = TOTAL;
+  // billing state from the server (1 credit = 2 draws; the 2nd draw is kept server-side)
+  var billing = { loaded: false, loggedIn: false, credits: 0, pendingDraw: false };
+  var finishedPair = false; // right after the free 2nd draw: show 0 hearts until back at the willow
   var current = null; // { fortune, leaf }
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -30,12 +33,42 @@
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   function renderHearts() {
+    // On the willow with no paid draw waiting, the next tap starts a new credit: show the 2 draws it gives.
+    var shown = left;
+    if (state !== "result" && !finishedPair && billing.loaded && !billing.pendingDraw) shown = TOTAL;
+    if (state !== "result" && billing.pendingDraw) shown = 1;
     hearts.forEach(function (h, i) {
-      var lit = i < left;
+      var lit = i < shown;
       h.classList.toggle("lit", lit);
       h.classList.toggle("dark", !lit);
     });
-    heartsBox.setAttribute("aria-label", "สิทธิ์เสี่ยงทาย " + left + " ครั้ง");
+    heartsBox.setAttribute("aria-label", "สิทธิ์เสี่ยงทาย " + shown + " ครั้ง");
+    renderCost();
+  }
+
+  function renderCost() {
+    // Quiet line under the hearts, only on the willow when the next tap costs a credit.
+    var cost = document.getElementById("ss-cost");
+    if (!cost) return;
+    var idleWillow = state === "idle";
+    if (!idleWillow || !billing.loaded) { cost.hidden = true; return; }
+    if (billing.pendingDraw) { cost.hidden = true; return; }
+    if (!billing.loggedIn) cost.textContent = "เข้าสู่ระบบเพื่อเสี่ยงทาย · 1 เครดิต = 2 ครั้ง";
+    else if (billing.credits < 1) cost.textContent = "เครดิตของคุณหมดแล้ว · เติมเครดิตเพื่อเสี่ยงทายต่อ";
+    else cost.textContent = "เสี่ยงทาย 2 ครั้ง ใช้ 1 เครดิต";
+    cost.hidden = false;
+  }
+
+  function loadState() {
+    return fetch("/api/siamsee/state", { cache: "no-store", credentials: "same-origin" })
+      .then(function (res) { return res.json(); })
+      .then(function (d) {
+        if (d && d.ok) {
+          billing = { loaded: true, loggedIn: !!d.loggedIn, credits: Number(d.credits) || 0, pendingDraw: !!d.pendingDraw };
+        }
+        renderHearts();
+      })
+      .catch(function () { billing.loaded = true; renderHearts(); });
   }
 
   function showNote(text) {
@@ -43,14 +76,31 @@
     note.hidden = !text;
   }
 
+  function drawError(status, data) {
+    var err = new Error("draw failed " + status);
+    err.status = status;
+    err.code = data && data.code;
+    return err;
+  }
+
   function drawFromServer() {
-    return fetch("/api/siamsee/draw", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", cache: "no-store" })
+    return fetch("/api/siamsee/draw", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", cache: "no-store", credentials: "same-origin" })
       .then(function (res) {
-        if (!res.ok) throw new Error("draw failed " + res.status);
-        return res.json();
+        return res.json().catch(function () { return null; }).then(function (data) {
+          if (!res.ok) throw drawError(res.status, data);
+          return data;
+        });
       })
       .then(function (data) {
         if (!data || typeof data.fortune !== "string" || (data.leaf !== "gold" && data.leaf !== "silver")) throw new Error("bad draw");
+        if (typeof data.drawsLeft === "number") {
+          left = data.drawsLeft;
+          finishedPair = !data.charged;
+          billing.loaded = true;
+          billing.loggedIn = true;
+          billing.credits = Number(data.credits) || 0;
+          billing.pendingDraw = !!data.pendingDraw;
+        }
         return { fortune: data.fortune, leaf: data.leaf };
       });
   }
@@ -211,7 +261,6 @@
     }).then(function () {
       // then the gold divider, fortune text and buttons
       result.classList.add("text-in");
-      left = Math.max(0, left - 1);
       renderHearts();
       return wait(reduceMotion ? 300 : 900);
     }).then(function () {
@@ -222,7 +271,7 @@
   }
 
   function startDraw(x, y) {
-    if (state !== "idle" || left <= 0) return;
+    if (state !== "idle") return;
     state = "busy";
     scene.classList.add("is-busy");
     clearFx(); // never carry a leaf over from a previous draw
@@ -243,10 +292,23 @@
           return wait(reduceMotion ? 0 : 120).then(function () { return showResult(draw, falling); });
         });
       })
-      .catch(function () {
+      .catch(function (err) {
         layer.innerHTML = "";
         scene.classList.remove("is-busy", "fx-sway");
         state = "idle";
+        if (err && err.status === 401 && err.code === "login_required") {
+          // same account login as paid readings (the home page opens its login)
+          window.location.href = "/?login=1";
+          return;
+        }
+        if (err && err.status === 402) {
+          // out of credits: the site's existing buy-credits section
+          billing.credits = 0;
+          billing.pendingDraw = false;
+          renderHearts();
+          window.location.href = "/#pricing";
+          return;
+        }
         showNote("แสงจันทร์ยังไม่ตอบกลับ ลองแตะที่ต้นหลิวอีกครั้งนะ");
       });
   }
@@ -268,6 +330,8 @@
     }).then(function () {
       scene.classList.remove("fx-clearing", "is-result");
       state = "idle";
+      finishedPair = false;
+      renderHearts();
     });
   }
 
@@ -292,11 +356,12 @@
     startDraw(rect.width * 0.42, rect.height * 0.36);
   });
 
+  loadState();
+  window.addEventListener("pageshow", function (ev) { if (ev.persisted) loadState(); });
+
   againBtn.addEventListener("click", function (ev) {
     ev.stopPropagation();
     if (state !== "result") return;
-    if (left <= 0) left = TOTAL; // preview only: credits are not wired yet
-    renderHearts();
     state = "busy";
     resetToWillow();
   });

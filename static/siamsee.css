@@ -164,6 +164,7 @@
 .bw-scene.fx-clearing::after { transition: opacity 0.45s ease-out; }
 .bw-scene.fx-clearing .fx-motes { transition: opacity 0.45s ease-out; }
 
+.ss-cost { margin: 7px 0 -0.35rem; color: var(--muted); font-size: 0.78rem; line-height: 1.7; letter-spacing: 0.01em; opacity: 0.85; }
 .ss-note { margin: 0.8rem 0 0.2rem; color: var(--muted); font-size: 0.82rem; line-height: 1.7; }
 
 @media (max-height: 760px) {

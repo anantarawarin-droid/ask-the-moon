@@ -1834,6 +1834,17 @@ class Handler(SimpleHTTPRequestHandler):
             self._send(200, {"ok": True, "store": STORE_KIND, "databaseConfigured": bool(os.environ.get("DATABASE_URL")),
                              "storeError": STORE_PROBLEM is not None})
             return
+        if route == "/api/siamsee/state":
+            # Hearts on page load: is a paid 2nd draw waiting, and the credit balance.
+            def run() -> None:
+                user = self._user()
+                if not user:
+                    self._send(200, {"ok": True, "loggedIn": False, "credits": 0,
+                                     "pendingDraw": False, "drawsLeft": 2, "nextDrawCost": 1})
+                    return
+                self._send(200, {"ok": True, "loggedIn": True, **siamsee_billing(SERVICE.siamsee_state(user["id"]))})
+            self._handle(run)
+            return
         if route in ("/api/balance", "/api/auth/me"):
             def run() -> None:
                 if not self._owner():
@@ -2061,8 +2072,18 @@ class Handler(SimpleHTTPRequestHandler):
             self._handle(run)
             return
         if route == "/api/siamsee/draw":
-            # Random fortune + leaf. Credits are not deducted here yet (later step).
-            self._handle(lambda: self._send(200, {"ok": True, **siamsee.draw()}))
+            # 1 credit = 2 draws. The first draw takes 1 credit and keeps the 2nd draw
+            # server-side; the 2nd draw uses it for free. Needs a signed-in account,
+            # like every paid reading. Only billing state is stored, never the fortune.
+            def run() -> None:
+                user = self._user()
+                if not user:
+                    raise billing.PaymentError(
+                        "กรุณาสมัครหรือเข้าสู่ระบบก่อนเสี่ยงทายนะคะ · Please sign up or log in first.",
+                        401, "login_required")
+                paid = SERVICE.siamsee_take_draw(user["id"])
+                self._send(200, {"ok": True, **siamsee.draw(), **siamsee_billing(paid)})
+            self._handle(run)
             return
         match = ORDER_PATH.match(route)
         if match:
@@ -2082,6 +2103,18 @@ class Handler(SimpleHTTPRequestHandler):
             self._handle(run)
             return
         self._send(404, {"ok": False, "error": "Not found."})
+
+
+def siamsee_billing(state: dict[str, Any]) -> dict[str, Any]:
+    """Public billing fields: hearts left in the current credit, and what the next draw costs."""
+    pending = bool(state.get("pendingDraw"))
+    out = {"credits": int(state["credits"]), "pendingDraw": pending,
+           "drawsLeft": 1 if pending else 2, "nextDrawCost": 0 if pending else 1}
+    if "charged" in state:
+        out["charged"] = bool(state["charged"])
+        # Hearts right after this draw: 1 after the paid first draw, 0 after the free 2nd.
+        out["drawsLeft"] = 1 if state["charged"] else 0
+    return out
 
 
 def google_ux_mode() -> str:
