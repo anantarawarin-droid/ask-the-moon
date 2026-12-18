@@ -1199,6 +1199,7 @@ body[data-lang="en"] .pricing h2 { font-family: var(--font-en-serif); letter-spa
 .legal-links { margin-top: 2rem; text-align: center; color: var(--muted); }
 .legal-sep { border: 0; border-top: 1px solid rgba(212, 175, 55, 0.3); margin: 2.4rem 0 1.4rem; }
 .foot-legal a, .acc-legal a { color: var(--gold-soft); }
+.foot-review { appearance: none; background: none; border: 0; padding: 0; font: inherit; color: var(--gold-soft); text-decoration: underline; cursor: pointer; }
 .acc-legal { font-size: 0.75rem; color: var(--muted); text-align: center; margin: 0.5rem 0 0; }
 
 /* pay modal: small LINE fallback only */
