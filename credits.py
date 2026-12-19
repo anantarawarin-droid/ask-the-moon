@@ -237,6 +237,8 @@ def order_has_slip(order: dict[str, Any]) -> bool:
 # Owner decision: 20. The 150-baht pack is 20 credits, exactly one deep reading.
 # The 215-baht pack is 30 credits and is not the featured pack.
 DEEP_READING_COST = 20
+# The 10-card Celtic Cross costs this many question credits (owner decision: 15).
+CELTIC_COST = 15
 
 # Reading jobs: a charged reading runs as a short-lived job so a finished answer is never lost.
 # The database keeps only billing metadata (id, who, cost, state, deadline), never the reading itself.

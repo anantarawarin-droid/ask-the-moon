@@ -234,8 +234,9 @@ class PickerMarkup(unittest.TestCase):
         js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
         for n in ("1", "2", "3", "4", "5", "12"):
             self.assertIn(f'data-count="{n}"', html)
+        self.assertNotIn('data-count="10"', html)  # Celtic Cross has its own block
         self.assertIn("[1, 2, 3, 4, 5, state.deepCount]", js)
-        self.assertIn("isOracle && (n === 4 || n === 5 || n === state.deepCount)", js)
+        self.assertIn("isOracle && (n === 4 || n === 5 || n === state.celticCount || n === state.deepCount)", js)
         self.assertIn("โหมดหลักเลือกได้ 1–5 ใบ", html)
         self.assertIn("เลือกได้ 1–3 ใบจากทั้งสำรับ", html)
 
@@ -366,7 +367,7 @@ class Http(unittest.TestCase):
         for bad in (0, 6):
             code, data, _ = self.req("POST", "/api/reading", {**BASE, "cardCount": bad})
             self.assertEqual(code, 400, bad)
-            self.assertIn("1, 2, 3, 4, 5 or 12", data.get("error", ""))
+            self.assertIn("1, 2, 3, 4, 5, 10 or 12", data.get("error", ""))
         code, data, _ = self.req("POST", "/api/reading", {**BASE, "deck": "oracle", "cardCount": 5})
         self.assertEqual(code, 400)
         self.assertIn("1, 2 or 3", data.get("error", ""))

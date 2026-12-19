@@ -277,12 +277,47 @@ def draw(count: int = DRAW_COUNT) -> list[dict[str, Any]]:
             "meaningTh": card["revTh"] if reversed_ else card["upTh"],
             "image": image_path(card["id"]),
         })
+    if len(out) == CELTIC_CROSS_COUNT:
+        attach_celtic_positions(out)
     return out
 
 
 OWN_MIN = 1
 OWN_MAX = 5
+CELTIC_CROSS_COUNT = 10  # Celtic Cross 10-card spread (drawn by the site or entered from the person's own deck)
 DEEP_COUNT = 12  # the deep reading: exactly 12 cards (drawn by the site or entered from the person's own deck)
+DEEP_COUNTS = (CELTIC_CROSS_COUNT, DEEP_COUNT)
+
+CELTIC_HEADING_TH = "ไพ่ Celtic Cross 10 ใบ"
+CELTIC_HEADING_EN = "Celtic Cross · 10 cards"
+
+CELTIC_CROSS_POSITIONS: tuple[tuple[str, str], ...] = (
+    ("สถานการณ์ปัจจุบัน", "Present situation"),
+    ("อุปสรรคที่ขัดขวาง", "Obstacle / crossing challenge"),
+    ("ไพ่พลังงานภายในจิตใจ", "Subconscious / inner mind energy"),
+    ("อดีตที่ผ่านมา", "Recent past"),
+    ("อนาคตที่กำลังจะเกิดขึ้น", "Near future"),
+    ("เหตุการณ์ต่อเนื่องในอนาคต", "Continuing future events"),
+    ("ไพ่ตัวตนทัศนคติผู้ถาม", "Yourself & attitude"),
+    ("สภาพแวดล้อมที่ส่งผลถึงปัจจุบัน", "External environment"),
+    ("สิ่งที่อยู่ภายในใจ ทั้งความหวังและความกลัว", "Hopes and fears"),
+    ("ผลลัพธ์สุดท้าย", "Final outcome"),
+)
+
+
+def is_deep_count(n: int) -> bool:
+    """True for 20-credit deep tarot spreads (10-card Celtic Cross or 12-card deep reading)."""
+    return n in DEEP_COUNTS
+
+
+def attach_celtic_positions(cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Annotate a 10-card list in-place with Celtic Cross position numbers and TH/EN labels."""
+    if len(cards) == CELTIC_CROSS_COUNT:
+        for idx, (card, (pos_th, pos_en)) in enumerate(zip(cards, CELTIC_CROSS_POSITIONS), start=1):
+            card["positionNum"] = idx
+            card["positionTh"] = pos_th
+            card["positionEn"] = pos_en
+    return cards
 
 
 def card_from_choice(card_id: str, reversed_: bool) -> dict[str, Any]:
@@ -300,10 +335,12 @@ def card_from_choice(card_id: str, reversed_: bool) -> dict[str, Any]:
 
 
 def parse_own_cards(raw: Any) -> list[dict[str, Any]]:
-    """Validate cards the person drew from their own deck: 1-5 (or exactly 12) real, unique cards in their
-    drawn order, each {"id": <one of the 78 ids>, "reversed": true|false}. Raises ValueError."""
-    if not isinstance(raw, list) or not (OWN_MIN <= len(raw) <= OWN_MAX or len(raw) == DEEP_COUNT):
-        raise ValueError(f"Please choose {OWN_MIN} to {OWN_MAX} cards, or exactly {DEEP_COUNT} for the deep reading.")
+    """Validate cards the person drew from their own deck: 1-5, 10 (Celtic Cross), or 12 (deep reading) real, unique
+    cards in their drawn order, each {"id": <one of the 78 ids>, "reversed": true|false}. Raises ValueError."""
+    if not isinstance(raw, list) or not (OWN_MIN <= len(raw) <= OWN_MAX or len(raw) in DEEP_COUNTS):
+        raise ValueError(
+            f"Please choose {OWN_MIN} to {OWN_MAX} cards, or {CELTIC_CROSS_COUNT} / {DEEP_COUNT} for a deep reading."
+        )
     out, seen = [], set()
     for item in raw:
         if not isinstance(item, dict):
@@ -318,6 +355,8 @@ def parse_own_cards(raw: Any) -> list[dict[str, Any]]:
             raise ValueError("Each card can be chosen only once.")
         seen.add(cid)
         out.append(card_from_choice(cid, rev))
+    if len(out) == CELTIC_CROSS_COUNT:
+        attach_celtic_positions(out)
     return out
 
 
@@ -334,6 +373,24 @@ def prompt_lines(cards: list[dict[str, Any]]) -> str:
         orient = "reversed / กลับหัว" if c["reversed"] else "upright / ตั้งตรง"
         lines.append(f"- {c['nameEn']} — {c['nameTh']}, {orient}. Meaning: {c['meaningEn']} / {c['meaningTh']}")
     return "\n".join(lines)
+
+
+def celtic_cross_prompt_lines(cards: list[dict[str, Any]]) -> str:
+    """Format 10 Celtic Cross cards with their exact position numbers and meanings."""
+    cross_lines = ["Cross (แกนไม้กางเขน — overall current picture & trajectory, positions 1–6):"]
+    staff_lines = ["Staff (เสาค้ำด้านขวา — inner mind, environment & final outcome, positions 7–10):"]
+    for idx, c in enumerate(cards, start=1):
+        pos_th, pos_en = CELTIC_CROSS_POSITIONS[idx - 1]
+        orient = "reversed / กลับหัว" if c["reversed"] else "upright / ตั้งตรง"
+        line = (
+            f"- Position {idx} ({pos_en} / {pos_th}): "
+            f"{c['nameEn']} — {c['nameTh']}, {orient}. Meaning: {c['meaningEn']} / {c['meaningTh']}"
+        )
+        if idx <= 6:
+            cross_lines.append(line)
+        else:
+            staff_lines.append(line)
+    return "\n".join(cross_lines + [""] + staff_lines)
 
 
 # ---------------------------------------------------------------------------
@@ -536,8 +593,8 @@ def fallback_reading(name: str, question: str, topic_th: str, topic_en: str,
     v = lean or verdict_scaled(cards)
     yn = is_yes_no(question)
     best, worst = best_and_worst(cards)
-    # The 12-card deep reading keeps its closing advice paragraph; other counts do not give advice.
-    deep = len(cards) == DEEP_COUNT
+    # Deep readings (10-card Celtic Cross and 12-card) keep their closing advice paragraph; other counts do not.
+    deep = is_deep_count(len(cards))
     act_th, act_en = ACTION[suit_of(best["id"])] if deep else ("", "")
     th = lang == "th"
     answer_th = _yes_spread(len(cards), "th") if yn and v == "yes" else ANSWER_TH[yn][v]
