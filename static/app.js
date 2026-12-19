@@ -274,6 +274,8 @@ const I18N = {
     deckTarotSub: "สำรับ 78 ใบ",
     deckOracle: "ไพ่ออราเคิล 30 ใบ",
     deckOracleSub: "ธีมคริสต์มาส",
+    deckCeltic: "Celtic Cross",
+    deckCelticSub: "วางไพ่ 10 ใบ · 15 เครดิต",
     oracleTheme: "ไพ่ออราเคิลคริสต์มาส 30 ใบ",
     modeLabel: "วิธีเปิดไพ่",
     modeDraw: "เลือกไพ่",
@@ -282,9 +284,16 @@ const I18N = {
     modeOwnSub: "เลือกไพ่ที่คุณเปิดจากสำรับคุณ 1–5 ใบ",
     cardCountLabel: "จำนวนใบ",
     cardCountOpt: (n) => `${n} ใบ`,
+    celticNote: "Celtic Cross 10 ใบ (คำตอบยาว) · ใช้ 15 เครดิต",
     deepNote: "อ่านเชิงลึก (คำตอบยาว) · ใช้ 20 เครดิต",
-    deepNeedCredits: (have) => `การเปิด 12 ใบใช้ 20 เครดิต · ตอนนี้คุณมี ${have} เครดิต เติมเพิ่มด้านล่างได้เลยค่ะ`,
+    celticTapHint: "แตะไพ่แต่ละใบเพื่อดูชื่อไพ่และความหมายตำแหน่ง",
+    celticPosLabel: (num, pos) => `ตำแหน่งที่ ${num} · ${pos}`,
+    deepNeedCredits: (have, count) => count === 10
+      ? `การเปิด Celtic Cross 10 ใบใช้ 15 เครดิต · ตอนนี้คุณมี ${have} เครดิต เติมเพิ่มด้านล่างได้เลยค่ะ`
+      : `การเปิด 12 ใบใช้ 20 เครดิต · ตอนนี้คุณมี ${have} เครดิต เติมเพิ่มด้านล่างได้เลยค่ะ`,
     chargedDeep: "ใช้ 20 เครดิต · บทอ่านลึกปลดล็อกแล้ว",
+    chargedCeltic: "ใช้ 15 เครดิต · บทอ่านลึกปลดล็อกแล้ว",
+    followCostCeltic: "คำถามนี้ใช้ 15 เครดิต",
     pickTitle: (n) => `เลือกไพ่ ${n} ใบ`,
     pickShuffle: "สับไพ่ใหม่",
     pickCount: (n, need) => n ? `เลือกแล้ว ${n}/${need} ใบ` : `ยังไม่ได้เลือกไพ่ (เลือก ${need} ใบ)`,
@@ -293,13 +302,15 @@ const I18N = {
     shareOracleEyebrow: "ไพ่ออราเคิล",
     oracleCounsel: "คำพูดจากไพ่",
     ownTitle: "ไพ่ที่คุณเปิดได้",
-    ownHint: "สับไพ่และเปิดไพ่จากสำรับของคุณเอง แล้วแตะเลือกไพ่ตามลำดับที่เปิดได้ 1–5 ใบ หรือ 12 ใบสำหรับอ่านเชิงลึก (คำตอบยาว · 20 เครดิต) ถ้าไพ่ใบไหนออกกลับหัว กดปุ่ม “กลับหัว” ที่ใบนั้น",
+    ownHint: "สับไพ่และเปิดไพ่จากสำรับของคุณเอง แล้วแตะเลือกไพ่ตามลำดับที่เปิดได้ 1–5 ใบ, 10 ใบ (Celtic Cross · 15 เครดิต) หรือ 12 ใบสำหรับอ่านเชิงลึก (คำตอบยาว · 20 เครดิต) ถ้าไพ่ใบไหนออกกลับหัว กดปุ่ม “กลับหัว” ที่ใบนั้น",
     ownCount: (n, max) => n ? `เลือกแล้ว ${n}/${max} ใบ` : `ยังไม่ได้เลือกไพ่ (เลือกได้ 1–${max} ใบ)`,
-    ownCountDeep: (n) => n === 0 ? "ยังไม่ได้เลือกไพ่ (1–5 ใบ หรือ 12 ใบ)"
+    ownCountDeep: (n) => n === 0 ? "ยังไม่ได้เลือกไพ่ (1–5 ใบ, 10 ใบ หรือ 12 ใบ)"
       : n <= 5 ? `เลือกแล้ว ${n} ใบ`
-      : n < 12 ? `เลือกแล้ว ${n}/12 ใบ · ต้องครบ 12 ใบ`
+      : n < 10 ? `เลือกแล้ว ${n}/10 ใบ · อีก ${10 - n} ใบครบ Celtic Cross`
+      : n === 10 ? "เลือกครบ 10 ใบ (Celtic Cross) · ใช้ 15 เครดิต"
+      : n < 12 ? `เลือกแล้ว ${n}/12 ใบ · อีก ${12 - n} ใบครบ 12 ใบ`
       : "เลือกครบ 12 ใบ · ใช้ 20 เครดิต",
-    ownNeedDeep: (n) => `เลือกได้ 1–5 ใบ หรือครบ 12 ใบ (ตอนนี้ ${n} ใบ)`,
+    ownNeedDeep: (n) => `เลือกได้ 1–5 ใบ, 10 ใบ (Celtic Cross) หรือครบ 12 ใบ (ตอนนี้ ${n} ใบ)`,
     ownClear: "ล้างทั้งหมด",
     ownEmpty: "แตะไพ่ด้านล่างเพื่อเพิ่มตามลำดับที่คุณเปิด",
     ownFlip: "กลับหัว",
@@ -617,6 +628,8 @@ const I18N = {
     deckTarotSub: "78-card deck",
     deckOracle: "Oracle · 30 cards",
     deckOracleSub: "Christmas theme",
+    deckCeltic: "Celtic Cross",
+    deckCelticSub: "10-card spread · 15 credits",
     oracleTheme: "Christmas oracle · 30 cards",
     modeLabel: "How to draw",
     modeDraw: "Pick cards",
@@ -625,9 +638,16 @@ const I18N = {
     modeOwnSub: "1–5 cards you drew from your deck",
     cardCountLabel: "How many cards",
     cardCountOpt: (n) => n === 1 ? "1 card" : `${n} cards`,
+    celticNote: "Celtic Cross 10 cards (long answer) · uses 15 credits",
     deepNote: "Deep reading (long answer) · uses 20 credits",
-    deepNeedCredits: (have) => `A 12-card reading uses 20 credits · you have ${have}. Top up below.`,
+    celticTapHint: "Tap any card to see its name and position",
+    celticPosLabel: (num, pos) => `Position ${num} · ${pos}`,
+    deepNeedCredits: (have, count) => count === 10
+      ? `A 10-card Celtic Cross uses 15 credits · you have ${have}. Top up below.`
+      : `A 12-card reading uses 20 credits · you have ${have}. Top up below.`,
     chargedDeep: "20 credits used · deep reading unlocked",
+    chargedCeltic: "15 credits used · deep reading unlocked",
+    followCostCeltic: "This question uses 15 credits",
     pickTitle: (n) => n === 1 ? "Pick 1 card" : `Pick ${n} cards`,
     pickShuffle: "Shuffle again",
     pickCount: (n, need) => n ? `${n}/${need} cards chosen` : `No cards chosen yet (pick ${need})`,
@@ -636,13 +656,15 @@ const I18N = {
     shareOracleEyebrow: "ORACLE",
     oracleCounsel: "The card's counsel",
     ownTitle: "The cards you drew",
-    ownHint: "Shuffle and draw from your own deck, then tap 1–5 cards (or 12 for a deep reading (long answer), 20 credits) in the order you drew them. If a card came out upside down, tap “Reversed” on it.",
+    ownHint: "Shuffle and draw from your own deck, then tap 1–5 cards, 10 cards (Celtic Cross, 15 credits), or 12 cards for a deep reading (long answer, 20 credits) in the order you drew them. If a card came out upside down, tap “Reversed” on it.",
     ownCount: (n, max) => n ? `${n}/${max} cards chosen` : `No cards chosen yet (pick 1–${max})`,
-    ownCountDeep: (n) => n === 0 ? "No cards chosen yet (1–5, or 12)"
+    ownCountDeep: (n) => n === 0 ? "No cards chosen yet (1–5, 10, or 12)"
       : n <= 5 ? `${n} chosen`
-      : n < 12 ? `${n}/12 chosen · need all 12`
+      : n < 10 ? `${n}/10 chosen · ${10 - n} more for Celtic Cross`
+      : n === 10 ? "10 chosen (Celtic Cross) · uses 15 credits"
+      : n < 12 ? `${n}/12 chosen · ${12 - n} more for 12-card`
       : "12 chosen · uses 20 credits",
-    ownNeedDeep: (n) => `Choose 1–5 cards, or exactly 12 (you have ${n}).`,
+    ownNeedDeep: (n) => `Choose 1–5 cards, 10 (Celtic Cross), or 12 (you have ${n}).`,
     ownClear: "Clear all",
     ownEmpty: "Tap cards below to add them in the order you drew them",
     ownFlip: "Reversed",
@@ -745,8 +767,10 @@ const state = {
   deckKind: "tarot", // "tarot" | "oracle"
   deck: [],
   deckMax: 5,
+  celticCount: 10, // Celtic Cross 10-card spread: tarot and own cards only
   deepCount: 12, // the deep reading: tarot and own cards only
   deepCost: 20,
+  celticCost: 15,
   own: [], // [{ id, reversed }] in the order the person drew them
   ownGroup: "major",
   ownQuery: "",
@@ -754,10 +778,42 @@ const state = {
   pickOrder: [], // visual permutation of the table slots
   pickTilts: [],
   cardCount: 3, // tarot 1–5 (also 12 = deep reading); oracle stays 1–3; default is 3
+  celticDraw: false, // the "Celtic Cross" block: tarot drawn by the site, always 10 cards
+  lastTarotCount: 3, // last regular tarot count, restored when leaving Celtic Cross
   followCount: 1, // follow-up chooser, independent of the first reading; starts at one card
   cardBack: "/oracle/card-back.webp?v=1", // tarot keeps the shared navy back
   oracleBack: "/oracle/card-back-xmas.webp?v=2", // active oracle theme (Christmas); /api/oracle confirms it
 };
+
+const CELTIC_POSITIONS = [
+  { th: "สถานการณ์ปัจจุบัน", en: "Present situation" },
+  { th: "อุปสรรคที่ขัดขวาง", en: "Obstacle / crossing challenge" },
+  { th: "ไพ่พลังงานภายในจิตใจ", en: "Subconscious / inner mind energy" },
+  { th: "อดีตที่ผ่านมา", en: "Recent past" },
+  { th: "อนาคตที่กำลังจะเกิดขึ้น", en: "Near future" },
+  { th: "เหตุการณ์ต่อเนื่องในอนาคต", en: "Continuing future events" },
+  { th: "ไพ่ตัวตนทัศนคติผู้ถาม", en: "Yourself & attitude" },
+  { th: "สภาพแวดล้อมที่ส่งผลถึงปัจจุบัน", en: "External environment" },
+  { th: "สิ่งที่อยู่ภายในใจ ทั้งความหวังและความกลัว", en: "Hopes and fears" },
+  { th: "ผลลัพธ์สุดท้าย", en: "Final outcome" },
+];
+
+function isDeepCount(n) {
+  return n === state.celticCount || n === state.deepCount;
+}
+
+function deepCostFor(n) {
+  return n === state.celticCount ? state.celticCost : state.deepCost;
+}
+
+function celticPosText(index, card) {
+  const th = state.lang === "th";
+  if (card && (th ? card.positionTh : card.positionEn)) {
+    return th ? card.positionTh : card.positionEn;
+  }
+  const p = CELTIC_POSITIONS[index];
+  return p ? (th ? p.th : p.en) : "";
+}
 
 function backFor(oracleDeck) {
   return oracleDeck ? state.oracleBack : state.cardBack;
@@ -907,9 +963,12 @@ function renderTarot(tarot) {
   banner.hidden = !own;
   banner.textContent = own ? dict.ownBanner(cards.length) : "";
   const isOracle = (cards[0] && String(cards[0].id).startsWith("oracle-")) || (tarot && tarot.headingEn === "3 oracle cards");
+  const isCeltic = !isOracle && cards.length === state.celticCount;
   const isDeep = cards.length === 12; // compact thumbnails: the reading text is what matters
-  row.classList.toggle("is-flex", cards.length !== 3 && !isDeep);
+  row.classList.toggle("is-flex", cards.length !== 3 && !isDeep && !isCeltic);
   row.classList.toggle("is-deep", isDeep);
+  row.classList.toggle("is-celtic", isCeltic);
+  const celticDetail = document.getElementById("celtic-detail");
   row.innerHTML = cards
     .map((c, i) => {
       const name = th ? c.nameTh.replace(/\s*\(.*\)$/, "") : c.nameEn;
@@ -924,10 +983,10 @@ function renderTarot(tarot) {
         : escapeHtml(name);
       const pos = (c.category === "christmas")
         ? ""
-        : (th ? (c.positionTh || c.categoryTh || "") : (c.positionEn || c.categoryEn || ""));
-      const art = isDeep ? String(c.image || "").replace(/(\/tarot\/[^/?]+)\.webp/, "$1-thumb.webp") : c.image;
+        : (isCeltic ? celticPosText(i, c) : (th ? (c.positionTh || c.categoryTh || "") : (c.positionEn || c.categoryEn || "")));
+      const art = (isDeep || isCeltic) ? String(c.image || "").replace(/(\/tarot\/[^/?]+)\.webp/, "$1-thumb.webp") : c.image;
       const back = `<span class="tcard-face tcard-back" aria-hidden="true"><img src="${escapeHtml(backFor(oracleCard || isOracle))}" alt="" /></span>`;
-      const caption = isDeep ? "" : `
+      const caption = (isDeep || isCeltic) ? "" : `
         <figcaption>
           ${pos ? `<span class="tcard-pos">${escapeHtml(pos)}</span>` : ""}
           <b class="tcard-name">${nameHtml}</b>
@@ -935,16 +994,55 @@ function renderTarot(tarot) {
           ${c.reversed ? `<span class="tcard-rev">${escapeHtml(dict.tarotReversed)}</span>` : ""}
           ${oracleCard ? "" : `<span class="tcard-meaning">${escapeHtml(meaning)}</span>`}
         </figcaption>`;
+      const ccClass = isCeltic ? ` cc-pos-${i + 1}` : "";
+      const ccBadge = isCeltic ? `<span class="cc-num" aria-hidden="true">${i + 1}</span>` : "";
+      const aria = isCeltic
+        ? `${dict.celticPosLabel(i + 1, pos)} — ${name}${c.reversed ? " · " + dict.tarotReversed : ""}`
+        : `${name}${c.reversed ? " · " + dict.tarotReversed : ""}`;
+      const tip = isCeltic ? `${i + 1}. ${pos} — ${name}` : (oracleCard ? name : meaning);
       return `
-      <figure class="tcard${c.reversed ? " is-reversed" : ""}${oracleCard || isOracle ? " is-oracle" : ""}${already ? " is-flipped no-anim" : ""}" style="--i:${i}">
-        <button type="button" class="tcard-inner" aria-label="${escapeHtml(name)}${c.reversed ? " · " + dict.tarotReversed : ""}" title="${escapeHtml(oracleCard ? name : meaning)}">
+      <figure class="tcard${c.reversed ? " is-reversed" : ""}${oracleCard || isOracle ? " is-oracle" : ""}${ccClass}${already ? " is-flipped no-anim" : ""}" style="--i:${i}"${isCeltic ? ` data-cc-idx="${i}"` : ""}>
+        <button type="button" class="tcard-inner" aria-label="${escapeHtml(aria)}" title="${escapeHtml(tip)}">
           ${back}
           <span class="tcard-face tcard-front"><img src="${escapeHtml(art)}" alt="${escapeHtml(c.nameEn)}" decoding="async" /></span>
         </button>
+        ${ccBadge}
         ${caption}
       </figure>`;
     })
     .join("");
+  if (celticDetail) {
+    if (isCeltic) {
+      celticDetail.hidden = false;
+      celticDetail.innerHTML = `<p class="celtic-detail-hint">${escapeHtml(dict.celticTapHint)}</p>`;
+      row.onclick = (event) => {
+        const fig = event.target.closest(".tcard[data-cc-idx]");
+        if (!fig) return;
+        const idx = Number(fig.dataset.ccIdx);
+        const c = cards[idx];
+        if (!c) return;
+        row.querySelectorAll(".tcard.is-selected").forEach((el) => el.classList.remove("is-selected"));
+        fig.classList.add("is-selected");
+        const name = th ? c.nameTh.replace(/\s*\(.*\)$/, "") : c.nameEn;
+        const sub = th ? c.nameEn : c.nameTh.replace(/\s*\(.*\)$/, "");
+        const meaning = th ? c.meaningTh : c.meaningEn;
+        const slug = cardMeaningSlug(c);
+        const nameHtml = slug
+          ? `<a class="tcard-link" href="${state.lang === "en" ? "/en" : ""}/tarot/${escapeHtml(slug)}" target="_blank" rel="noopener">${escapeHtml(name)}</a>`
+          : escapeHtml(name);
+        const pos = celticPosText(idx, c);
+        celticDetail.innerHTML = `
+          <p class="celtic-detail-pos">${escapeHtml(dict.celticPosLabel(idx + 1, pos))}</p>
+          <p class="celtic-detail-card"><b>${nameHtml}</b> <small>${escapeHtml(sub)}</small>${c.reversed ? ` <span class="tcard-rev">${escapeHtml(dict.tarotReversed)}</span>` : ""}</p>
+          <p class="celtic-detail-meaning">${escapeHtml(meaning)}</p>
+        `;
+      };
+    } else {
+      celticDetail.hidden = true;
+      celticDetail.innerHTML = "";
+      row.onclick = null;
+    }
+  }
   box.hidden = false;
   if (already) return;
   // Preload the art, then flip each card in turn.
@@ -973,8 +1071,10 @@ function loadDeck() {
       if (!response.ok || !data.ok) throw new Error("deck");
       state.deck = data.cards || [];
       state.deckMax = data.max || 5;
+      state.celticCount = data.celtic || 10;
       state.deepCount = data.deep || 12;
       state.deepCost = data.deepCost || 20;
+      state.celticCost = data.celticCost || 15;
       renderOwn();
     }).catch((err) => { deckPromise = null; throw err; });
   }
@@ -983,7 +1083,18 @@ function loadDeck() {
 
 function choiceKey() {
   if (state.mode === "own") return "own";
-  return state.deckKind === "oracle" ? "oracle" : "tarot";
+  if (state.deckKind === "oracle") return "oracle";
+  return state.celticDraw ? "celtic" : "tarot";
+}
+
+// Leave the "Celtic Cross" block: back to the last regular tarot count (never stuck on 10).
+function leaveCelticDraw() {
+  if (!state.celticDraw) return;
+  state.celticDraw = false;
+  if (state.cardCount === state.celticCount) {
+    state.cardCount = state.lastTarotCount;
+    state.pick = [];
+  }
 }
 
 function applyChoiceChrome() {
@@ -1005,6 +1116,7 @@ function applyChoiceChrome() {
 }
 
 function setMode(mode) {
+  if (mode === "own") leaveCelticDraw();
   if (mode === "own" && state.deckKind === "oracle") {
     state.deckKind = "tarot";
   }
@@ -1022,17 +1134,33 @@ function setMode(mode) {
   }
 }
 
-// Three homepage choices: tarot auto-pick, physical tarot, or the oracle (active theme: Christmas).
+// Four homepage choices: tarot auto-pick, physical tarot, the oracle (active theme: Christmas),
+// or the 10-card Celtic Cross (tarot drawn by the site).
 function setChoice(choice) {
   if (choice === "own") {
     setMode("own");
     return;
   }
   if (choice === "oracle") {
+    leaveCelticDraw();
     setDeck("oracle");
     return;
   }
+  if (choice === "celtic") {
+    state.mode = "draw";
+    if (!state.celticDraw) {
+      if (state.cardCount !== state.celticCount && state.deckKind !== "oracle") state.lastTarotCount = state.cardCount;
+      state.celticDraw = true;
+      state.cardCount = state.celticCount;
+      state.pick = [];
+    }
+    const error = document.getElementById("form-error");
+    if (error) error.hidden = true;
+    setDeck("tarot");
+    return;
+  }
   if (state.mode === "own") state.mode = "draw";
+  leaveCelticDraw();
   setDeck("tarot");
 }
 
@@ -1049,7 +1177,7 @@ function countInUse() {
 }
 
 function pickSlots() {
-  return countInUse() === state.deepCount ? PICK_N_DEEP : PICK_N;
+  return isDeepCount(countInUse()) ? PICK_N_DEEP : PICK_N;
 }
 
 function shufflePick() {
@@ -1074,6 +1202,7 @@ function preferredDeck() {
 }
 
 function setDeck(kind) {
+  if (kind === "oracle") leaveCelticDraw();
   state.deckKind = kind === "oracle" ? "oracle" : "tarot";
   if (state.deckKind === "oracle" && state.mode === "own") {
     state.mode = "draw";
@@ -1111,7 +1240,7 @@ function renderPick() {
     shufflePick();
     return;
   }
-  fan.classList.toggle("is-deep", need === state.deepCount);
+  fan.classList.toggle("is-deep", isDeepCount(need));
   const title = document.getElementById("pick-title");
   if (title) title.textContent = dict.pickTitle(need);
   const count = document.getElementById("pick-count");
@@ -1152,7 +1281,7 @@ function setupPick() {
 }
 
 function setFollowCount(n) {
-  const allowed = [1, 2, 3, 4, 5, state.deepCount];
+  const allowed = [1, 2, 3, 4, 5, state.celticCount, state.deepCount];
   const next = allowed.includes(n) ? n : 1;
   if (next !== state.followCount) {
     state.followCount = next;
@@ -1168,7 +1297,7 @@ function setCardCount(n) {
     return;
   }
   const isOracle = state.deckKind === "oracle";
-  const allowed = isOracle ? [1, 2, 3] : [1, 2, 3, 4, 5, state.deepCount];
+  const allowed = isOracle ? [1, 2, 3] : [1, 2, 3, 4, 5, state.deepCount]; // Celtic Cross has its own block
   const next = allowed.includes(n) ? n : 3;
   if (next !== state.cardCount) {
     state.cardCount = next;
@@ -1190,18 +1319,25 @@ function renderCardCount() {
     state.pick = state.pick.slice(0, 3);
   }
   const current = countInUse();
+  const followOpen = followPickOpen();
+  const celticActive = !followOpen && state.celticDraw && !isOracle && state.mode === "draw";
+  if (group) group.classList.toggle("is-celtic-mode", celticActive);
   document.querySelectorAll("[data-count]").forEach((btn) => {
     const n = Number(btn.dataset.count);
     const on = n === current;
-    btn.hidden = isOracle && (n === 4 || n === 5 || n === state.deepCount);
+    // No "10 ใบ" pill in the markup: 10 is reached through the Celtic Cross block (or kept in follow-ups).
+    btn.hidden = (isOracle && (n === 4 || n === 5 || n === state.celticCount || n === state.deepCount))
+      || (!followOpen && n === state.celticCount);
     btn.classList.toggle("is-on", on);
     btn.setAttribute("aria-checked", on ? "true" : "false");
     btn.textContent = dict.cardCountOpt(n);
   });
   const note = document.getElementById("card-count-note");
   if (note) {
-    note.hidden = current !== state.deepCount;
-    note.textContent = current === state.deepCount ? dict.deepNote : "";
+    const isCeltic = current === state.celticCount && !isOracle;
+    const isDeep = current === state.deepCount;
+    note.hidden = !isCeltic && !isDeep;
+    note.textContent = isCeltic ? dict.celticNote : (isDeep ? dict.deepNote : "");
   }
   renderFollowCost();
 }
@@ -1245,7 +1381,9 @@ function renderOwn() {
       const c = byId[sel.id];
       if (!c) return "";
       const name = ownCardName(c);
-      const sub = state.lang === "th" ? c.nameEn : ownShortTh(c.nameTh);
+      const baseSub = state.lang === "th" ? c.nameEn : ownShortTh(c.nameTh);
+      const posSub = (n >= 6 && n <= state.celticCount) ? celticPosText(i) : "";
+      const sub = posSub ? `${posSub} · ${baseSub}` : baseSub;
       return `
       <li class="own-sel${sel.reversed ? " is-reversed" : ""}" data-id="${escapeHtml(c.id)}">
         <span class="own-num" aria-hidden="true">${i + 1}</span>
@@ -1826,8 +1964,8 @@ function followSpend() {
   const own = state.mode === "own";
   const oracle = !own && state.deckKind === "oracle";
   const n = own ? state.own.length : state.followCount;
-  const deep = !oracle && (own ? state.own.length === state.deepCount : state.followCount === state.deepCount);
-  if (deep) return { credits: state.deepCost, free: false };
+  const deep = !oracle && (own ? isDeepCount(state.own.length) : isDeepCount(state.followCount));
+  if (deep) return { credits: deepCostFor(n), free: false };
   if (n > 0 && state.balance.freeAvailable) return { credits: 0, free: true };
   if (!n && state.balance.freeAvailable) return { credits: 0, free: true };
   return { credits: 1, free: false };
@@ -1838,7 +1976,9 @@ function renderFollowCost() {
   if (!el) return;
   const dict = t();
   const spend = followSpend();
-  el.textContent = spend.free ? dict.followFree : (spend.credits === state.deepCost ? dict.followCostDeep : dict.followCost);
+  el.textContent = spend.free ? dict.followFree
+    : spend.credits === state.celticCost ? dict.followCostCeltic
+    : spend.credits === state.deepCost ? dict.followCostDeep : dict.followCost;
 }
 
 function parkPickers(intoFollow) {
@@ -1938,7 +2078,8 @@ function renderResult(data) {
   let note = data.source === "llm" ? (ownMode ? dict.sourceLlmOwn(nCards) : dict.sourceLlm(nCards)) : dict.sourceTemplate;
   document.getElementById("profile-note").textContent = ownMode ? dict.profileNoteOwn : dict.profileNote(nCards);
   if (charge.kind && !charge.charged) note += " · " + dict.notCharged;
-  else if (charge.kind === "paid") note += " · " + (charge.cost === state.deepCost ? dict.chargedDeep : dict.chargedPaid);
+  else if (charge.kind === "paid") note += " · " + (charge.cost === state.celticCost ? dict.chargedCeltic
+      : charge.cost === state.deepCost ? dict.chargedDeep : dict.chargedPaid);
   else if (charge.kind === "free") note += " · " + dict.chargedFree;
   document.getElementById("source-note").textContent = note;
   const premiumCard = document.querySelector(".reading-card.premium");
@@ -2046,7 +2187,7 @@ async function onSubmit(event) {
     say(dict.ownNeedCards, document.getElementById("own-picker"));
     return;
   }
-  if (ownMode && state.own.length > state.deckMax && state.own.length !== state.deepCount) {
+  if (ownMode && state.own.length > state.deckMax && !isDeepCount(state.own.length)) {
     say(dict.ownNeedDeep(state.own.length), document.getElementById("own-picker"));
     return;
   }
@@ -2063,9 +2204,10 @@ async function onSubmit(event) {
     return;
   }
 
-  const deepRead = ownMode ? state.own.length === state.deepCount : drawCount === state.deepCount;
-  if (deepRead && state.balance.credits < state.deepCost) {
-    showNoCredits(dict.deepNeedCredits(state.balance.credits));
+  const chosenCount = ownMode ? state.own.length : drawCount;
+  const deepRead = isDeepCount(chosenCount);
+  if (deepRead && state.balance.credits < deepCostFor(chosenCount)) {
+    showNoCredits(dict.deepNeedCredits(state.balance.credits, chosenCount));
     return;
   }
   if (!state.balance.freeAvailable && state.balance.credits <= 0) {

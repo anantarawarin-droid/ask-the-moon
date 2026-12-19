@@ -210,9 +210,13 @@
             <b data-i18n="modeOwn">มีไพ่อยู่แล้ว</b>
             <small data-i18n="modeOwnSub">เลือกไพ่ที่คุณเปิดจากสำรับคุณ 1–5 ใบ</small>
           </button>
-          <button type="button" class="deck-btn deck-btn-wide" id="deck-oracle" role="radio" aria-checked="false" data-choice="oracle">
+          <button type="button" class="deck-btn" id="deck-oracle" role="radio" aria-checked="false" data-choice="oracle">
             <b data-i18n="deckOracle">ไพ่ออราเคิล 30 ใบ</b>
             <small data-i18n="deckOracleSub">ธีมคริสต์มาส</small>
+          </button>
+          <button type="button" class="deck-btn" id="mode-celtic" role="radio" aria-checked="false" data-choice="celtic">
+            <b data-i18n="deckCeltic">Celtic Cross</b>
+            <small data-i18n="deckCelticSub">วางไพ่ 10 ใบ · 15 เครดิต</small>
           </button>
         </div>
         <p class="oracle-theme" id="oracle-theme" hidden data-i18n="oracleTheme">ไพ่ออราเคิลคริสต์มาส 30 ใบ</p>
@@ -239,7 +243,7 @@
         </section>
         <section class="own-picker" id="own-picker" hidden aria-labelledby="own-title">
           <h3 class="own-title" id="own-title" data-i18n="ownTitle">ไพ่ที่คุณเปิดได้</h3>
-          <p class="own-hint" data-i18n="ownHint">สับไพ่และเปิดไพ่จากสำรับของคุณเอง แล้วแตะเลือกไพ่ตามลำดับที่เปิดได้ 1–5 ใบ หรือ 12 ใบสำหรับอ่านเชิงลึก (คำตอบยาว · 20 เครดิต) ถ้าไพ่ใบไหนออกกลับหัว กดปุ่ม “กลับหัว” ที่ใบนั้น</p>
+          <p class="own-hint" data-i18n="ownHint">สับไพ่และเปิดไพ่จากสำรับของคุณเอง แล้วแตะเลือกไพ่ตามลำดับที่เปิดได้ 1–5 ใบ, 10 ใบ (Celtic Cross · 15 เครดิต) หรือ 12 ใบสำหรับอ่านเชิงลึก (คำตอบยาว · 20 เครดิต) ถ้าไพ่ใบไหนออกกลับหัว กดปุ่ม “กลับหัว” ที่ใบนั้น</p>
           <div class="own-tray-head">
             <span id="own-count" aria-live="polite"></span>
             <button type="button" class="own-clear" id="own-clear" data-i18n="ownClear" hidden>ล้างทั้งหมด</button>
@@ -289,6 +293,7 @@
           <h3 class="tarot-title" id="tarot-title">ให้ไพ่เล่าเรื่องราว</h3>
           <p class="own-banner" id="own-banner" hidden></p>
           <div class="tarot-row" id="tarot-row"></div>
+          <div class="celtic-detail" id="celtic-detail" hidden aria-live="polite"></div>
         </section>
 
         <div class="columns">

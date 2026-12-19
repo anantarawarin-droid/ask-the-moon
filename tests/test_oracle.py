@@ -392,10 +392,11 @@ class Http(unittest.TestCase):
         self.assertIn('data-choice="tarot"', html)
         self.assertIn('data-choice="own"', html)
         self.assertIn('data-choice="oracle"', html)
-        self.assertEqual(html.count('data-choice="'), 3)
+        self.assertIn('data-choice="celtic"', html)
+        self.assertEqual(html.count('data-choice="'), 4)  # 2x2: tarot, own, oracle, Celtic Cross
         self.assertLess(html.index('id="deck-tarot"'), html.index('id="mode-own"'))
         self.assertLess(html.index('id="mode-own"'), html.index('id="deck-oracle"'))
-        self.assertIn('deck-btn-wide', html)
+        self.assertNotIn('deck-btn-wide', html)
         self.assertIn("สำรับ 78 ใบ", html)
         self.assertNotIn('id="mode-draw"', html)
         self.assertNotIn('class="mode-switch"', html)
@@ -455,7 +456,7 @@ class Http(unittest.TestCase):
         css = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
         grid = css[css.index(".choice-grid"):css.index(".deck-btn {")]
         self.assertIn("grid-template-columns: 1fr 1fr", grid)
-        self.assertIn("grid-column: 1 / -1", css)
+        self.assertNotIn(".choice-grid > .deck-btn-wide", css)
         self.assertIn("overflow: visible", css[css.index(".deck-btn b"):css.index(".oracle-theme")])
         btn = css[css.index(".deck-btn {"):css.index(".deck-btn b")]
         self.assertIn("text-align: center", btn)

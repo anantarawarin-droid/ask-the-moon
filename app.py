@@ -736,10 +736,10 @@ def build_oracle_prompt(name: str, topic: str, question: str, lang: str, cards: 
 def build_deep_prompt(name: str, topic: str, question: str, lang: str, cards: list[dict[str, Any]],
                       details: str = "", own: bool = False,
                       prior: list[dict[str, Any]] | None = None) -> tuple[str, str]:
-    """Prompt for the 12-card deep reading (tarot, drawn by the site or entered from the person's own deck).
-    All cards are read together: grouped by shared story, never month-by-month or one card per life area."""
+    """Prompt for deep tarot spreads: 10-card Celtic Cross or 12-card deep reading (random draw or own deck)."""
     language = "Thai" if lang == "th" else "English"
     n = len(cards)
+    is_celtic = n == CELTIC_CROSS_COUNT
     lean = tarot.verdict_scaled(cards)
     yes_no = tarot.is_yes_no(question)
     length = ("a long, in-depth answer of about 900–1400 Thai words" if lang == "th"
@@ -765,6 +765,54 @@ def build_deep_prompt(name: str, topic: str, question: str, lang: str, cards: li
     who = ("The person shuffled their own physical Rider-Waite-Smith tarot deck at home and drew these "
            f"{n} cards themselves (they were not drawn by this website)" if own
            else f"These {n} Rider-Waite-Smith tarot cards were drawn for the person")
+    if is_celtic:
+        cards_section = (
+            f"{who} in a 10-card Celtic Cross spread (วางไพ่แบบ Celtic Cross 10 ใบ). "
+            "Positions 1–6 form the Cross (แกนไม้กางเขน — overall current picture and momentum) and positions "
+            "7–10 form the Staff on the right (เสาค้ำด้านขวา — inner mind, environment, and final outcome):\n"
+            f"{tarot.celtic_cross_prompt_lines(cards)}\n"
+        )
+        structure = (
+            "Write the Celtic Cross deep reading like this:\n"
+            "1. First paragraph: the clear overall answer or direction for the question (you may start it with the "
+            "person's name, but no separate greeting sentence before it). For a yes/no question say plainly yes, no, "
+            "likely yes, likely no, or not yet. Commit to it, and keep it consistent with the cards and the lean above.\n"
+            "2. Weave the Cross (positions 1–6) smoothly into connected paragraphs as one cohesive story — do NOT "
+            "write a choppy 1-to-10 list or name any card. Show how the present situation (1) collides with or is "
+            "shaped by the crossing obstacle (2), how the inner mind energy (3) and recent past (4) led here, and "
+            "how the near future (5) flows into the continuing events ahead (6).\n"
+            "3. Weave the Staff (positions 7–10) naturally into the story: explain the person's own attitude (7) and "
+            "the surrounding environment affecting them right now (8), what they secretly hope for or fear inside (9), "
+            "and how all of these threads converge into the final outcome (10).\n"
+            "4. Close with the overall trajectory and 3–5 concrete, practical pieces of advice the person can act on, "
+            "written as flowing prose without bullet symbols or numbered lists.\n\n"
+        )
+    else:
+        cards_section = (
+            f"{who}. They have NO positions: the order is only the order they came out, so do not give any card a "
+            f"month, a house, or a fixed life area:\n"
+            f"{tarot.prompt_lines(cards)}\n"
+        )
+        structure = (
+            "Write the deep reading like this:\n"
+            "1. First paragraph: the clear overall answer or direction for the question (you may start it with the "
+            "person's name, but no separate greeting sentence before it). For a yes/no question say plainly yes, no, "
+            "likely yes, likely no, or not yet. Commit to it, and keep it consistent with the cards and the lean above.\n"
+            "2. Read all the cards TOGETHER. Sort them into 3–5 groups of cards that tell the same story or theme "
+            "(for example the same suit, the same energy, the same people or situation, or cards that echo or contrast "
+            "each other). Let the cards and the question decide the themes; do NOT cover love, work, money, or health "
+            "unless the cards or the question point there. Do NOT go card by card, do NOT assign a card to each month, "
+            "and do NOT give each card its own life area. For each group, write a short paragraph that interprets "
+            "their combined meaning without naming any card, tells the story they tell together, and says which "
+            "direction that group points (growing, blocked, waiting, changing, ending, or returning). You may start "
+            "each group's paragraph with a short plain-text theme label such as 'กลุ่มที่ 1 · …' / 'Group 1 · …' "
+            "on its own line. The label must be a topic, never a card name, a card number, or a position.\n"
+            "3. Highlight the 2–3 strongest messages in the spread (the patterns that stand out most, such as "
+            "many reversed cards, a run of one suit, or a major turning point), and say why they matter, "
+            "without naming any card.\n"
+            "4. Close with the overall picture, where this is heading, then 3–5 concrete, practical pieces of advice "
+            "the person can act on.\n\n"
+        )
     user = (
         f"Language: {language}. Person's name (only to address them at the start of the first sentence; "
         f"no 'hello' or other greeting): {name}.\n"
@@ -772,29 +820,10 @@ def build_deep_prompt(name: str, topic: str, question: str, lang: str, cards: li
         f"Question type: {'yes/no' if yes_no else 'open'}.\n\n"
         f"{context_block}"
         f"{prior_block(prior, keep_advice=True)}"
-        f"{who}. They have NO positions: the order is only the order they came out, so do not give any card a "
-        f"month, a house, or a fixed life area:\n"
-        f"{tarot.prompt_lines(cards)}\n"
+        f"{cards_section}"
         f"{unnamed_reading_rule(cards)}"
         f"Overall lean of the {n} cards (from their upright/reversed balance): {tarot.VERDICT_HINT_EN[lean]}.\n\n"
-        "Write the deep reading like this:\n"
-        "1. First paragraph: the clear overall answer or direction for the question (you may start it with the "
-        "person's name, but no separate greeting sentence before it). For a yes/no question say plainly yes, no, "
-        "likely yes, likely no, or not yet. Commit to it, and keep it consistent with the cards and the lean above.\n"
-        "2. Read all the cards TOGETHER. Sort them into 3–5 groups of cards that tell the same story or theme "
-        "(for example the same suit, the same energy, the same people or situation, or cards that echo or contrast "
-        "each other). Let the cards and the question decide the themes; do NOT cover love, work, money, or health "
-        "unless the cards or the question point there. Do NOT go card by card, do NOT assign a card to each month, "
-        "and do NOT give each card its own life area. For each group, write a short paragraph that interprets "
-        "their combined meaning without naming any card, tells the story they tell together, and says which "
-        "direction that group points (growing, blocked, waiting, changing, ending, or returning). You may start "
-        "each group's paragraph with a short plain-text theme label such as 'กลุ่มที่ 1 · …' / 'Group 1 · …' "
-        "on its own line. The label must be a topic, never a card name, a card number, or a position.\n"
-        "3. Highlight the 2–3 strongest messages in the spread (the patterns that stand out most, such as "
-        "many reversed cards, a run of one suit, or a major turning point), and say why they matter, "
-        "without naming any card.\n"
-        "4. Close with the overall picture, where this is heading, then 3–5 concrete, practical pieces of advice "
-        "the person can act on.\n\n"
+        f"{structure}"
         "Rules: base everything ONLY on these cards and the question. Do not mention astrology, zodiac signs, "
         "Chinese zodiac, birth dates, birth times, or numerology. Be polite and kind, but do not sugarcoat or hedge: "
         "no phrases like 'it depends on you', 'anything is possible', 'only time will tell', 'ask your heart'. "
@@ -819,7 +848,7 @@ def llm_generate(
     if not api_key or not cards:
         return None
     base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    deep = len(cards) == DEEP_COUNT and deck != "oracle"
+    deep = tarot.is_deep_count(len(cards)) and deck != "oracle"
     model = deep_model() if deep else os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
     if deep:
         builder = build_deep_prompt
@@ -875,17 +904,20 @@ def llm_generate(
 # Random tarot matches own-cards: 1–5 cards, still 1 credit. Oracle stays 1–3.
 TAROT_DRAW_COUNTS = tuple(range(tarot.OWN_MIN, tarot.OWN_MAX + 1))  # (1, 2, 3, 4, 5)
 ORACLE_DRAW_COUNTS = (1, 2, 3)
+CELTIC_CROSS_COUNT = tarot.CELTIC_CROSS_COUNT  # 10: Celtic Cross tarot spread (never oracle)
 DEEP_COUNT = tarot.DEEP_COUNT            # 12: tarot only (never oracle)
-DEEP_COST = billing.DEEP_READING_COST    # question credits for a 12-card reading
+DEEP_COUNTS = tarot.DEEP_COUNTS          # (10, 12): 20-credit deep tarot spreads
+DEEP_COST = billing.DEEP_READING_COST    # question credits for a 12-card deep reading
+CELTIC_COST = billing.CELTIC_COST        # question credits for a 10-card Celtic Cross
 DEFAULT_DRAW_COUNT = 3
 
 
 def parse_card_count(body: dict[str, Any], deck: str = "tarot") -> int:
-    """How many cards to draw. Tarot: 1–5 (default 3) or 12 for the deep reading.
+    """How many cards to draw. Tarot: 1–5 (default 3), 10 (Celtic Cross), or 12 (deep reading).
     Oracle: 1, 2 or 3 (default 3). Own-card mode does not use this."""
     if deck == "tarot":
-        allowed = TAROT_DRAW_COUNTS + (DEEP_COUNT,)
-        msg = "Please choose 1, 2, 3, 4, 5 or 12 cards."
+        allowed = TAROT_DRAW_COUNTS + DEEP_COUNTS
+        msg = "Please choose 1, 2, 3, 4, 5, 10 or 12 cards."
     else:
         allowed = ORACLE_DRAW_COUNTS
         msg = "Please choose 1, 2 or 3 cards."
@@ -908,7 +940,9 @@ def parse_card_count(body: dict[str, Any], deck: str = "tarot") -> int:
 
 
 def reading_cost(card_count: int) -> int:
-    """Question credits a reading uses: 20 for the 12-card deep reading, otherwise 1."""
+    """Question credits a reading uses: 15 for the 10-card Celtic Cross, 20 for the 12-card deep reading, otherwise 1."""
+    if card_count == CELTIC_CROSS_COUNT:
+        return CELTIC_COST
     return DEEP_COST if card_count == DEEP_COUNT else 1
 
 
@@ -952,7 +986,10 @@ def generate_reading(params: dict[str, Any]) -> dict[str, Any]:
         cards = tarot.draw(count)
         premium = tarot.premium_from_cards(cards, lang)
         lean = tarot.verdict_scaled(cards)
-        heading_th, heading_en = tarot.HEADING_TH, tarot.HEADING_EN
+        if count == CELTIC_CROSS_COUNT:
+            heading_th, heading_en = tarot.CELTIC_HEADING_TH, tarot.CELTIC_HEADING_EN
+        else:
+            heading_th, heading_en = tarot.HEADING_TH, tarot.HEADING_EN
         generated = llm_generate(name, "", question, lang, cards=cards,
                                  details=params.get("details", ""), deck="tarot",
                                  **({"prior": params["prior"]} if params.get("prior") else {}))
@@ -1020,8 +1057,13 @@ def generate_own_reading(params: dict[str, Any]) -> dict[str, Any]:
         "lang": lang,
         "reading": text,
         "premium": premium,
-        "tarot": {"headingTh": OWN_HEADING_TH, "headingEn": OWN_HEADING_EN, "cards": cards,
-                  "lean": lean, "drawnBy": "self"},
+        "tarot": {
+            "headingTh": f"{OWN_HEADING_TH} · Celtic Cross 10 ใบ" if len(cards) == CELTIC_CROSS_COUNT else OWN_HEADING_TH,
+            "headingEn": f"{OWN_HEADING_EN} · Celtic Cross" if len(cards) == CELTIC_CROSS_COUNT else OWN_HEADING_EN,
+            "cards": cards,
+            "lean": lean,
+            "drawnBy": "self",
+        },
         "profile": birthprofile.build_profile(params["birth"], params.get("birthTime")) if params.get("birth") else None,
     }
 
@@ -1821,8 +1863,18 @@ class Handler(SimpleHTTPRequestHandler):
             self._handle(run)
             return
         if route == "/api/deck":
-            self._send(200, {"ok": True, "min": tarot.OWN_MIN, "max": tarot.OWN_MAX, "deep": tarot.DEEP_COUNT,
-                                  "deepCost": DEEP_COST, "cards": tarot.picker_deck()})
+            self._send(200, {
+                "ok": True,
+                "min": tarot.OWN_MIN,
+                "max": tarot.OWN_MAX,
+                "celtic": tarot.CELTIC_CROSS_COUNT,
+                "deep": tarot.DEEP_COUNT,
+                "deepCounts": list(tarot.DEEP_COUNTS),
+                "deepCost": DEEP_COST,
+                "celticCost": CELTIC_COST,
+                "celticPositions": [{"num": i, "th": th, "en": en} for i, (th, en) in enumerate(tarot.CELTIC_CROSS_POSITIONS, start=1)],
+                "cards": tarot.picker_deck(),
+            })
             return
         if route == "/api/oracle":
             self._send(200, {"ok": True, "back": oracle.back_path()})
