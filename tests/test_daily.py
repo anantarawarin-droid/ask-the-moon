@@ -50,15 +50,19 @@ class BangkokDay(unittest.TestCase):
         days.add(today - timedelta(days=6))
         self.assertEqual(daily.streak_length(days, today), 7)
         self.assertTrue(daily.grant_due(days, today))
+        self.assertFalse(daily.grant_due(days, today, grants_already=1))
         self.assertEqual(daily.filled_dots(7), 7)
         self.assertEqual(daily.filled_dots(8), 1)
-        # Yesterday's run is still alive if today is not checked in yet.
+        # Days already checked in stay counted if today is still open.
         yesterday = days - {today}
         self.assertEqual(daily.streak_length(yesterday, today), 6)
         self.assertFalse(daily.grant_due(yesterday, today))
-        # A gap yesterday ends it.
-        broken = {today - timedelta(days=i) for i in range(3, 9)}
-        self.assertEqual(daily.streak_length(broken, today), 0)
+        # A gap does not drop earlier check-in days.
+        gapped = {today - timedelta(days=i) for i in (0, 1, 2, 4, 5, 6)}
+        self.assertEqual(daily.streak_length(gapped, today), 6)
+        self.assertEqual(daily.filled_dots(daily.streak_length(gapped, today)), 6)
+        later = today + timedelta(days=3)
+        self.assertEqual(daily.streak_length(gapped, later), 6)
 
 
 class DailyCopy(unittest.TestCase):
@@ -94,7 +98,10 @@ class DailyCopy(unittest.TestCase):
         self.assertIn('card.reversed\n    ? `<span class="daily-orient">', JS)
         self.assertIn("dailyDraw", JS)
         self.assertIn("/api/admin/streak-grants", ADMIN)
-        self.assertIn("เครดิตจากสตรีค", ADMIN)
+        self.assertIn("เครดิตจากเช็คอิน 7 วัน", ADMIN)
+        self.assertIn("เช็คอินสะสมครบ 7 วัน", ADMIN)
+        self.assertNotIn("ติดต่อกัน", ADMIN)
+        self.assertNotIn("consecutive", ADMIN.lower())
 
     def test_drawn_card_collapses_and_can_be_hidden_for_the_day(self):
         self.assertIn('id="daily-bar"', HTML)
@@ -215,7 +222,7 @@ class DailyCard(unittest.TestCase):
 
     def test_seven_days_grants_one_credit_once_and_keeps_the_free_question(self):
         uid = self.user("streak_01")
-        # End on the real Bangkok today so the admin "current streak" is this run.
+        # End on the real Bangkok today so the admin check-in count is this run.
         today = daily.bangkok_today()
         start = today - timedelta(days=7)
         for i in range(6):
@@ -266,16 +273,91 @@ class DailyCard(unittest.TestCase):
         self.assertEqual(len(self.svc.list_streak_grants()), 2)
         self.assertTrue(self.svc.balance(uid)["freeAvailable"])
 
-    def test_a_missed_day_resets_the_streak(self):
+    def test_a_missed_day_does_not_reset_progress(self):
         uid = self.user("gap_user1")
         start = date(2026, 7, 1)
-        for i in (0, 1, 2, 4, 5, 6, 7):  # day 3 is missing, so the run at the end is only 4 days
-            self.svc.daily_card(uid, user_id=uid, today=start + timedelta(days=i), create=True)
+        for i in (0, 1, 2):
+            out = self.svc.daily_card(uid, user_id=uid, today=start + timedelta(days=i), create=True)
+            self.assertEqual(out["streak"]["filled"], i + 1)
+        quiet = self.svc.daily_card(uid, user_id=uid, today=start + timedelta(days=3), create=False)
+        self.assertEqual(quiet["streak"]["streak"], 3)
+        self.assertEqual(quiet["streak"]["filled"], 3)
+        self.assertFalse(quiet["streak"]["checkedInToday"])
+        nxt = self.svc.daily_card(uid, user_id=uid, today=start + timedelta(days=4), create=True)
+        self.assertEqual(nxt["streak"]["streak"], 4)
+        self.assertEqual(nxt["streak"]["filled"], 4)
+        self.assertFalse(nxt["granted"])
         self.assertEqual(self.svc.balance(uid)["credits"], 0)
         self.assertEqual(self.svc.list_streak_grants(), [])
-        quiet = self.svc.daily_card(uid, user_id=uid, today=start + timedelta(days=9), create=False)
-        self.assertEqual(quiet["streak"]["streak"], 0)
-        self.assertFalse(quiet["streak"]["checkedInToday"])
+
+    def test_seven_nonconsecutive_days_grant_one_credit_then_restart(self):
+        uid = self.user("gap_user2")
+        start = date(2026, 8, 1)
+        # Days 1, 2, 3, skip 4, then 5, 6, 7, skip 8, then 9 completes the first round.
+        first_round = (0, 1, 2, 4, 5, 6, 8)
+        last = None
+        for n, i in enumerate(first_round, start=1):
+            last = self.svc.daily_card(uid, user_id=uid, today=start + timedelta(days=i), create=True)
+            self.assertEqual(last["streak"]["filled"], n if n < 7 else 7, n)
+            self.assertEqual(last["granted"], n == 7, n)
+        self.assertEqual(last["streak"]["filled"], 7)
+        self.assertTrue(last["streak"]["grantedToday"])
+        self.assertEqual(last["balance"]["credits"], 1)
+        day7 = start + timedelta(days=8)
+        again = self.svc.daily_card(uid, user_id=uid, today=day7, create=True)
+        self.assertFalse(again["granted"])
+        self.assertEqual(again["balance"]["credits"], 1)
+        self.assertEqual(len(self.svc.list_streak_grants()), 1)
+        held = self.svc.daily_card(uid, user_id=uid, today=day7 + timedelta(days=2), create=False)
+        self.assertEqual(held["streak"]["filled"], 7)
+        self.assertFalse(held["granted"])
+        nxt = self.svc.daily_card(uid, user_id=uid, today=day7 + timedelta(days=3), create=True)
+        self.assertFalse(nxt["granted"])
+        self.assertEqual(nxt["streak"]["streak"], 8)
+        self.assertEqual(nxt["streak"]["filled"], 1)
+        self.assertEqual(nxt["balance"]["credits"], 1)
+
+        second_round = (12, 14, 15, 17, 18)
+        for n, i in enumerate(second_round, start=2):
+            out = self.svc.daily_card(uid, user_id=uid, today=start + timedelta(days=i), create=True)
+            self.assertFalse(out["granted"], n)
+            self.assertEqual(out["streak"]["filled"], n, n)
+        finish_day = start + timedelta(days=20)
+        finish = self.svc.daily_card(uid, user_id=uid, today=finish_day, create=True)
+        self.assertTrue(finish["granted"])
+        self.assertEqual(finish["streak"]["filled"], 7)
+        self.assertEqual(finish["balance"]["credits"], 2)
+        replay = self.svc.daily_card(uid, user_id=uid, today=finish_day, create=True)
+        self.assertFalse(replay["granted"])
+        self.assertEqual(replay["balance"]["credits"], 2)
+        grants = self.svc.list_streak_grants()
+        self.assertEqual(len(grants), 2)
+        self.assertEqual({g["day"] for g in grants}, {day7.isoformat(), finish_day.isoformat()})
+        me = next(u for u in self.svc.list_users() if u["username"] == "gap_user2")
+        self.assertEqual(me["streak"], 14)
+        self.assertEqual(me["streakCredits"], 2)
+
+    def test_existing_gapped_checkins_catch_up_without_a_second_grant(self):
+        uid = self.user("legacy_gap")
+        start = date(2026, 9, 1)
+        real = daily.grant_due
+        daily.grant_due = lambda *a, **k: False
+        try:
+            for i in (0, 1, 2, 4, 5, 6, 8, 9):  # 8 stored days, no grant under the old rule
+                self.svc.daily_card(uid, user_id=uid, today=start + timedelta(days=i), create=True)
+        finally:
+            daily.grant_due = real
+        self.assertEqual(self.svc.balance(uid)["credits"], 0)
+        self.assertEqual(self.svc.list_streak_grants(), [])
+        out = self.svc.daily_card(uid, user_id=uid, today=start + timedelta(days=11), create=True)
+        self.assertTrue(out["granted"])
+        self.assertEqual(out["streak"]["streak"], 9)
+        self.assertEqual(out["streak"]["filled"], 2)
+        self.assertEqual(out["balance"]["credits"], 1)
+        again = self.svc.daily_card(uid, user_id=uid, today=start + timedelta(days=11), create=True)
+        self.assertFalse(again["granted"])
+        self.assertEqual(again["balance"]["credits"], 1)
+        self.assertEqual(len(self.svc.list_streak_grants()), 1)
 
     def test_seventh_day_grants_once_under_concurrency(self):
         uid = self.user("racer_01")
@@ -343,7 +425,7 @@ class DailyHttp(tc.Http):
         for i in range(6):
             app.SERVICE.daily_card(uid, user_id=uid, today=start + timedelta(days=i), create=True)
         # The HTTP draw above may have used the real "today", which is not in this backdated run.
-        # Finish the 7th day on the injected calendar so the grant is about the streak, not the clock.
+        # Finish the 7th day on the injected calendar so the grant is about the check-in count, not the clock.
         granted = app.SERVICE.daily_card(uid, user_id=uid, today=start + timedelta(days=6), create=True)
         self.assertTrue(granted["granted"])
         self.assertEqual(app.SERVICE.balance(uid)["credits"], 1)

@@ -856,7 +856,7 @@ class CreditService:
         """Today's card for this identity. Draws once per Bangkok day.
 
         When user_id is set, opening a card that exists for today also checks
-        the account in. The seventh consecutive day adds one credit exactly once.
+        the account in. Every 7th cumulative check-in day adds one credit exactly once.
         """
         if not isinstance(identity, str) or not identity:
             raise ValueError("Missing visitor id.")
@@ -886,7 +886,11 @@ class CreditService:
             data["checkins"][user_id] = sorted(d.isoformat() for d in days)
         granted = False
         key = f"{user_id}|{today.isoformat()}"
-        if have_card and moon_daily.grant_due(days, today) and key not in data["streakGrants"]:
+        grants_already = sum(
+            1 for g in (data.get("streakGrants") or {}).values() if g.get("userId") == user_id
+        )
+        if (have_card and moon_daily.grant_due(days, today, grants_already=grants_already)
+                and key not in data["streakGrants"]):
             data["streakGrants"][key] = {
                 "id": moon_daily.new_grant_id(),
                 "userId": user_id,
@@ -2063,7 +2067,9 @@ class PostgresCreditService:
                     )
                 cur.execute("SELECT day FROM moon_checkins WHERE user_id = %s", (user_id,))
                 days = {moon_daily.as_date(r[0]) for r in cur.fetchall()}
-                if card_id is not None and moon_daily.grant_due(days, today):
+                cur.execute("SELECT COUNT(*) FROM moon_streak_grants WHERE user_id = %s", (user_id,))
+                grants_already = int(cur.fetchone()[0])
+                if card_id is not None and moon_daily.grant_due(days, today, grants_already=grants_already):
                     cur.execute(
                         "INSERT INTO moon_streak_grants (id, user_id, day, credits) VALUES (%s, %s, %s, %s) "
                         "ON CONFLICT (user_id, day) DO NOTHING RETURNING id",
