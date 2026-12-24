@@ -1,4 +1,4 @@
-"""Daily card and the 7-day check-in streak.
+"""Daily card and the 7-day check-in reward.
 
 The message for each card is static: the card's own meaning, plus one short
 action written for that card, in Thai and English, upright and reversed.
@@ -8,10 +8,10 @@ a slow or failed request would leave the page waiting. Static copy is instant,
 costs nothing, and the same card still says the same thing if they come back
 later the same Bangkok day. Paid readings are unchanged and still use the model.
 
-The streak is separate: a signed-in account is checked in once per Bangkok
-day when today's card is opened. Seven consecutive days add exactly one
-credit, the cost of one normal reading, and the grant is recorded so it
-cannot be given twice.
+The check-in reward is separate: a signed-in account is checked in once per
+Bangkok day when today's card is opened. Every 7 cumulative check-in days add
+exactly one credit, the cost of one normal reading, and the grant is recorded
+so it cannot be given twice. A missed day does not reset the count.
 """
 
 from __future__ import annotations
@@ -65,22 +65,12 @@ def draw_one() -> tuple[str, bool]:
 
 
 def streak_length(days: set[date], today: date) -> int:
-    """Consecutive days ending today, or ending yesterday if today is still open.
+    """How many check-in days this account has on or before `today`.
 
-    A gap before yesterday ends the streak. Today not checked in yet does not
-    break a streak that includes yesterday.
+    Missed days stay in the total. Today not checked in yet does not drop
+    earlier days from the count.
     """
-    if today in days:
-        cursor = today
-    elif (today - timedelta(days=1)) in days:
-        cursor = today - timedelta(days=1)
-    else:
-        return 0
-    count = 0
-    while cursor in days:
-        count += 1
-        cursor -= timedelta(days=1)
-    return count
+    return sum(1 for day in days if day <= today)
 
 
 def filled_dots(streak: int, goal: int = GOAL) -> int:
@@ -91,12 +81,17 @@ def filled_dots(streak: int, goal: int = GOAL) -> int:
     return goal if rem == 0 else rem
 
 
-def grant_due(days: set[date], today: date, goal: int = GOAL) -> bool:
-    """True only when today itself completes a round of `goal` days."""
+def grant_due(days: set[date], today: date, goal: int = GOAL, grants_already: int = 0) -> bool:
+    """True when today is checked in and completed rounds exceed grants already given.
+
+    A round is every `goal` cumulative check-in days. Passing `grants_already`
+    keeps a later check-in from paying the same round twice, and lets an
+    account that already passed a round under the old consecutive rule catch
+    up once.
+    """
     if today not in days:
         return False
-    streak = streak_length(days, today)
-    return streak > 0 and streak % goal == 0
+    return (streak_length(days, today) // goal) > max(0, int(grants_already))
 
 
 def streak_payload(days: set[date], today: date, *, signed_in: bool, granted_today: bool) -> dict:
