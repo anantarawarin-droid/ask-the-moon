@@ -23,6 +23,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import hmac
+import secrets
 import hashlib
 from datetime import datetime, timezone
 from http.cookies import SimpleCookie
@@ -41,11 +42,14 @@ import birthprofile
 import google_auth
 import feedback as moon_feedback
 import siamsee
+import the_cue
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 LEGAL_PAGES = {"/privacy": "privacy.html", "/terms": "terms.html"}
 SIAMSEE_PAGE = ("/siamsee", "siamsee.html")
+CUE_PAGE = ("/the-cue", "cue.html")
+CUE_COOKIE = "moon_cue"
 SITE_ORIGIN = "https://foolmoon.lol"
 CANONICAL_HOST = "foolmoon.lol"
 # Render healthCheckPath is empty (TCP bind only). If a path is added later,
@@ -1665,6 +1669,56 @@ class Handler(SimpleHTTPRequestHandler):
         )
         self._send(200, {"ok": True, **result})
 
+    def _cue_device(self) -> tuple[str, bool]:
+        """The HttpOnly device id for The Cue quota. Returns (id, is_new)."""
+        jar = SimpleCookie()
+        try:
+            jar.load(self.headers.get("Cookie") or "")
+        except Exception:
+            pass
+        val = jar[CUE_COOKIE].value.strip() if CUE_COOKIE in jar else ""
+        if len(val) == 32 and all(c in "0123456789abcdef" for c in val):
+            return val, False
+        return secrets.token_hex(16), True
+
+    def _cue_cookie(self, device: str) -> str:
+        proto = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+        secure = "; Secure" if proto == "https" else ""
+        return f"{CUE_COOKIE}={device}; Path=/; Max-Age={400 * 86400}; HttpOnly; SameSite=Lax{secure}"
+
+    def _cue_keys(self, device: str) -> list[str]:
+        ip = self._client_ip() or "?"
+        keys = ["ip:" + hashlib.sha256(("cue-ip:" + ip).encode()).hexdigest()[:32]]
+        user = self._user()
+        if user:
+            keys.append("user:" + user["id"])
+        else:
+            keys.append("dev:" + device)
+        return keys
+
+    def _cue_state(self) -> None:
+        device, is_new = self._cue_device()
+        today = daily.bangkok_today()
+        used = SERVICE.cue_used(self._cue_keys(device), today)
+        self._send(200, {"ok": True, **the_cue.quota_payload(used, today.isoformat())},
+                   cookie=self._cue_cookie(device) if is_new else None)
+
+    def _cue_draw(self) -> None:
+        device, is_new = self._cue_device()
+        today = daily.bangkok_today()
+        try:
+            used = SERVICE.cue_take(self._cue_keys(device), today, the_cue.DAILY_LIMIT)
+        except billing.PaymentError as exc:
+            if exc.code == "cue_limit":
+                self._send(429, {"ok": False, "error": str(exc), "code": exc.code,
+                                 **the_cue.quota_payload(the_cue.DAILY_LIMIT, today.isoformat())},
+                           cookie=self._cue_cookie(device) if is_new else None)
+                return
+            raise
+        card = the_cue.draw()
+        self._send(200, {"ok": True, "card": card, **the_cue.quota_payload(used, today.isoformat())},
+                   cookie=self._cue_cookie(device) if is_new else None)
+
     def _account_payload(self) -> dict[str, Any]:
         user = self._user()
         owner = self._owner()
@@ -1831,6 +1885,12 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if route == SIAMSEE_PAGE[0]:
             self._serve_page(SIAMSEE_PAGE[1])
+            return
+        if route == CUE_PAGE[0]:
+            self._serve_page(CUE_PAGE[1])
+            return
+        if route == "/api/cue/state":
+            self._handle(self._cue_state)
             return
         if route == "/api/packages":
             self._send(200, packages_payload())
@@ -2122,6 +2182,9 @@ class Handler(SimpleHTTPRequestHandler):
                 result = SERVICE.delete_feedback(fb_del.group(1))
                 self._send(200, {"ok": True, **result})
             self._handle(run)
+            return
+        if route == "/api/cue/draw":
+            self._handle(self._cue_draw)
             return
         if route == "/api/siamsee/draw":
             # 1 credit = 2 draws. The first draw takes 1 credit and keeps the 2nd draw

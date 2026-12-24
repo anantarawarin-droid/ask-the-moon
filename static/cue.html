@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0614" />
+  <title>The Cue · ไพ่ออราเคิล 30 ใบ | ถามจันทร์ Ask the Moon</title>
+  <meta name="description" content="The Cue ไพ่ออราเคิล 30 ใบของถามจันทร์ ตั้งคำถามในใจ แล้วเลือกไพ่ 1 ใบ เปิดฟรีวันละ 3 ครั้ง" />
+  <meta name="robots" content="noindex, follow" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Noto+Sans+Thai:wght@300;400;500;600&family=Noto+Serif+Thai:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/cue.css" />
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body class="cue-page">
+  <div class="sky" aria-hidden="true"><div class="veil"></div></div>
+
+  <header class="top">
+    <a class="brand" href="/">
+      <span class="sigil" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" focusable="false">
+          <path d="M14.2 3.15A9.2 9.2 0 1 0 20.7 16.9 7.35 7.35 0 1 1 14.2 3.15z"/>
+        </svg>
+      </span>
+      <span>
+        <strong>ถามจันทร์</strong>
+        <small>Ask the Moon</small>
+      </span>
+    </a>
+  </header>
+
+  <main class="cue">
+    <section class="panel cue-panel" aria-labelledby="cue-title">
+      <p class="cue-kicker">ไพ่ออราเคิล 30 ใบ</p>
+      <h1 class="cue-title" id="cue-title">The Cue</h1>
+      <p class="cue-left" id="cue-left" aria-live="polite">&nbsp;</p>
+
+      <div class="cue-stage" id="cue-stage">
+        <div class="cue-pick" id="cue-pick">
+          <p class="cue-prompt" id="cue-prompt">ตั้งคำถามในใจ แล้วเลือกไพ่ 1 ใบ</p>
+          <div class="cue-fan" id="cue-fan" role="group" aria-label="ไพ่คว่ำหน้า"></div>
+        </div>
+
+        <div class="cue-result" id="cue-result" hidden>
+          <div class="cue-flip" id="cue-flip">
+            <div class="cue-flip-inner" id="cue-flip-inner">
+              <div class="cue-side cue-side-back"><img id="cue-back-img" src="/oracle/card-back-cue.webp?v=1" alt="" width="480" height="654" /></div>
+              <div class="cue-side cue-side-face"><img id="cue-face-img" src="" alt="" width="480" height="654" /></div>
+            </div>
+          </div>
+          <p class="cue-meaning" id="cue-meaning" aria-live="polite"></p>
+          <div class="cue-actions" id="cue-actions">
+            <button type="button" class="btn gold cue-again" id="cue-again">เปิดใบใหม่</button>
+          </div>
+          <p class="cue-done" id="cue-done" hidden>วันนี้เปิดไพ่ครบ 3 ครั้งแล้ว พรุ่งนี้กลับมาเปิดใหม่ได้นะ</p>
+        </div>
+
+        <div class="cue-limit" id="cue-limit" hidden>
+          <img class="cue-limit-back" src="/oracle/card-back-cue.webp?v=1" alt="" width="480" height="654" />
+          <p class="cue-done">วันนี้เปิดไพ่ครบ 3 ครั้งแล้ว พรุ่งนี้กลับมาเปิดใหม่ได้นะ</p>
+        </div>
+      </div>
+
+      <p class="cue-error" id="cue-error" role="alert" hidden></p>
+      <p class="cue-home"><a href="/">กลับหน้าแรก</a></p>
+    </section>
+  </main>
+  <script src="/cue.js" defer></script>
+</body>
+</html>

@@ -391,9 +391,9 @@ class Http(unittest.TestCase):
         self.assertIn('class="choice-grid"', html)
         self.assertIn('data-choice="tarot"', html)
         self.assertIn('data-choice="own"', html)
-        self.assertIn('data-choice="oracle"', html)
+        self.assertIn('id="deck-oracle" href="/the-cue"', html)  # the oracle slot now opens The Cue
         self.assertIn('data-choice="celtic"', html)
-        self.assertEqual(html.count('data-choice="'), 4)  # 2x2: tarot, own, oracle, Celtic Cross
+        self.assertEqual(html.count('data-choice="'), 3)  # 2x2: tarot, own, The Cue link, Celtic Cross
         self.assertLess(html.index('id="deck-tarot"'), html.index('id="mode-own"'))
         self.assertLess(html.index('id="mode-own"'), html.index('id="deck-oracle"'))
         self.assertNotIn('deck-btn-wide', html)
@@ -436,14 +436,14 @@ class Http(unittest.TestCase):
         for phrase in ("จั่วหนึ่งใบต่อชุด", "หมวดละ 1 ใบ", "อย่างละใบ", "one from each group", "one card from each"):
             self.assertNotIn(phrase, html)
             self.assertNotIn(phrase, js)
-        self.assertIn("เลือกได้ 1–3 ใบจากทั้งสำรับ", html)
-        self.assertIn("lets you choose 1–3 cards from the whole deck", js)
+        self.assertIn("เปิดได้ฟรีวันละ 3 ครั้ง ไม่ใช้เครดิต", html)
+        self.assertIn("It is free, 3 draws a day, and uses no credits.", js)
         self.assertIn('id="oracle-theme"', html)
-        self.assertIn('<small data-i18n="deckOracleSub">ธีมคริสต์มาส</small>', html)
+        self.assertIn('<small data-i18n="deckOracleSub">The Cue · ฟรีวันละ 3 ครั้ง</small>', html)
         self.assertIn('data-i18n="oracleTheme">ไพ่ออราเคิลคริสต์มาส 30 ใบ</p>', html)
-        self.assertIn('deckOracleSub: "ธีมคริสต์มาส"', js)
+        self.assertIn('deckOracleSub: "The Cue · ฟรีวันละ 3 ครั้ง"', js)
         self.assertIn('oracleTheme: "ไพ่ออราเคิลคริสต์มาส 30 ใบ"', js)
-        self.assertIn('deckOracleSub: "Christmas theme"', js)
+        self.assertIn('deckOracleSub: "The Cue · 3 free draws a day"', js)
         self.assertIn('oracleTheme: "Christmas oracle · 30 cards"', js)
         self.assertIn('deckOracle: "ไพ่ออราเคิล 30 ใบ"', js)
         self.assertIn('deckOracle: "Oracle · 30 cards"', js)

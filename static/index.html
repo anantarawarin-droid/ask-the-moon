@@ -201,6 +201,7 @@
           <textarea name="details" id="details" rows="3" maxlength="500" aria-describedby="details-hint" data-i18n-placeholder="detailsPh" placeholder="เช่น คุยกับเขามา 3 เดือน ช่วงนี้เขาตอบช้าลง"></textarea>
           <small class="char-count" id="details-count" aria-live="polite">0/500</small>
         </label>
+        </fieldset>
         <div class="choice-grid" role="radiogroup" data-i18n-label="deckLabel" aria-label="สำรับไพ่">
           <button type="button" class="deck-btn is-on" id="deck-tarot" role="radio" aria-checked="true" data-choice="tarot">
             <b data-i18n="deckTarot">ไพ่ทาโรต์</b>
@@ -210,15 +211,16 @@
             <b data-i18n="modeOwn">มีไพ่อยู่แล้ว</b>
             <small data-i18n="modeOwnSub">เลือกไพ่ที่คุณเปิดจากสำรับคุณ 1–5 ใบ</small>
           </button>
-          <button type="button" class="deck-btn" id="deck-oracle" role="radio" aria-checked="false" data-choice="oracle">
+          <a class="deck-btn deck-link" id="deck-oracle" href="/the-cue">
             <b data-i18n="deckOracle">ไพ่ออราเคิล 30 ใบ</b>
-            <small data-i18n="deckOracleSub">ธีมคริสต์มาส</small>
-          </button>
+            <small data-i18n="deckOracleSub">The Cue · ฟรีวันละ 3 ครั้ง</small>
+          </a>
           <button type="button" class="deck-btn" id="mode-celtic" role="radio" aria-checked="false" data-choice="celtic">
             <b data-i18n="deckCeltic">Celtic Cross</b>
             <small data-i18n="deckCelticSub">วางไพ่ 10 ใบ · 15 เครดิต</small>
           </button>
         </div>
+        <fieldset class="form-fields form-fields-rest" disabled>
         <p class="oracle-theme" id="oracle-theme" hidden data-i18n="oracleTheme">ไพ่ออราเคิลคริสต์มาส 30 ใบ</p>
         <div id="picker-home">
         <section class="pick-table" id="pick-table" aria-labelledby="pick-title">
@@ -393,7 +395,7 @@
       </details>
       <details>
         <summary data-i18n="faqQOracle">ไพ่ออราเคิล 30 ใบคืออะไร?</summary>
-        <p data-i18n="faqAOracle">เป็นสำรับของถามจันทร์เอง 30 ใบ ธีมคริสต์มาส ชื่อบนไพ่เป็นภาษาอังกฤษ ชื่อไทยและความหมายอยู่ในคำทำนายหลังจั่วไพ่ แต่ละคำถามเลือกได้ 1–3 ใบจากทั้งสำรับ ใช้เครดิตเหมือนการถามไพ่ทาโรต์</p>
+        <p data-i18n="faqAOracle">The Cue เป็นสำรับของถามจันทร์เอง 30 ใบ ตั้งคำถามในใจ แล้วเลือกไพ่ 1 ใบ จะได้คำชี้แนะสั้น ๆ บนไพ่เป็นคำภาษาอังกฤษ และมีความหมายภาษาไทยอยู่ใต้ไพ่ เปิดได้ฟรีวันละ 3 ครั้ง ไม่ใช้เครดิต</p>
       </details>
       <details>
         <summary data-i18n="faqQ4">คำตอบจากไพ่ใช้ตัดสินใจเรื่องสำคัญได้ไหม?</summary>
