@@ -240,6 +240,7 @@ class Http(unittest.TestCase):
         with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/the-cue") as r:
             html = r.read().decode()
         self.assertIn("ตั้งคำถามในใจ แล้วเลือกไพ่ 1 ใบ", html)
+        self.assertIn("ไพ่ออราเคิล 30 ใบ · ฟรีถึง 7 ม.ค.", html)
         self.assertNotIn("<textarea", html)
 
     def test_guest_three_draws_then_429_even_after_clearing_storage(self):
@@ -315,7 +316,11 @@ class Http(unittest.TestCase):
 
     def test_homepage_slot_links_to_cue(self):
         html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn('id="deck-oracle" href="/the-cue"', html)
+        self.assertIn("The Cue · ฟรีถึง 7 ม.ค.", html)
+        self.assertIn('deckOracleSub: "The Cue · ฟรีถึง 7 ม.ค."', js)
+        self.assertIn('deckOracleSub: "The Cue · free until Jan 7"', js)
 
 
 if __name__ == "__main__":
