@@ -2,7 +2,7 @@
 
 A bilingual (Thai / English) tarot web app. Visitors enter a name, a topic, and a question. The server draws three Rider-Waite-Smith cards and the AI gives a direct answer based only on those cards: a clear answer first, then how the cards support it, then 1–2 concrete pieces of advice. The visitor's birth date (and optional time) feeds a separate **profile panel** — ปีนักษัตร, the birth-date (life path) number with its meaning, and the Western sign — computed in `birthprofile.py`. Birth data is never sent to the AI; the tarot answer stays cards-only.
 
-Visitors get one free question, then buy question credits (PromptPay, approved by the owner on `/admin`). Each AI-written reading uses 1 credit and unlocks the deep reading. Ad banners point advertisers to LINE `ivymoonask`.
+Visitors get one free question, then buy Question Packages (PromptPay). Each AI-written reading uses 1 purchased question and unlocks the deep reading. Ad banners point advertisers to LINE `ivymoonask`.
 
 ## วิธีเปิดใช้ / How to run
 
@@ -29,6 +29,7 @@ Optional environment variables:
 | `PROMPTPAY_ID` | Your PromptPay phone (10 digits) or national ID (13 digits). Unset = "payment coming soon" |
 | `ADMIN_TOKEN` | Long random password for `/admin`. Unset = admin disabled |
 | `SLIPOK_BRANCH_ID`, `SLIPOK_API_KEY` | SlipOK branch + API key for automatic slip checks. Unset = no upload box (QR + LINE flow only) |
+| `OMISE_SECRET_KEY` | Omise / Opn secret key. When set, `POST /api/omise/promptpay` creates a PromptPay QR charge and `POST /api/webhook/omise` grants the package after the charge is re-checked with Omise. Unset = existing SlipOK / PromptPay flow stays in place |
 | `DATABASE_URL` | Postgres URL (e.g. Neon). When set, balances and orders live in Postgres and survive redeploys. TLS is required by default |
 | `DATA_DIR` | JSON fallback location when there is no `DATABASE_URL` (default `./data`) |
 

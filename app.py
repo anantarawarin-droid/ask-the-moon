@@ -31,6 +31,8 @@ from pathlib import Path
 from typing import Any
 
 import credits as billing
+import omise
+import provider
 import slips
 import tarot
 import tarot_pages
@@ -44,14 +46,14 @@ import siamsee
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
-LEGAL_PAGES = {"/privacy": "privacy.html", "/terms": "terms.html"}
+LEGAL_PAGES = {"/privacy": "privacy.html", "/terms": "terms.html", "/refund": "refund.html"}
 SIAMSEE_PAGE = ("/siamsee", "siamsee.html")
 SITE_ORIGIN = "https://foolmoon.lol"
 CANONICAL_HOST = "foolmoon.lol"
 # Render healthCheckPath is empty (TCP bind only). If a path is added later,
 # /api/health on a non-canonical host must still return 200, not a 301.
 HEALTH_EXEMPT_PATHS = frozenset({"/api/health"})
-PUBLIC_PAGES = ("/", "/privacy", "/terms", *tarot_pages.PATHS, *tarot_pages.EN_PATHS)
+PUBLIC_PAGES = ("/", "/privacy", "/terms", "/refund", *tarot_pages.PATHS, *tarot_pages.EN_PATHS)
 PORT = int(os.environ.get("PORT", "5050"))
 HOST = os.environ.get("HOST", "0.0.0.0")
 DATA_DIR = os.environ.get("DATA_DIR") or str(ROOT / "data")
@@ -1377,6 +1379,77 @@ def contacts_payload() -> list[dict[str, str]]:
     return out
 
 
+def create_omise_promptpay(visitor_id: str, amount: Any) -> dict[str, Any]:
+    """Create (or reuse) an order and an Omise PromptPay charge, then return the QR."""
+    if not omise.enabled():
+        raise billing.PaymentError("Omise PromptPay is not configured.", 503, "omise_disabled")
+    pkg = billing.package_for_amount(amount)
+    order = SERVICE.create_order(visitor_id, pkg["price"])
+    existing_id = order.get("omiseChargeId")
+    if existing_id and omise.valid_charge_id(str(existing_id)):
+        charge = omise.retrieve_charge(str(existing_id))
+        if omise.charge_is_paid(charge):
+            SERVICE.approve_with_omise(order["code"], str(existing_id))
+            order = SERVICE.find_order_by_omise(str(existing_id)) or order
+        elif str(charge.get("status") or "") == "pending":
+            qr = omise.qr_image_url(charge) or order.get("omiseQrUrl")
+            if qr:
+                return {
+                    "ok": True,
+                    "order": billing.public_order(order),
+                    "omise": {"chargeId": existing_id, "qrImageUrl": qr, "status": "pending"},
+                    "line": "ivymoonask",
+                }
+    charge = omise.create_promptpay_charge(int(order["price"]), order["code"])
+    qr = omise.qr_image_url(charge)
+    order = SERVICE.attach_omise_charge(order["code"], str(charge["id"]), str(qr))
+    return {
+        "ok": True,
+        "order": billing.public_order(order),
+        "omise": {"chargeId": charge["id"], "qrImageUrl": qr, "status": charge.get("status") or "pending"},
+        "line": "ivymoonask",
+    }
+
+
+def handle_omise_webhook(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """Verify charge.complete against the Omise API, then grant the package once."""
+    if not omise.enabled():
+        raise billing.PaymentError("Omise PromptPay is not configured.", 503, "omise_disabled")
+    key = str(body.get("key") or "")
+    if key != "charge.complete":
+        return 200, {"ok": True, "ignored": True, "key": key}
+    data = body.get("data") if isinstance(body.get("data"), dict) else {}
+    charge_id = str(data.get("id") or "")
+    if not omise.valid_charge_id(charge_id):
+        raise billing.PaymentError("Webhook charge id is missing or invalid.", 400, "bad_charge")
+    # Never trust the webhook body: re-fetch the charge with the secret key.
+    charge = omise.retrieve_charge(charge_id)
+    if str(charge.get("id") or "") != charge_id:
+        raise billing.PaymentError("Verified charge id does not match.", 400, "charge_mismatch")
+    if not omise.charge_is_paid(charge):
+        return 200, {"ok": True, "credited": False, "status": charge.get("status")}
+    amount = omise.charge_amount_thb(charge)
+    order_code = omise.charge_order_code(charge)
+    order = SERVICE.find_order_by_omise(charge_id)
+    if order is None and order_code:
+        order = SERVICE.get_order(order_code)
+    if order is None:
+        raise billing.PaymentError("No order matches this charge.", 404, "not_found")
+    if order.get("omiseChargeId") and order.get("omiseChargeId") != charge_id:
+        raise billing.PaymentError("This order is linked to a different charge.", 409, "charge_mismatch")
+    if amount is None or int(order["price"]) != int(amount):
+        raise billing.PaymentError("Charge amount does not match the order.", 409, "amount_mismatch")
+    if not order.get("omiseChargeId"):
+        SERVICE.attach_omise_charge(order["code"], charge_id, omise.qr_image_url(charge) or "")
+    result = SERVICE.approve_with_omise(order["code"], charge_id)
+    return 200, {
+        "ok": True,
+        "credited": not result["alreadyApproved"],
+        "alreadyApproved": result["alreadyApproved"],
+        "order": billing.public_order(result["order"]),
+    }
+
+
 def packages_payload() -> dict[str, Any]:
     return {
         "ok": True,
@@ -1384,8 +1457,9 @@ def packages_payload() -> dict[str, Any]:
         "basePrice": billing.BASE_PRICE,
         "maxAmount": billing.MAX_AMOUNT,
         "packages": billing.current_packages(),
-        "paymentEnabled": billing.promptpay_id_from_env() is not None,
-        "slipEnabled": billing.promptpay_id_from_env() is not None and slips.enabled(),
+        "paymentEnabled": omise.enabled() or billing.promptpay_id_from_env() is not None,
+        "omiseEnabled": omise.enabled(),
+        "slipEnabled": (not omise.enabled()) and billing.promptpay_id_from_env() is not None and slips.enabled(),
         "slipMaxBytes": slips.MAX_BYTES,
         "line": DEFAULT_LINE,
         "contacts": contacts_payload(),
@@ -1411,6 +1485,8 @@ def sitemap_lastmod() -> str:
         STATIC / "index.html",
         STATIC / "privacy.html",
         STATIC / "terms.html",
+        STATIC / "refund.html",
+        ROOT / "provider.py",
         ROOT / "tarot_pages.py",
         ROOT / "tarot_meanings.py",
         ROOT / "tarot_meanings_en.py",
@@ -1440,7 +1516,7 @@ def sitemap_xml() -> bytes:
 
 
 REVALIDATE_PATHS = frozenset({"/index.html", "/"})
-SHORT_CACHE_PATHS = frozenset({"/robots.txt", "/sitemap.xml", "/privacy", "/terms", "/tarot", "/en/tarot"})
+SHORT_CACHE_PATHS = frozenset({"/robots.txt", "/sitemap.xml", "/privacy", "/terms", "/refund", "/tarot", "/en/tarot"})
 LONG_CACHE = "public, max-age=31536000, immutable"
 LONG_CACHE_EXT = frozenset({
     ".webp", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico",
@@ -1453,13 +1529,21 @@ def asset_version(name: str) -> str:
     return hashlib.sha256((STATIC / name).read_bytes()).hexdigest()[:10]
 
 
+def inject_provider(html: str) -> str:
+    """Fill provider contact placeholders. Email stays omitted while PROVIDER_EMAIL is blank."""
+    html = html.replace("<!--PROVIDER_CONTACT-->", provider.contact_html())
+    html = html.replace("<!--PROVIDER_BILLING_TH-->", provider.billing_line_th())
+    html = html.replace("<!--PROVIDER_BILLING_EN-->", provider.billing_line_en())
+    return html
+
+
 def index_html() -> bytes:
     """index.html with ?v=<content hash> on app.js/styles.css/og-image, so a deploy always loads fresh files."""
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     html = html.replace('href="/styles.css"', f'href="/styles.css?v={asset_version("styles.css")}"', 1)
     html = html.replace('src="/app.js"', f'src="/app.js?v={asset_version("app.js")}"', 1)
     html = html.replace("/og-image.jpg", f"/og-image.jpg?v={asset_version('og-image.jpg')}")
-    return html.encode("utf-8")
+    return inject_provider(html).encode("utf-8")
 
 
 def cache_control_for(route: str, query: str = "") -> str | None:
@@ -1600,7 +1684,7 @@ class Handler(SimpleHTTPRequestHandler):
         return False
 
     def _serve_404(self) -> None:
-        body = (STATIC / "404.html").read_bytes()
+        body = inject_provider((STATIC / "404.html").read_text(encoding="utf-8")).encode("utf-8")
         self._skip_default_cache = True
         self.send_response(404)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -1766,7 +1850,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
 
     def _serve_page(self, name: str) -> None:
-        self._serve_bytes((STATIC / name).read_bytes(), "text/html; charset=utf-8")
+        html = inject_provider((STATIC / name).read_text(encoding="utf-8"))
+        self._serve_bytes(html.encode("utf-8"), "text/html; charset=utf-8")
 
     def _serve_admin_page(self) -> None:
         page = (STATIC / "admin.html").read_bytes()
@@ -1784,7 +1869,7 @@ class Handler(SimpleHTTPRequestHandler):
     def _handle(self, fn) -> None:
         try:
             fn()
-        except (billing.PaymentError, accounts.AuthError) as exc:
+        except (billing.PaymentError, accounts.AuthError, omise.OmiseError) as exc:
             self._send(exc.status, {"ok": False, "error": str(exc), "code": exc.code})
         except (ValueError, json.JSONDecodeError) as exc:
             self._send(400, {"ok": False, "error": str(exc)})
@@ -1818,7 +1903,7 @@ class Handler(SimpleHTTPRequestHandler):
             if page is None:
                 self._serve_404()
             else:
-                self._serve_bytes(page, "text/html; charset=utf-8")
+                self._serve_bytes(inject_provider(page.decode("utf-8")).encode("utf-8"), "text/html; charset=utf-8")
             return
         if route == "/oracle":
             self._serve_404()
@@ -2034,6 +2119,28 @@ class Handler(SimpleHTTPRequestHandler):
                     "promptpay": {"payload": billing.promptpay_payload(pp_id, order["price"])},
                     "line": "ivymoonask",
                 })
+            self._handle(run)
+            return
+        if route == "/api/omise/promptpay":
+            def run() -> None:
+                body = self._json_body()
+                user = self._user()
+                if not user:
+                    raise billing.PaymentError("Please sign up or log in before buying questions.", 401, "login_required")
+                self._send(200, create_omise_promptpay(user["id"], body.get("amount")))
+            self._handle(run)
+            return
+        if route == "/api/webhook/omise":
+            def run() -> None:
+                length = int(self.headers.get("Content-Length") or 0)
+                if length > 64_000:
+                    raise billing.PaymentError("Request too large.", 413, "too_large")
+                raw = self.rfile.read(length) if length else b"{}"
+                body = json.loads(raw.decode("utf-8") or "{}")
+                if not isinstance(body, dict):
+                    raise ValueError("Invalid JSON body.")
+                status, payload = handle_omise_webhook(body)
+                self._send(status, payload)
             self._handle(run)
             return
         if route == "/api/auth/google/redirect":
@@ -2326,6 +2433,7 @@ def main() -> None:
     has_key = bool(os.environ.get("OPENAI_API_KEY"))
     mode = "LLM (OPENAI_API_KEY is set)" if has_key else "template fallback (no OPENAI_API_KEY)"
     pay = "PromptPay on" if billing.promptpay_id_from_env() else "PromptPay off (set PROMPTPAY_ID)"
+    pay += "; Omise PromptPay on" if omise.enabled() else "; Omise PromptPay off (set OMISE_SECRET_KEY)"
     admin = "admin on" if os.environ.get("ADMIN_TOKEN") else "admin off (set ADMIN_TOKEN)"
     admin += "; slip auto-check on" if slips.enabled() else "; slip auto-check off"
     if slips.config_problem():

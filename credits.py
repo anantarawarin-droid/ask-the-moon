@@ -230,6 +230,7 @@ def order_has_slip(order: dict[str, Any]) -> bool:
         or bool(order.get("slipTransRef"))
         or bool(order.get("slipNote"))
         or bool(order.get("slipSummary"))
+        or bool(order.get("omiseChargeId"))
     )
 
 
@@ -633,7 +634,7 @@ class CreditService:
 
     @staticmethod
     def _purgeable_rejected(o: dict[str, Any], cutoff: datetime) -> bool:
-        if o["status"] != "rejected" or o.get("revokedAt") or o.get("slipTransRef"):
+        if o["status"] != "rejected" or o.get("revokedAt") or o.get("slipTransRef") or o.get("omiseChargeId"):
             return False
         raw = o.get("decidedAt")
         if not raw:
@@ -1117,6 +1118,51 @@ class CreditService:
                          slipNote="verified by SlipOK", slipSummary=summary, slipCheckedAt=_now())
             return {"order": dict(order), "alreadyApproved": False, "credits": v["credits"]}
 
+    def attach_omise_charge(self, code: str, charge_id: str, qr_url: str) -> dict[str, Any]:
+        with self.store.transaction() as data:
+            order = data["orders"].get(str(code).upper())
+            if order is None:
+                raise PaymentError("Order not found.", 404, "not_found")
+            for other in data["orders"].values():
+                if other.get("omiseChargeId") == charge_id and other["code"] != order["code"]:
+                    raise PaymentError("This charge is already linked to another order.", 409, "duplicate_charge")
+            order["omiseChargeId"] = charge_id
+            order["omiseQrUrl"] = qr_url
+            return dict(order)
+
+    def find_order_by_omise(self, charge_id: str) -> dict[str, Any] | None:
+        with self.store.read() as data:
+            for order in data["orders"].values():
+                if order.get("omiseChargeId") == charge_id:
+                    return dict(order)
+        return None
+
+    def get_order(self, code: str) -> dict[str, Any] | None:
+        with self.store.read() as data:
+            order = data["orders"].get(str(code).upper())
+            return dict(order) if order else None
+
+    def approve_with_omise(self, code: str, charge_id: str) -> dict[str, Any]:
+        """Atomically: refuse a charge id used by another order, store it, approve once."""
+        with self.store.transaction() as data:
+            order = data["orders"].get(str(code).upper())
+            if order is None:
+                raise PaymentError("Order not found.", 404, "not_found")
+            for other in data["orders"].values():
+                if other.get("omiseChargeId") == charge_id and other["code"] != order["code"]:
+                    raise PaymentError("This charge was already used.", 409, "duplicate_charge")
+            if order["status"] == "approved":
+                if not order.get("omiseChargeId"):
+                    order["omiseChargeId"] = charge_id
+                v = self._visitor(data, order["visitor"])
+                return {"order": dict(order), "alreadyApproved": True, "credits": v["credits"]}
+            if not order_is_open(order):
+                raise PaymentError("Only pending orders can be approved.", 409, "not_pending")
+            v = self._visitor(data, order["visitor"])
+            v["credits"] += int(order["questions"])
+            order.update(status="approved", decidedAt=_now(), omiseChargeId=charge_id)
+            return {"order": dict(order), "alreadyApproved": False, "credits": v["credits"]}
+
 
 def public_order(order: dict[str, Any]) -> dict[str, Any]:
     out = {k: order[k] for k in ("code", "price", "questions", "bonus", "status", "createdAt", "decidedAt")}
@@ -1286,6 +1332,9 @@ ALTER TABLE moon_orders ADD COLUMN IF NOT EXISTS slip_summary TEXT;
 ALTER TABLE moon_orders ADD COLUMN IF NOT EXISTS slip_trans_ref TEXT;
 ALTER TABLE moon_orders ADD COLUMN IF NOT EXISTS slip_checked_at TIMESTAMPTZ;
 CREATE UNIQUE INDEX IF NOT EXISTS moon_orders_slip_ref_idx ON moon_orders (slip_trans_ref) WHERE slip_trans_ref IS NOT NULL;
+ALTER TABLE moon_orders ADD COLUMN IF NOT EXISTS omise_charge_id TEXT;
+ALTER TABLE moon_orders ADD COLUMN IF NOT EXISTS omise_qr_url TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS moon_orders_omise_charge_idx ON moon_orders (omise_charge_id) WHERE omise_charge_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS moon_users (
     id           TEXT PRIMARY KEY,
     username     TEXT NOT NULL,
@@ -1389,8 +1438,8 @@ class PostgresCreditService:
     kind = "postgres"
     ORDER_COLS = ("code, visitor, price, questions, bonus, status, created_at, decided_at, "
                   "slip_attempts, slip_status, slip_note, slip_summary, slip_trans_ref, slip_checked_at, "
-                  "revoked_at, revoked_credits")
-    NCOLS = 16
+                  "revoked_at, revoked_credits, omise_charge_id, omise_qr_url")
+    NCOLS = 18
 
     def __init__(self, url: str):
         self.cfg = parse_database_url(url)
@@ -1528,7 +1577,8 @@ class PostgresCreditService:
 
     def _order(self, row) -> dict[str, Any]:
         (code, visitor, price, questions, bonus, status, created, decided,
-         attempts, slip_status, slip_note, slip_summary, slip_ref, slip_checked, revoked_at, revoked_credits) = row
+         attempts, slip_status, slip_note, slip_summary, slip_ref, slip_checked, revoked_at, revoked_credits,
+         omise_charge_id, omise_qr_url) = row
         try:
             summary = json.loads(slip_summary) if slip_summary else None
         except ValueError:
@@ -1537,7 +1587,8 @@ class PostgresCreditService:
                 "status": status, "createdAt": _iso(created), "decidedAt": _iso(decided),
                 "slipAttempts": attempts or 0, "slipStatus": slip_status, "slipNote": slip_note,
                 "slipSummary": summary, "slipTransRef": slip_ref, "slipCheckedAt": _iso(slip_checked),
-                "revokedAt": _iso(revoked_at), "revokedCredits": revoked_credits}
+                "revokedAt": _iso(revoked_at), "revokedCredits": revoked_credits,
+                "omiseChargeId": omise_charge_id, "omiseQrUrl": omise_qr_url}
 
     # -- visitors -------------------------------------------------------------
     def balance(self, visitor_id: str) -> dict[str, Any]:
@@ -1796,12 +1847,12 @@ class PostgresCreditService:
             no_slip = (
                 "slip_attempts = 0 AND slip_status IS NULL "
                 "AND slip_trans_ref IS NULL AND slip_note IS NULL "
-                "AND slip_summary IS NULL"
+                "AND slip_summary IS NULL AND omise_charge_id IS NULL"
             )
             has_slip = (
                 "(slip_attempts > 0 OR slip_status IS NOT NULL "
                 "OR slip_trans_ref IS NOT NULL OR slip_note IS NOT NULL "
-                "OR slip_summary IS NOT NULL)"
+                "OR slip_summary IS NOT NULL OR omise_charge_id IS NOT NULL)"
             )
             # Leftover expired rows with a slip are listed and moved to rejected.
             # Pending orders that already have a slip stay pending for review.
@@ -1835,6 +1886,7 @@ class PostgresCreditService:
             cur.execute(
                 "DELETE FROM moon_orders "
                 "WHERE status = 'rejected' AND revoked_at IS NULL AND slip_trans_ref IS NULL "
+                "AND omise_charge_id IS NULL "
                 "AND decided_at IS NOT NULL AND decided_at < now() - make_interval(days => %s)",
                 (int(days),),
             )
@@ -2362,6 +2414,74 @@ class PostgresCreditService:
                 "slip_status = 'verified', slip_note = 'verified by SlipOK', slip_summary = %s, slip_checked_at = now() "
                 f"WHERE code = %s RETURNING {self.ORDER_COLS}",
                 (trans_ref, json.dumps(summary, ensure_ascii=False), order["code"]),
+            )
+            return {"order": self._order(cur.fetchone()), "alreadyApproved": False, "credits": credits_now}
+        return self._run(fn)
+
+    def attach_omise_charge(self, code: str, charge_id: str, qr_url: str) -> dict[str, Any]:
+        def fn(cur):
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("moon-omise:" + charge_id,))
+            cur.execute(f"SELECT {self.ORDER_COLS} FROM moon_orders WHERE code = %s FOR UPDATE", (str(code).upper(),))
+            row = cur.fetchone()
+            if row is None:
+                raise PaymentError("Order not found.", 404, "not_found")
+            order = self._order(row)
+            cur.execute("SELECT 1 FROM moon_orders WHERE omise_charge_id = %s AND code <> %s",
+                        (charge_id, order["code"]))
+            if cur.fetchone():
+                raise PaymentError("This charge is already linked to another order.", 409, "duplicate_charge")
+            cur.execute(
+                f"UPDATE moon_orders SET omise_charge_id = %s, omise_qr_url = %s "
+                f"WHERE code = %s RETURNING {self.ORDER_COLS}",
+                (charge_id, qr_url, order["code"]),
+            )
+            return self._order(cur.fetchone())
+        return self._run(fn)
+
+    def find_order_by_omise(self, charge_id: str) -> dict[str, Any] | None:
+        def fn(cur):
+            cur.execute(f"SELECT {self.ORDER_COLS} FROM moon_orders WHERE omise_charge_id = %s", (charge_id,))
+            row = cur.fetchone()
+            return self._order(row) if row else None
+        return self._run(fn)
+
+    def get_order(self, code: str) -> dict[str, Any] | None:
+        def fn(cur):
+            cur.execute(f"SELECT {self.ORDER_COLS} FROM moon_orders WHERE code = %s", (str(code).upper(),))
+            row = cur.fetchone()
+            return self._order(row) if row else None
+        return self._run(fn)
+
+    def approve_with_omise(self, code: str, charge_id: str) -> dict[str, Any]:
+        def fn(cur):
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("moon-omise:" + charge_id,))
+            cur.execute(f"SELECT {self.ORDER_COLS} FROM moon_orders WHERE code = %s FOR UPDATE", (str(code).upper(),))
+            row = cur.fetchone()
+            if row is None:
+                raise PaymentError("Order not found.", 404, "not_found")
+            order = self._order(row)
+            cur.execute("SELECT 1 FROM moon_orders WHERE omise_charge_id = %s AND code <> %s",
+                        (charge_id, order["code"]))
+            if cur.fetchone():
+                raise PaymentError("This charge was already used.", 409, "duplicate_charge")
+            if order["status"] == "approved":
+                cur.execute("UPDATE moon_orders SET omise_charge_id = COALESCE(omise_charge_id, %s) WHERE code = %s",
+                            (charge_id, order["code"]))
+                cur.execute("SELECT credits FROM moon_visitors WHERE id = %s", (order["visitor"],))
+                r = cur.fetchone()
+                return {"order": order, "alreadyApproved": True, "credits": int(r[0]) if r else 0}
+            if not order_is_open(order):
+                raise PaymentError("Only pending orders can be approved.", 409, "not_pending")
+            cur.execute(
+                "INSERT INTO moon_visitors (id, credits) VALUES (%s, %s) "
+                "ON CONFLICT (id) DO UPDATE SET credits = moon_visitors.credits + EXCLUDED.credits RETURNING credits",
+                (order["visitor"], int(order["questions"])),
+            )
+            credits_now = int(cur.fetchone()[0])
+            cur.execute(
+                "UPDATE moon_orders SET status = 'approved', decided_at = now(), omise_charge_id = %s "
+                f"WHERE code = %s RETURNING {self.ORDER_COLS}",
+                (charge_id, order["code"]),
             )
             return {"order": self._order(cur.fetchone()), "alreadyApproved": False, "credits": credits_now}
         return self._run(fn)

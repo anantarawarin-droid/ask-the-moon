@@ -44,7 +44,7 @@ class PricingConsistency(unittest.TestCase):
         # No "value ฿225"/strike-through prices, no "X questions + Y free" headline.
         for gone in ("worthPay", "dict.worth(", "<s>", "bonusFree", "bestGet", "฿225", "225"):
             self.assertNotIn(gone, JS, gone)
-        self.assertIn("`${pkg.price} บาท ได้ ${pkg.questions} เครดิต`", JS)
+        self.assertIn("`${pkg.price} บาท ได้ ${pkg.questions} คำถาม`", JS)
         self.assertIn("ถูกลง ${pct}%", JS)
         self.assertIn("HOT PICK · แนะนำ", JS)
         self.assertIn('valueTag: "คุ้มที่สุด"', JS)
@@ -58,13 +58,13 @@ class PricingConsistency(unittest.TestCase):
         self.assertNotIn("moon-price-notice", JS)
         self.assertNotIn("return-notice", HTML)
         self.assertNotIn("price-banner", HTML)
-        self.assertIn("คำถามละ 15 บาท ยิ่งเติมมาก ยิ่งได้คำถามโบนัสฟรี", HTML)
+        self.assertIn("คำถามละ 15 บาท ยิ่งซื้อแพ็กเกจใหญ่ ยิ่งได้คำถามโบนัสฟรี", HTML)
         self.assertIn("ตอนนี้ถามจันทร์ปรับราคากลับมาเหมือนเดิมแล้ว ขอบคุณสำหรับเสียงตอบรับที่ดีในช่วง Special Sale 3 วัน", HTML)
-        self.assertIn("เริ่มต้น 15 บาท ได้ 1 เครดิต", HTML)
+        self.assertIn("เริ่มต้น 15 บาท ได้ 1 คำถาม", HTML)
         # Rendered badge text uses the live package totals.
         p = next(x for x in billing.current_packages() if x["bestValue"])
-        badge = f"{p['price']} บาท ได้ {p['questions']} เครดิต"
-        self.assertEqual(badge, "150 บาท ได้ 20 เครดิต")
+        badge = f"{p['price']} บาท ได้ {p['questions']} คำถาม"
+        self.assertEqual(badge, "150 บาท ได้ 20 คำถาม")
         self.assertIn("พอดีบทอ่าน 12 ใบ", JS)
 
 
@@ -139,11 +139,11 @@ class PayStepsWording(unittest.TestCase):
     def test_steps_say_upload_not_line(self):
         index = (ROOT / "static" / "index.html").read_text()
         js = (ROOT / "static" / "app.js").read_text()
-        for text in ("เลือกแพ็กเกจ แล้วสแกน QR พร้อมเพย์ด้วยแอปธนาคาร", "อัปโหลดสลิปบนหน้านี้ ระบบตรวจสอบให้อัตโนมัติ",
-                     "เครดิตเข้าบัญชีของคุณทันทีหลังตรวจผ่าน"):
+        for text in ("เลือกแพ็กเกจ แล้วสแกน QR พร้อมเพย์ด้วยแอปธนาคาร", "สแกนชำระผ่าน PromptPay QR และรับสิทธิ์ใช้งานอัตโนมัติทันที",
+                     "คำถามจากแพ็กเกจเข้าบัญชีของคุณทันทีหลังชำระผ่าน"):
             self.assertIn(text, index)
             self.assertIn(text, js)
-        self.assertIn("Upload your slip on this page and it's verified automatically.", js)
+        self.assertIn("Scan to pay with PromptPay QR and receive access automatically.", js)
 
     def test_no_send_slip_via_line_anywhere(self):
         files = [ROOT / "static" / n for n in ("index.html", "app.js", "admin.html")] + [ROOT / "slips.py", ROOT / "app.py"]
@@ -158,10 +158,10 @@ class PayStepsWording(unittest.TestCase):
         self.assertNotIn("copy-code", js)
         self.assertNotIn("payStep3", js)
         self.assertNotIn("line-btn\" href=\"https://line.me/ti/p/~ivymoonask\" target=\"_blank\" rel=\"noopener\">${escapeHtml(dict.payLine)}", body)
-        for text in ("สแกน QR ด้วยแอปธนาคาร แล้วโอน", "อัปโหลดสลิปด้านล่าง ระบบตรวจและเติมเครดิตให้ทันที",
-                     "กำลังตรวจสอบเพิ่มเติม เครดิตจะเข้าอัตโนมัติเมื่อผ่าน", 'payLine: "มีปัญหา? ติดต่อ LINE"',
-                     "กรุณาแนบสลิปภายใน 30 นาที มิฉะนั้นออเดอร์จะถูกยกเลิกอัตโนมัติ",
-                     "Please upload your slip within 30 minutes, or the order will be cancelled automatically.",
+        for text in ("สแกน QR ด้วยแอปธนาคาร แล้วโอน", "สแกนชำระผ่าน PromptPay QR และรับสิทธิ์ใช้งานอัตโนมัติทันที",
+                     "กำลังตรวจสอบเพิ่มเติม คำถามจะเข้าอัตโนมัติเมื่อผ่าน", 'payLine: "มีปัญหา? ติดต่อ LINE"',
+                     "กรุณาชำระภายใน 30 นาที มิฉะนั้นออเดอร์จะถูกยกเลิกอัตโนมัติ",
+                     "Please complete payment within 30 minutes, or the order will be cancelled automatically.",
                      "pay-expire-note"):
             self.assertIn(text, js)
 
