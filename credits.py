@@ -27,6 +27,7 @@ from typing import Any, Iterator
 from urllib.parse import urlsplit
 
 import daily as moon_daily
+import the_cue
 
 # ---------------------------------------------------------------------------
 # Pricing — the single source of truth. Do not change without the owner.
@@ -327,6 +328,15 @@ def _resolve_draw(draws: dict[str, Any], identity: str, visitor_id: str | None, 
 
 def valid_visitor_id(visitor_id: Any) -> bool:
     return isinstance(visitor_id, str) and bool(VISITOR_RE.match(visitor_id))
+
+
+def _cue_used_from(rows: list[dict[str, Any]], today: date) -> int:
+    """Draws used today: the highest count among the identity keys (0 when none is from today)."""
+    best = 0
+    for row in rows:
+        if row and str(row.get("day", ""))[:10] == today.isoformat():
+            best = max(best, int(row.get("used", 0)))
+    return best
 
 
 class JsonStore:
@@ -1118,6 +1128,31 @@ class CreditService:
             return {"order": dict(order), "alreadyApproved": False, "credits": v["credits"]}
 
 
+    # -- The Cue: free draws, at most the_cue.DAILY_LIMIT per Bangkok day ------
+    def cue_used(self, keys: list[str], today: date) -> int:
+        with self.store.read() as data:
+            rows = data.get("cueDraws", {})
+            return _cue_used_from([(rows.get(k) or {}) for k in keys], today)
+
+    def cue_take(self, keys: list[str], today: date, limit: int) -> int:
+        """Count one draw against every key, or raise 429 when any key is at the limit.
+        Returns the number used today after this draw (the highest across keys)."""
+        with self.store.transaction() as data:
+            rows = data.setdefault("cueDraws", {})
+            used = _cue_used_from([(rows.get(k) or {}) for k in keys], today)
+            if used >= limit:
+                raise PaymentError(the_cue.LIMIT_MESSAGE_TH, 429, "cue_limit")
+            for k in keys:
+                row = rows.get(k) or {}
+                prev = int(row.get("used", 0)) if str(row.get("day", "")) == today.isoformat() else 0
+                rows[k] = {"day": today.isoformat(), "used": prev + 1}
+            # Drop stale days so the file stays small.
+            if len(rows) > 5000:
+                for k in [k for k, v in rows.items() if str(v.get("day", "")) != today.isoformat()]:
+                    rows.pop(k, None)
+            return used + 1
+
+
 def public_order(order: dict[str, Any]) -> dict[str, Any]:
     out = {k: order[k] for k in ("code", "price", "questions", "bonus", "status", "createdAt", "decidedAt")}
     out["slipStatus"] = order.get("slipStatus")
@@ -1365,6 +1400,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS moon_reviews_one_live
 CREATE TABLE IF NOT EXISTS moon_siamsee_pending (
     owner       TEXT PRIMARY KEY,
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS moon_cue_draws (
+    identity    TEXT PRIMARY KEY,
+    day         DATE NOT NULL,
+    used        INTEGER NOT NULL DEFAULT 0 CHECK (used >= 0)
 );
 """
 
@@ -2417,6 +2457,37 @@ class PostgresCreditService:
             if row is None:
                 raise PaymentError("Message not found.", 404, "not_found")
             return {"id": row[0]}
+        return self._run(fn)
+
+
+    # -- The Cue: free draws, at most the_cue.DAILY_LIMIT per Bangkok day ------
+    @staticmethod
+    def _cue_rows(cur, keys: list[str], lock: bool) -> list[dict[str, Any]]:
+        if lock:
+            for k in sorted(set(keys)):
+                cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("moon-cue:" + k,))
+        cur.execute("SELECT identity, day, used FROM moon_cue_draws WHERE identity = ANY(%s)", (list(keys),))
+        return [{"day": moon_daily.as_date(r[1]).isoformat(), "used": int(r[2])} for r in cur.fetchall()]
+
+    def cue_used(self, keys: list[str], today: date) -> int:
+        def fn(cur):
+            return _cue_used_from(self._cue_rows(cur, keys, lock=False), today)
+        return self._run(fn)
+
+    def cue_take(self, keys: list[str], today: date, limit: int) -> int:
+        def fn(cur):
+            used = _cue_used_from(self._cue_rows(cur, keys, lock=True), today)
+            if used >= limit:
+                raise PaymentError(the_cue.LIMIT_MESSAGE_TH, 429, "cue_limit")
+            for k in dict.fromkeys(keys):
+                cur.execute(
+                    "INSERT INTO moon_cue_draws (identity, day, used) VALUES (%s, %s, 1) "
+                    "ON CONFLICT (identity) DO UPDATE SET "
+                    "used = CASE WHEN moon_cue_draws.day = EXCLUDED.day THEN moon_cue_draws.used + 1 ELSE 1 END, "
+                    "day = EXCLUDED.day",
+                    (k, today),
+                )
+            return used + 1
         return self._run(fn)
 
 

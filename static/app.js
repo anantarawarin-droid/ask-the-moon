@@ -16,7 +16,7 @@ const I18N = {
     faqQ3: "เปิดไพ่กี่ใบ?",
     faqA3: "โหมดหลักเลือกได้ 1–5 ใบ (ค่าเริ่มต้น 3 ใบ) ราคาเท่ากัน 1 เครดิต ถ้ามีไพ่ทาโรต์อยู่แล้วจากสำรับที่บ้าน ก็เลือกบนเว็บได้ 1–5 ใบเหมือนกัน",
     faqQOracle: "ไพ่ออราเคิล 30 ใบคืออะไร?",
-    faqAOracle: "เป็นสำรับของถามจันทร์เอง 30 ใบ ธีมคริสต์มาส ชื่อบนไพ่เป็นภาษาอังกฤษ ชื่อไทยและความหมายอยู่ในคำทำนายหลังจั่วไพ่ แต่ละคำถามเลือกได้ 1–3 ใบจากทั้งสำรับ ใช้เครดิตเหมือนการถามไพ่ทาโรต์",
+    faqAOracle: "The Cue เป็นสำรับของถามจันทร์เอง 30 ใบ ตั้งคำถามในใจ แล้วเลือกไพ่ 1 ใบ จะได้คำชี้แนะสั้น ๆ บนไพ่เป็นคำภาษาอังกฤษ และมีความหมายภาษาไทยอยู่ใต้ไพ่ เปิดได้ฟรีวันละ 3 ครั้ง ไม่ใช้เครดิต",
     faqQ4: "คำตอบจากไพ่ใช้ตัดสินใจเรื่องสำคัญได้ไหม?",
     faqA4: "คำตอบจากไพ่มีไว้เป็นแนวทาง เพื่อความบันเทิง ไม่ใช่คำแนะนำทางการแพทย์ กฎหมาย หรือการเงิน การตัดสินใจสุดท้ายเป็นของคุณ",
     faqQ5: "จ่ายเงินอย่างไร?",
@@ -273,7 +273,7 @@ const I18N = {
     deckTarot: "ไพ่ทาโรต์",
     deckTarotSub: "สำรับ 78 ใบ",
     deckOracle: "ไพ่ออราเคิล 30 ใบ",
-    deckOracleSub: "ธีมคริสต์มาส",
+    deckOracleSub: "The Cue · ฟรีวันละ 3 ครั้ง",
     deckCeltic: "Celtic Cross",
     deckCelticSub: "วางไพ่ 10 ใบ · 15 เครดิต",
     oracleTheme: "ไพ่ออราเคิลคริสต์มาส 30 ใบ",
@@ -370,7 +370,7 @@ const I18N = {
     faqQ3: "How many cards are drawn?",
     faqA3: "The main mode lets you choose 1–5 cards (3 is the default), all for 1 credit. If you already drew tarot at home, you can enter 1–5 of those cards here too.",
     faqQOracle: "What is the 30-card oracle?",
-    faqAOracle: "It is Ask the Moon’s own 30-card Christmas oracle. English titles are on the cards; the Thai name and meaning are in the reading. Each question lets you choose 1–3 cards from the whole deck and uses the same question credits as tarot.",
+    faqAOracle: "The Cue is Ask the Moon’s own 30-card oracle. Ask your question in your mind and pick 1 card to receive a short cue. The card shows an English word, with its Thai meaning below. It is free, 3 draws a day, and uses no credits.",
     faqQ4: "Can I use a reading to make important decisions?",
     faqA4: "Readings are for guidance and entertainment only. They are not medical, legal, or financial advice. The final decision is yours.",
     faqQ5: "How does payment work?",
@@ -627,7 +627,7 @@ const I18N = {
     deckTarot: "Tarot",
     deckTarotSub: "78-card deck",
     deckOracle: "Oracle · 30 cards",
-    deckOracleSub: "Christmas theme",
+    deckOracleSub: "The Cue · 3 free draws a day",
     deckCeltic: "Celtic Cross",
     deckCelticSub: "10-card spread · 15 credits",
     oracleTheme: "Christmas oracle · 30 cards",
@@ -3145,13 +3145,13 @@ function renderGate() {
   if (!gate || !fields) return;
   const out = !state.account;
   gate.hidden = !out;
-  fields.disabled = out;
+  document.querySelectorAll("fieldset.form-fields").forEach((fs) => { fs.disabled = out; });
   const dict = t();
   const g = state.authMode === "google";
   document.getElementById("gate-login").hidden = g;
   document.getElementById("gate-signup").textContent = g ? dict.gateSignupG : dict.gateSignup;
   document.querySelector("#login-gate .gate-copy").textContent = g ? dict.gateCopyG : dict.gateCopy;
-  fields.classList.toggle("is-locked", out);
+  document.querySelectorAll("fieldset.form-fields").forEach((fs) => { fs.classList.toggle("is-locked", out); });
 }
 
 function renderAccountModal() {

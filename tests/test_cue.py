@@ -1,0 +1,237 @@
+"""The Cue: 30 verbatim cards, free server-side draws, 3 per Bangkok day."""
+
+import http.cookiejar
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="moon-cue-test-"))
+
+import app  # noqa: E402
+import credits as billing  # noqa: E402
+import daily  # noqa: E402
+import the_cue  # noqa: E402
+
+EXPECTED = [
+    (1, "Not Yet", "ยังไม่ใช่ตอนนี้ จังหวะยังไม่มา"),
+    (2, "Wait", "ตั้งสติ คำนวณ เเละรออย่างรอบคอบ"),
+    (3, "Pause", "พักสิ่งที่คิดเเล้วมองในมุมที่ห่างออกมา"),
+    (4, "Later", "ค่อยนำเรื่องนี้มาคิดหลังจากนี้ ตอนนี้ทำใจให้สบายก่อน"),
+    (5, "Hold On", "อย่าพึ่งตัดสินใจเเต่อย่าถึงกับล้มเลิกความตั้งใจ พักไว้จนกว่าจะคิดอย่างถี่ถ้วน"),
+    (6, "Soon", "ใกล้ถึงเเล้ว อะไรที่ถามมา ใช่ มันใกล้ถึงเเล้ว"),
+    (7, "Slow Down", "ผ่อนผันลงหน่อย อะไรที่เกิดจากการเร่งรีบ ย่อมมีโอกาสพลาดกว่า"),
+    (8, "Timing", "ขึ้นอยู่กับเวลา"),
+    (9, "Stand By", "ใกล้ถึงตาคุณเเล้ว อะไรที่เตรียมไว้หลังม่าน ใกล้ได้เวลาหยิบขึ้นมาโชว์"),
+    (10, "Sleep On It", "นอนซะ"),
+    (11, "Ask Again", "ตั้งคำถามให้ตรงจุดกว่านี้ แล้วลองใหม่"),
+    (12, "Reconsider", "ลองเช็กเงื่อนไขอีกทีว่าคุ้มจริงไหม"),
+    (13, "Look Closer", "อย่ามองข้ามรายละเอียดเล็กๆน้อยๆ"),
+    (14, "Trust Gut", "สัญชาตญาณคุณบอกคำตอบไปแล้ว"),
+    (15, "Let Go", "สุดทางก็ต้องวาง ไม่มีอะไรนิรันดร์"),
+    (16, "Reframe", "เปลี่ยนคำถามใหม่ มุมมองจะเปลี่ยนตาม"),
+    (17, "Check Ego", "อยากได้จริง หรือ อยากชนะกันเเน่?"),
+    (18, "Space", "หาพื้นที่ที่ใจจะสงบ คำตอบอยู่ที่นั่น"),
+    (19, "Listen", "เงียบฟังเสียงข้างในมากกว่าเสียงคนอื่น"),
+    (20, "Unlearn", "ทิ้งความเชื่อเก่าที่กดคุณไว้ก่อน"),
+    (21, "Maybe", "ก้ำกึ่ง 50/50"),
+    (22, "Go For It", "ลงมือทำ"),
+    (23, "Green Light", "ไม่ว่าจะเรื่องอะไร คำตอบคือ ใช่"),
+    (24, "Surprise", "มีเรื่องเหนือความคาดหมายรออยู่นะ"),
+    (25, "Up To You", "คุณต้องตัดสินใจเรื่องนี้"),
+    (26, "Take A Shot", "เกิดมาทั้งทีมาลองดูสักตั้ง"),
+    (27, "Better Way", "มีทางอื่น"),
+    (28, "Protect", "ป้องกันขอบเขตให้ดี"),
+    (29, "Align", "ตรงกับจังหวะชีวิตตอนนี้พอดี"),
+    (30, "New Door", "เปลี่ยนเรื่อง"),
+]
+
+
+class Deck(unittest.TestCase):
+    def test_thirty_cards_verbatim(self):
+        self.assertEqual(the_cue.CARDS, EXPECTED)
+        self.assertEqual(len(the_cue.BY_NUMBER), 30)
+
+    def test_assets_exist_and_sizes(self):
+        from PIL import Image
+        for n, _, _ in EXPECTED:
+            for suffix, size in (("", (480, 654)), ("-thumb", (220, 300))):
+                p = ROOT / "static" / "oracle" / f"cue-{n:02d}{suffix}.webp"
+                self.assertTrue(p.is_file(), p)
+                self.assertEqual(Image.open(p).size, size)
+        for name, size in (("card-back-cue.webp", (480, 654)), ("card-back-cue-thumb.webp", (220, 300))):
+            self.assertEqual(Image.open(ROOT / "static" / "oracle" / name).size, size)
+
+    def test_christmas_assets_untouched(self):
+        for n in range(1, 31):
+            self.assertTrue((ROOT / "static" / "oracle" / f"oracle-xmas-{n:02d}.webp").is_file())
+        self.assertTrue((ROOT / "static" / "oracle" / "card-back-xmas.webp").is_file())
+
+    def test_draw_uses_system_random_and_covers_deck(self):
+        import secrets
+        self.assertIn("SystemRandom", (ROOT / "the_cue.py").read_text(encoding="utf-8"))
+        seen = {the_cue.draw()["number"] for _ in range(3000)}
+        self.assertEqual(seen, set(range(1, 31)))
+        card = the_cue.draw()
+        self.assertEqual(card["meaningTh"], the_cue.BY_NUMBER[card["number"]]["meaningTh"])
+        self.assertIsInstance(secrets.SystemRandom(), secrets.SystemRandom)
+
+
+class QuotaStore:
+    def make(self):
+        raise NotImplementedError
+
+    def test_three_then_limit(self):
+        svc = self.make()
+        today = date(2026, 12, 26)
+        keys = ["ip:a", "dev:b"]
+        self.assertEqual(svc.cue_used(keys, today), 0)
+        for i in range(1, 4):
+            self.assertEqual(svc.cue_take(keys, today, 3), i)
+        with self.assertRaises(billing.PaymentError) as cm:
+            svc.cue_take(keys, today, 3)
+        self.assertEqual(cm.exception.status, 429)
+        self.assertEqual(svc.cue_used(keys, today), 3)
+
+    def test_resets_next_bangkok_day(self):
+        svc = self.make()
+        d1, d2 = date(2026, 12, 26), date(2026, 12, 27)
+        keys = ["ip:c", "dev:d"]
+        for _ in range(3):
+            svc.cue_take(keys, d1, 3)
+        self.assertEqual(svc.cue_used(keys, d2), 0)
+        self.assertEqual(svc.cue_take(keys, d2, 3), 1)
+        # 16:59 UTC = 23:59 Bangkok; 17:00 UTC = next Bangkok day
+        self.assertEqual(daily.bangkok_today(datetime(2026, 12, 26, 16, 59, tzinfo=timezone.utc)), d1)
+        self.assertEqual(daily.bangkok_today(datetime(2026, 12, 26, 17, 0, tzinfo=timezone.utc)), d2)
+
+    def test_shared_key_blocks(self):
+        svc = self.make()
+        today = date(2026, 12, 26)
+        for i in range(3):
+            svc.cue_take(["ip:e", f"dev:{i}"], today, 3)
+        # A new device cookie on the same IP is still capped by the IP key.
+        with self.assertRaises(billing.PaymentError):
+            svc.cue_take(["ip:e", "dev:new"], today, 3)
+        # Same device from another IP is still capped by the device key.
+        for i in range(3):
+            svc.cue_take([f"ip:x{i}", "dev:same"], today, 3)
+        with self.assertRaises(billing.PaymentError):
+            svc.cue_take(["ip:other", "dev:same"], today, 3)
+
+    def test_concurrent_draws_never_exceed_limit(self):
+        svc = self.make()
+        today = date(2026, 12, 26)
+        ok = []
+        lock = threading.Lock()
+
+        def run():
+            try:
+                svc.cue_take(["ip:conc", "dev:conc"], today, 3)
+                with lock:
+                    ok.append(1)
+            except billing.PaymentError:
+                pass
+
+        threads = [threading.Thread(target=run) for _ in range(12)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(len(ok), 3)
+
+
+class JsonQuota(QuotaStore, unittest.TestCase):
+    def make(self):
+        return billing.CreditService(billing.JsonStore(tempfile.mkdtemp(prefix="moon-cue-")))
+
+
+@unittest.skipUnless(os.environ.get("TEST_DATABASE_URL"), "TEST_DATABASE_URL not set")
+class PostgresQuota(QuotaStore, unittest.TestCase):
+    def make(self):
+        svc = billing.PostgresCreditService(os.environ["TEST_DATABASE_URL"])
+        with svc._tx() as cur:
+            cur.execute("DELETE FROM moon_cue_draws")
+        return svc
+
+
+class Http(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = app.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+        cls.port = cls.server.server_address[1]
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def client(self):
+        jar = http.cookiejar.CookieJar()
+        return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar)), jar
+
+    def call(self, opener, path, method="GET", ip=None, headers=None):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", method=method)
+        if ip:
+            req.add_header("X-Forwarded-For", ip)
+        for k, v in (headers or {}).items():
+            req.add_header(k, v)
+        try:
+            with opener.open(req) as r:
+                return r.status, json.loads(r.read().decode()), r.headers
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read().decode()), e.headers
+
+    def test_page_served(self):
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/the-cue") as r:
+            html = r.read().decode()
+        self.assertIn("ตั้งคำถามในใจ แล้วเลือกไพ่ 1 ใบ", html)
+        self.assertNotIn("<textarea", html)
+
+    def test_guest_three_draws_then_429_even_after_clearing_storage(self):
+        ip = "203.0.113.41"
+        opener, jar = self.client()
+        st, data, hdrs = self.call(opener, "/api/cue/state", ip=ip)
+        self.assertEqual(st, 200)
+        self.assertEqual((data["remaining"], data["limit"]), (3, 3))
+        cookie = hdrs.get("Set-Cookie") or ""
+        self.assertIn("moon_cue=", cookie)
+        self.assertIn("HttpOnly", cookie)
+        for left in (2, 1, 0):
+            st, data, _ = self.call(opener, "/api/cue/draw", "POST", ip=ip)
+            self.assertEqual(st, 200)
+            self.assertEqual(data["remaining"], left)
+            self.assertIn(data["card"]["number"], range(1, 31))
+            self.assertEqual(data["card"]["meaningTh"], the_cue.BY_NUMBER[data["card"]["number"]]["meaningTh"])
+        st, data, _ = self.call(opener, "/api/cue/draw", "POST", ip=ip)
+        self.assertEqual(st, 429)
+        self.assertEqual(data["code"], "cue_limit")
+        # Clearing localStorage / cookies (fresh client) on the same IP cannot bypass the cap.
+        fresh, _ = self.client()
+        st, data, _ = self.call(fresh, "/api/cue/state", ip=ip, headers={"X-Visitor-Id": "f" * 32})
+        self.assertEqual(data["remaining"], 0)
+        st, data, _ = self.call(fresh, "/api/cue/draw", "POST", ip=ip)
+        self.assertEqual(st, 429)
+        # Another IP with its own cookie still has draws.
+        other, _ = self.client()
+        st, data, _ = self.call(other, "/api/cue/state", ip="203.0.113.42")
+        self.assertEqual(data["remaining"], 3)
+
+    def test_homepage_slot_links_to_cue(self):
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="deck-oracle" href="/the-cue"', html)
+
+
+if __name__ == "__main__":
+    unittest.main()

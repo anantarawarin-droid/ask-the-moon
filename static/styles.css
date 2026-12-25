@@ -1790,3 +1790,6 @@ body[data-lang="en"] .daily-panel h2 {
 .review-status { margin: 0.2rem 0 0.6rem; color: var(--text); font-size: 0.92rem; line-height: 1.5; }
 .review-status a { color: var(--gold-soft); word-break: break-all; }
 .review-card .form-error { margin-top: 0.4rem; }
+
+/* The Cue entry: the oracle slot links to the free The Cue page, placed outside the locked fields. */
+a.deck-link { text-decoration: none; }

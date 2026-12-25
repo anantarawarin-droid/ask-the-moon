@@ -238,7 +238,7 @@ class PickerMarkup(unittest.TestCase):
         self.assertIn("[1, 2, 3, 4, 5, state.deepCount]", js)
         self.assertIn("isOracle && (n === 4 || n === 5 || n === state.celticCount || n === state.deepCount)", js)
         self.assertIn("โหมดหลักเลือกได้ 1–5 ใบ", html)
-        self.assertIn("เลือกได้ 1–3 ใบจากทั้งสำรับ", html)
+        self.assertIn("เปิดได้ฟรีวันละ 3 ครั้ง ไม่ใช้เครดิต", html)
 
 
 class Credits(unittest.TestCase):
