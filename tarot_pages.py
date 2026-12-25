@@ -307,7 +307,8 @@ def _foot(lang: str) -> str:
   <footer class="m-foot">
     <p>These meanings were written by Ask the Moon as a guide for reading the cards. They are not medical, legal, or financial advice.</p>
     <p>Card art: the Rider-Waite-Smith deck (1909), drawn by Pamela Colman Smith · public domain, via Wikimedia Commons.</p>
-    <p><a href="/?lang=en">Home</a> · <a href="/en/tarot">All 78 tarot meanings</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
+    <!--PROVIDER_CONTACT-->
+    <p><a href="/?lang=en">Home</a> · <a href="/en/tarot">All 78 tarot meanings</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/refund">Refund Policy</a></p>
   </footer>
 </body>
 </html>
@@ -316,7 +317,8 @@ def _foot(lang: str) -> str:
   <footer class="m-foot">
     <p>ความหมายไพ่เขียนโดยถามจันทร์ เพื่อเป็นแนวทางในการอ่านไพ่ ไม่ใช่คำแนะนำทางการแพทย์ กฎหมาย หรือการเงิน</p>
     <p>ภาพไพ่: สำรับ Rider-Waite-Smith (ค.ศ. 1909) วาดโดย Pamela Colman Smith · สาธารณสมบัติ จาก Wikimedia Commons</p>
-    <p><a href="/">หน้าแรก</a> · <a href="/tarot">ความหมายไพ่ทาโรต์ทั้ง 78 ใบ</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a> · <a href="/terms">ข้อกำหนดการใช้งาน</a></p>
+    <!--PROVIDER_CONTACT-->
+    <p><a href="/">หน้าแรก</a> · <a href="/tarot">ความหมายไพ่ทาโรต์ทั้ง 78 ใบ</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a> · <a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/refund">นโยบายการคืนเงิน</a></p>
   </footer>
 </body>
 </html>

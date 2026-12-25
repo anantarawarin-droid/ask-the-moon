@@ -375,10 +375,10 @@ MSG = {
                  "We couldn't read a slip in this picture. Please upload the full slip from your banking app "
                  "(saved slip image or a screenshot) with its QR code clearly visible, not cropped or photographed "
                  "from another screen. This try doesn't count."),
-    "review": ("กำลังตรวจสอบเพิ่มเติม เครดิตจะเข้าอัตโนมัติเมื่อผ่าน",
-               "We're checking this further. Credits are added automatically once it passes."),
-    "manual": ("ได้รับสลิปแล้ว แอดมินกำลังตรวจยอดให้ เครดิตจะเข้าเร็ว ๆ นี้ ไม่ต้องอัปโหลดซ้ำนะคะ",
-               "Slip received. The admin is checking it and your credits will be added shortly. No need to upload again."),
+    "review": ("กำลังตรวจสอบเพิ่มเติม คำถามจะเข้าอัตโนมัติเมื่อผ่าน",
+               "We're checking this further. Questions are added automatically once it passes."),
+    "manual": ("ได้รับสลิปแล้ว แอดมินกำลังตรวจยอดให้ คำถามจะเข้าเร็ว ๆ นี้ ไม่ต้องอัปโหลดซ้ำนะคะ",
+               "Slip received. The admin is checking it and your questions will be added shortly. No need to upload again."),
     "delay": ("ธนาคารนี้ต้องรอสักครู่ก่อนตรวจสลิปได้ ลองอัปโหลดอีกครั้งในอีกไม่กี่นาที หรือรอแอดมินตรวจให้",
               "This bank needs a few minutes before slips can be checked. Try again in a few minutes, or wait for the admin to check it."),
 }
