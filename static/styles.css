@@ -627,6 +627,13 @@ footer {
   text-transform: uppercase;
   color: var(--gold-dim);
 }
+.foot-provider {
+  margin: 0.2rem 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.foot-provider a { color: var(--gold-soft); }
 
 /* ---------- Balance ---------- */
 .top-actions { display: flex; align-items: center; gap: 0.6rem; }
@@ -900,7 +907,7 @@ body[data-lang="en"] .pricing h2 { font-family: var(--font-en-serif); letter-spa
 }
 .qr-head { background: #113566; color: #fff; font-weight: 600; font-size: 0.85rem; padding: 0.4rem; }
 .qr { padding: 0.4rem 0.6rem 0; }
-.qr svg { width: 100%; height: auto; display: block; }
+.qr svg, .qr-img { width: 100%; height: auto; display: block; }
 .qr-amount { color: #113566; font-weight: 700; font-size: 1.1rem; padding: 0 0 0.25rem; }
 .pay-expire-note {
   margin: 0;
@@ -1186,7 +1193,7 @@ body[data-lang="en"] .pricing h2 { font-family: var(--font-en-serif); letter-spa
   text-decoration: underline; text-underline-offset: 3px; }
 .acc-email { margin: 0.1rem 0 0.3rem; font-size: 0.85rem; color: var(--lilac); word-break: break-all; }
 
-/* ---- legal pages (/privacy, /terms) ---- */
+/* ---- legal pages (/privacy, /terms, /refund) ---- */
 .legal-page { padding: 1.5rem 4vw 3rem; }
 .legal { max-width: 46rem; margin: 0 auto; padding: 1.6rem 1.4rem 2rem; line-height: 1.75; color: var(--text, #efe7ff); }
 .legal h1 { font-family: "Noto Serif Thai", var(--font-serif, serif); color: var(--gold-soft); font-size: 1.7rem; line-height: 1.45; padding-block: 0.08em; overflow: visible; margin: 0.4rem 0 0.2rem; }

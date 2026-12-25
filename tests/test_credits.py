@@ -605,7 +605,7 @@ class Http(unittest.TestCase):
     def req(self, method, path, body=None, headers=None):
         headers = dict(headers or {})
         vid = headers.get("X-Visitor-Id")
-        if vid and method == "POST" and path in ("/api/orders", "/api/reading") and vid not in self.sessions \
+        if vid and method == "POST" and path in ("/api/orders", "/api/omise/promptpay", "/api/reading") and vid not in self.sessions \
                 and "Cookie" not in headers and not headers.pop("X-No-Auto-Login", None):
             self.signup(vid)  # asking and buying need an account: sign up first, like the UI asks
         if vid in self.sessions and "Cookie" not in headers:

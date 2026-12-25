@@ -27,23 +27,40 @@ class LegalContent(unittest.TestCase):
                      "Notes sent through the feedback box", "No name is required"):
             self.assertIn(word, en)
 
+    def test_refund_covers_required_points(self):
+        html = (STATIC / "refund.html").read_text()
+        self.assertLess(html.index('lang="th"'), html.index('lang="en"'))
+        for word in ("นโยบายการคืนเงิน", "เนื้อหาดิจิทัล", "ไม่สามารถคืนเงินได้", "เรียกเก็บเงินซ้ำ",
+                     "ข้อผิดพลาดทางเทคนิค", "0933998992", "จิดาภา แจ่มจำรูญ"):
+            self.assertIn(word, html)
+        for word in ("Refund Policy",
+                     "Due to the digital nature of our AI consultation and entertainment service, all package purchases are final and non-refundable once accessed or used, except in cases of duplicate charges or technical payment errors.",
+                     "For billing inquiries, call 0933998992."):
+            self.assertIn(word, html)
+        self.assertNotIn("namphet2232", html)
+        self.assertNotIn("@gmail.com", html)
+
     def test_terms_covers_required_points(self):
         html = (STATIC / "terms.html").read_text()
-        for word in ("เพื่อความบันเทิง", "ไม่สามารถขอคืนเงินได้", "ความผิดพลาดในการชำระเงิน", "Fair use",
+        for word in ("เพื่อความบันเทิง", "ไม่สามารถขอคืนเงินได้", "ข้อผิดพลาดทางเทคนิคในการชำระเงิน", "Fair use",
                      "entertainment only", "non-refundable", "payment errors", "ivymoonask", "Ask the Moon"):
             self.assertIn(word, html)
 
     def test_pages_are_styled_and_linked(self):
-        for name in ("privacy", "terms"):
+        for name in ("privacy", "terms", "refund"):
             html = (STATIC / f"{name}.html").read_text()
             self.assertIn('href="/styles.css"', html)
             self.assertIn(f'<link rel="canonical" href="https://foolmoon.lol/{name}"', html)
             self.assertNotIn("<script", html)
+            self.assertIn("<!--PROVIDER_CONTACT-->", html)
+            self.assertIn('href="/refund"', html)
         index = (STATIC / "index.html").read_text()
         self.assertIn('<link rel="canonical" href="https://foolmoon.lol/"', index)
         footer = re.search(r"<footer>.*?</footer>", index, re.S).group(0)
         self.assertIn('href="/privacy"', footer)
         self.assertIn('href="/terms"', footer)
+        self.assertIn('href="/refund"', footer)
+        self.assertIn("<!--PROVIDER_CONTACT-->", footer)
         self.assertIn('data-i18n="noHistory">ไม่มีการเก็บประวัติการใช้งาน<', footer)
         self.assertIn('data-i18n="noHistoryResult">ไม่มีการเก็บประวัติการดูดวง · แคปเก็บไว้ได้เอง<', index)
         js = (STATIC / "app.js").read_text()
@@ -60,7 +77,8 @@ class LegalRoutes(unittest.TestCase):
         server = tc.app.ThreadingHTTPServer(("127.0.0.1", 0), tc.app.Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            for path, text in (("/privacy", "นโยบายความเป็นส่วนตัว"), ("/terms", "ข้อกำหนดการใช้งาน")):
+            for path, text in (("/privacy", "นโยบายความเป็นส่วนตัว"), ("/terms", "ข้อกำหนดการใช้งาน"),
+                               ("/refund", "นโยบายการคืนเงิน")):
                 with urllib.request.urlopen(f"http://127.0.0.1:{server.server_address[1]}{path}", timeout=5) as resp:
                     self.assertEqual(resp.status, 200)
                     self.assertIn("text/html", resp.headers["Content-Type"])
@@ -109,12 +127,13 @@ class SearchConsole(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(ctype, "application/xml")
         self.assertIn('xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"', body)
-        for url in ("https://foolmoon.lol/", "https://foolmoon.lol/privacy", "https://foolmoon.lol/terms"):
+        for url in ("https://foolmoon.lol/", "https://foolmoon.lol/privacy", "https://foolmoon.lol/terms",
+                    "https://foolmoon.lol/refund"):
             self.assertIn(f"<loc>{url}</loc>", body)
         self.assertNotIn("onrender.com", body)
-        # 3 site pages + Thai index and 78 cards + English index and 78 cards (oracle catalog is private)
-        self.assertEqual(body.count("<url>"), 3 + 1 + 78 + 1 + 78)
-        self.assertEqual(body.count("<lastmod>"), 3 + 1 + 78 + 1 + 78)
+        # 4 site pages + Thai index and 78 cards + English index and 78 cards (oracle catalog is private)
+        self.assertEqual(body.count("<url>"), 4 + 1 + 78 + 1 + 78)
+        self.assertEqual(body.count("<lastmod>"), 4 + 1 + 78 + 1 + 78)
         self.assertIn("<loc>https://foolmoon.lol/tarot</loc>", body)
         self.assertIn("<loc>https://foolmoon.lol/en/tarot</loc>", body)
         self.assertNotIn("<loc>https://foolmoon.lol/oracle</loc>", body)
@@ -123,7 +142,8 @@ class SearchConsole(unittest.TestCase):
         self.assertRegex(body, r"<lastmod>\d{4}-\d{2}-\d{2}</lastmod>")
 
     def test_public_pages_still_load(self):
-        for path, needle in (("/", "ถามจันทร์"), ("/privacy", "นโยบายความเป็นส่วนตัว"), ("/terms", "ข้อกำหนดการใช้งาน")):
+        for path, needle in (("/", "ถามจันทร์"), ("/privacy", "นโยบายความเป็นส่วนตัว"), ("/terms", "ข้อกำหนดการใช้งาน"),
+                             ("/refund", "นโยบายการคืนเงิน")):
             status, ctype, body = self._get(path)
             self.assertEqual(status, 200, path)
             self.assertIn("text/html", ctype)
@@ -152,7 +172,7 @@ ICON_FILES = {
 
 class Favicons(unittest.TestCase):
     def test_html_points_at_real_icon_files(self):
-        for name in ("index.html", "terms.html", "privacy.html"):
+        for name in ("index.html", "terms.html", "privacy.html", "refund.html"):
             html = (STATIC / name).read_text()
             self.assertNotIn("data:image/svg+xml", html, name)
             for link in ICON_LINKS:

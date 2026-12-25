@@ -382,11 +382,11 @@ class StaticUi(unittest.TestCase):
         js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn('data-count="12"', html)
         self.assertIn('id="card-count-note"', html)
-        self.assertIn("20 เครดิต", html)       # own-cards hint mentions the price
+        self.assertIn("20 คำถาม", html)       # own-cards hint mentions the price
         self.assertIn("คำตอบยาว", html)
         self.assertIn("deepNote", js)
-        self.assertIn("อ่านเชิงลึก (คำตอบยาว) · ใช้ 20 เครดิต", js)
-        self.assertIn("ใช้ 20 เครดิต", js)
+        self.assertIn("อ่านเชิงลึก (คำตอบยาว) · ใช้ 20 คำถาม", js)
+        self.assertIn("ใช้ 20 คำถาม", js)
         self.assertIn("state.deckKind !== \"oracle\"", js)  # 12 is hidden/ignored for oracle
         self.assertNotIn("pick-hint", html)
         self.assertNotIn('name="topic"', html)

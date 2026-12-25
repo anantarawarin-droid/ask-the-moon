@@ -30,16 +30,16 @@
         <li><strong>วันเกิดและเวลาเกิด (ไม่บังคับ)</strong> หากคุณกรอกในแผงโปรไฟล์ดวง เราเก็บไว้เพื่อคำนวณโปรไฟล์ (ปีนักษัตร เลขวันเกิด ราศี) และกรอกให้อัตโนมัติครั้งถัดไป</li>
         <li><strong>คำถามที่คุณถาม</strong> พร้อมชื่อเล่นที่คุณพิมพ์ (ถ้ามี) และไพ่ที่จั่วได้ ใช้เพื่อสร้างคำตอบในครั้งนั้นเท่านั้น <strong>เราไม่เก็บคำถาม ไพ่ที่จั่วได้ หรือคำทำนาย</strong>ลงฐานข้อมูลหรือบันทึกระบบ</li>
         <li><strong>ข้อความ "เล่าเพิ่มเติม" (ไม่บังคับ)</strong> ถ้าคุณกรอก จะถูกส่งไปให้ Google Gemini เพื่อเขียนคำตอบให้ตรงกับสถานการณ์ของคุณเท่านั้น <strong>เราไม่บันทึกข้อความนี้</strong>ลงฐานข้อมูลหรือบันทึกระบบ</li>
-        <li><strong>คำสั่งซื้อและผลการตรวจสลิป</strong> แพ็กเกจ ราคา สถานะคำสั่งซื้อ และผลการตรวจสลิปจาก SlipOK (เช่น เลขอ้างอิงธุรกรรม ยอดเงิน วันที่) เพื่อเติมเครดิตและป้องกันการใช้สลิปซ้ำ <strong>เราไม่เก็บรูปสลิป</strong> รูปจะถูกส่งไปตรวจกับ SlipOK แล้วทิ้งทันที</li>
-        <li><strong>เครดิตคงเหลือ</strong> และสถานะคำถามฟรี</li>
+        <li><strong>คำสั่งซื้อและผลการตรวจสลิป</strong> แพ็กเกจ ราคา สถานะคำสั่งซื้อ และผลการตรวจสลิปจาก SlipOK (เช่น เลขอ้างอิงธุรกรรม ยอดเงิน วันที่) เพื่อเพิ่มคำถามจากแพ็กเกจและป้องกันการใช้สลิปซ้ำ <strong>เราไม่เก็บรูปสลิป</strong> รูปจะถูกส่งไปตรวจกับ SlipOK แล้วทิ้งทันที</li>
+        <li><strong>จำนวนคำถามคงเหลือ</strong> และสถานะคำถามฟรี</li>
         <li><strong>ข้อความจากกล่องความรู้สึกหรือคำแนะนำ</strong> หากคุณฝากข้อความผ่านกล่องนี้ เราเก็บไว้เฉพาะเพื่อให้เจ้าของเว็บได้อ่าน ไม่ต้องบอกชื่อ และสามารถขอลบได้โดยติดต่อทาง LINE: <strong>ivymoonask</strong></li>
       </ul>
 
       <h2>เราใช้ข้อมูลเพื่ออะไร</h2>
       <ul>
-        <li>ให้คุณเข้าสู่ระบบ ผูกเครดิตกับบัญชี และใช้ได้ทุกอุปกรณ์</li>
+        <li>ให้คุณเข้าสู่ระบบ ผูกแพ็กเกจคำถามกับบัญชี และใช้ได้ทุกอุปกรณ์</li>
         <li>สร้างคำตอบไพ่ทาโรต์และโปรไฟล์ดวงจากวันเกิด</li>
-        <li>ตรวจการชำระเงิน เติมเครดิต และช่วยเหลือเมื่อมีปัญหาการชำระเงิน</li>
+        <li>ตรวจการชำระเงิน เพิ่มคำถามจากแพ็กเกจ และช่วยเหลือเมื่อมีปัญหาการชำระเงิน</li>
         <li>ป้องกันการใช้งานในทางที่ผิดและการโกง</li>
         <li>เพื่อให้อ่านข้อความที่คุณฝากไว้ในกล่องความรู้สึก</li>
       </ul>
@@ -49,6 +49,7 @@
         <li><strong>Google Gemini (AI)</strong> ข้อความที่ส่งให้ AI เพื่อสร้างคำตอบมีเพียง คำถาม ไพ่ที่เปิดได้ ชื่อเล่นที่คุณพิมพ์ (ถ้ามี) และข้อความ "เล่าเพิ่มเติม" (ถ้ามี) <strong>ไม่ส่ง</strong>อีเมล วันเกิด หรือข้อมูลการชำระเงิน</li>
         <li><strong>Google Sign-In</strong> สำหรับการเข้าสู่ระบบ</li>
         <li><strong>SlipOK</strong> สำหรับตรวจสอบสลิปโอนเงิน PromptPay</li>
+        <li><strong>Omise</strong> สำหรับสร้าง PromptPay QR และยืนยันการชำระเงินอัตโนมัติเมื่อเปิดใช้</li>
         <li>ผู้ให้บริการโฮสติ้งและฐานข้อมูลที่ใช้เก็บข้อมูลข้างต้น</li>
       </ul>
 
@@ -59,7 +60,7 @@
       <p>เราไม่ขาย ไม่ให้เช่า และไม่แลกเปลี่ยนข้อมูลส่วนตัวของคุณ เราแบ่งปันข้อมูลเฉพาะกับผู้ให้บริการข้างต้นเท่าที่จำเป็นต่อการให้บริการ หรือเมื่อกฎหมายกำหนด</p>
 
       <h2>การขอดูหรือลบข้อมูล</h2>
-      <p>คุณขอดู แก้ไข หรือลบบัญชีและข้อมูลของคุณได้ โดยติดต่อทาง LINE: <strong>ivymoonask</strong> พร้อมแจ้งอีเมล Google ที่ใช้เข้าสู่ระบบ เมื่อลบบัญชีแล้ว เครดิตที่เหลือจะหายไปด้วย ข้อมูลคำสั่งซื้ออาจเก็บไว้ต่อเท่าที่กฎหมายหรือการตรวจสอบบัญชีกำหนด คุณยังยกเลิกสิทธิ์ของเว็บไซต์ได้ที่หน้าการตั้งค่าบัญชี Google ข้อความที่ส่งผ่านกล่องความรู้สึกสามารถขอลบได้ทาง LINE เดียวกัน ไม่จำเป็นต้องบอกชื่อ</p>
+      <p>คุณขอดู แก้ไข หรือลบบัญชีและข้อมูลของคุณได้ โดยติดต่อทาง LINE: <strong>ivymoonask</strong> พร้อมแจ้งอีเมล Google ที่ใช้เข้าสู่ระบบ เมื่อลบบัญชีแล้ว คำถามที่เหลือจะหายไปด้วย ข้อมูลคำสั่งซื้ออาจเก็บไว้ต่อเท่าที่กฎหมายหรือการตรวจสอบบัญชีกำหนด คุณยังยกเลิกสิทธิ์ของเว็บไซต์ได้ที่หน้าการตั้งค่าบัญชี Google ข้อความที่ส่งผ่านกล่องความรู้สึกสามารถขอลบได้ทาง LINE เดียวกัน ไม่จำเป็นต้องบอกชื่อ</p>
 
       <h2>การเปลี่ยนแปลงนโยบาย</h2>
       <p>หากเราแก้ไขนโยบายนี้ จะอัปเดตวันที่ด้านบนของหน้านี้</p>
@@ -77,16 +78,16 @@
         <li><strong>Birth date and time (optional)</strong>, if you enter them in the profile panel, to calculate your profile (Chinese zodiac, birth number, star sign) and pre-fill it next time.</li>
         <li><strong>Questions you ask</strong>, together with any nickname you type and the cards drawn, are used only to generate that reply. <strong>Questions, drawn cards, and readings are not stored</strong> in our database or logs.</li>
         <li><strong>Optional "Tell us more" text</strong>: if you fill it in, it is sent to Google Gemini only to write a reading that fits your situation. <strong>We do not store it</strong> in our database or logs.</li>
-        <li><strong>Orders and payment slip results</strong>: package, price, order status, and the SlipOK verification result (such as the transaction reference, amount, and date) to add credits and prevent a slip being reused. <strong>Slip images are not stored.</strong> They are sent to SlipOK for checking and then discarded.</li>
-        <li><strong>Your credit balance</strong> and free-question status.</li>
+        <li><strong>Orders and payment slip results</strong>: package, price, order status, and the SlipOK verification result (such as the transaction reference, amount, and date) to add purchased questions and prevent a slip being reused. <strong>Slip images are not stored.</strong> They are sent to SlipOK for checking and then discarded.</li>
+        <li><strong>Your remaining questions</strong> and free-question status.</li>
         <li><strong>Notes sent through the feedback box</strong>: if you leave a message there, we store it only so the owner can read it. No name is required. You can ask us to delete a message on LINE: <strong>ivymoonask</strong>.</li>
       </ul>
 
       <h2>Why we use it</h2>
       <ul>
-        <li>To sign you in and keep your credits with your account on any device.</li>
+        <li>To sign you in and keep your purchased questions with your account on any device.</li>
         <li>To create your tarot reading and birth profile.</li>
-        <li>To verify payments, add credits, and help with payment problems.</li>
+        <li>To verify payments, add purchased questions, and help with payment problems.</li>
         <li>To prevent abuse and fraud.</li>
         <li>To read notes you leave in the feedback box.</li>
       </ul>
@@ -96,6 +97,7 @@
         <li><strong>Google Gemini (AI)</strong>: only your question, the cards drawn, any nickname you type, and any "Tell us more" text are sent to generate the reading. Your email, birth date, and payment details are <strong>not</strong> sent.</li>
         <li><strong>Google Sign-In</strong> for login.</li>
         <li><strong>SlipOK</strong> to verify PromptPay transfer slips.</li>
+        <li><strong>Omise</strong> to create PromptPay QR charges and confirm payment automatically when enabled.</li>
         <li>Our hosting and database providers, which store the data above.</li>
       </ul>
 
@@ -106,12 +108,13 @@
       <p>We do not sell, rent, or trade your personal data. We share it only with the services above as needed to run the site, or when required by law.</p>
 
       <h2>Access and deletion</h2>
-      <p>To see, correct, or delete your account and data, contact us on LINE: <strong>ivymoonask</strong> with the Google email you sign in with. Deleting your account also removes any remaining credits. Order records may be kept where required by law or for accounting. You can also remove this site's access in your Google Account settings. Messages sent through the feedback box can be deleted on the same LINE, and no name is required.</p>
+      <p>To see, correct, or delete your account and data, contact us on LINE: <strong>ivymoonask</strong> with the Google email you sign in with. Deleting your account also removes any remaining questions. Order records may be kept where required by law or for accounting. You can also remove this site's access in your Google Account settings. Messages sent through the feedback box can be deleted on the same LINE, and no name is required.</p>
 
       <h2>Changes</h2>
       <p>If we change this policy, we will update the date at the top of this page.</p>
     </section>
-    <p class="legal-nav legal-links"><a href="/privacy">นโยบายความเป็นส่วนตัว · Privacy</a> · <a href="/terms">ข้อกำหนดการใช้งาน · Terms</a> · <a href="/">foolmoon.lol</a></p>
+    <!--PROVIDER_CONTACT-->
+    <p class="legal-nav legal-links"><a href="/privacy">นโยบายความเป็นส่วนตัว · Privacy</a> · <a href="/terms">ข้อกำหนดการใช้งาน · Terms</a> · <a href="/refund">นโยบายการคืนเงิน · Refund Policy</a> · <a href="/">foolmoon.lol</a></p>
   </main>
 </body>
 </html>
