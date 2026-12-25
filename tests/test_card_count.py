@@ -238,6 +238,11 @@ class PickerMarkup(unittest.TestCase):
         self.assertIn("[1, 2, 3, 4, 5, state.deepCount]", js)
         self.assertIn("isOracle && (n === 4 || n === 5 || n === state.celticCount || n === state.deepCount)", js)
         self.assertIn("โหมดหลักเลือกได้ 1–5 ใบ", html)
+        self.assertIn("อ่านเชิงลึก 12 ใบ ใช้ 20 เครดิต", html)
+        self.assertIn("Celtic Cross วางไพ่ 10 ใบ ใช้ 15 เครดิต", html)
+        self.assertNotIn("ก็เลือกบนเว็บได้ 1–5 ใบเหมือนกัน", html)
+        self.assertIn("a 12-card deep reading for 20 credits", js)
+        self.assertIn("Celtic Cross is 10 cards for 15 credits", js)
         self.assertIn("เปิดได้ฟรีวันละ 3 ครั้ง ไม่ใช้เครดิต", html)
 
 

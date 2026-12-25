@@ -30,8 +30,16 @@ class LegalContent(unittest.TestCase):
     def test_terms_covers_required_points(self):
         html = (STATIC / "terms.html").read_text()
         for word in ("เพื่อความบันเทิง", "ไม่สามารถขอคืนเงินได้", "ความผิดพลาดในการชำระเงิน", "Fair use",
-                     "entertainment only", "non-refundable", "payment errors", "ivymoonask", "Ask the Moon"):
+                     "entertainment only", "non-refundable", "payment errors", "ivymoonask", "Ask the Moon",
+                     "ปรับปรุงล่าสุด 25 ธันวาคม 2569", "Last updated 25 December 2026",
+                     "ไพ่ทาโรต์ 1–5 ใบ และอ่านเชิงลึก 12 ใบ", "Celtic Cross 10 ใบ", "ไพ่ออราเคิล และเซียมซี",
+                     "AI ช่วยเขียน", "tarot readings of 1–5 cards and a 12-card deep reading",
+                     "10-card Celtic Cross", "oracle cards, and siamsee", "written with the help of AI"):
             self.assertIn(word, html)
+        self.assertNotIn("ไพ่ทาโรต์ 1–5 ใบ และไพ่ออราเคิล 1–3 ใบ", html)
+        self.assertNotIn("1–5 card tarot readings and 1–3 card oracle readings", html)
+        self.assertNotIn("17 พฤศจิกายน 2569", html)
+        self.assertNotIn("17 November 2026", html)
 
     def test_pages_are_styled_and_linked(self):
         for name in ("privacy", "terms"):
