@@ -466,9 +466,11 @@ class Http(unittest.TestCase):
         self.assertIn('modeOwn: "Use my own cards"', js)
         self.assertNotIn('modeOwn: "I already drew"', js)
         self.assertIn('modeOwn: "มีไพ่อยู่แล้ว"', js)
-        self.assertIn('modeOwnSub: "เลือกไพ่ที่คุณเปิดจากสำรับคุณ 1–5 ใบ"', js)
-        self.assertIn('modeOwnSub: "1–5 cards you drew from your deck"', js)
-        self.assertIn("เลือกไพ่ที่คุณเปิดจากสำรับคุณ 1–5 ใบ", html)
+        self.assertIn('modeOwnSub: "เลือกไพ่จากสำรับ 1-12 ใบ"', js)
+        self.assertIn('modeOwnSub: "Pick 1–12 cards from the deck"', js)
+        self.assertIn("เลือกไพ่จากสำรับ 1-12 ใบ", html)
+        self.assertNotIn("เลือกไพ่ที่คุณเปิดจากสำรับคุณ 1–5 ใบ", html)
+        self.assertNotIn("1–5 cards you drew from your deck", js)
         # Personal details and the question come before the card choice in source order.
         order = [
             'id="name"', 'id="birthDate"', 'id="birthTime"',
