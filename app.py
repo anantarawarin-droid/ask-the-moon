@@ -1687,13 +1687,19 @@ class Handler(SimpleHTTPRequestHandler):
         return f"{CUE_COOKIE}={device}; Path=/; Max-Age={400 * 86400}; HttpOnly; SameSite=Lax{secure}"
 
     def _cue_keys(self, device: str) -> list[str]:
+        """Quota keys for The Cue: IP and device always, plus the account when signed in.
+
+        The device cookie is counted even while logged in so logging out (or in)
+        on the same browser cannot grant extra draws after an IP change.
+        """
         ip = self._client_ip() or "?"
-        keys = ["ip:" + hashlib.sha256(("cue-ip:" + ip).encode()).hexdigest()[:32]]
+        keys = [
+            "ip:" + hashlib.sha256(("cue-ip:" + ip).encode()).hexdigest()[:32],
+            "dev:" + device,
+        ]
         user = self._user()
         if user:
             keys.append("user:" + user["id"])
-        else:
-            keys.append("dev:" + device)
         return keys
 
     def _cue_state(self) -> None:

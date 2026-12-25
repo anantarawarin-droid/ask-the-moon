@@ -127,6 +127,16 @@ class QuotaStore:
             svc.cue_take([f"ip:x{i}", "dev:same"], today, 3)
         with self.assertRaises(billing.PaymentError):
             svc.cue_take(["ip:other", "dev:same"], today, 3)
+        # Logged-in draws that also increment the device key still block a later guest
+        # on that device, and guest draws still block a later login on that device.
+        for _ in range(3):
+            svc.cue_take(["ip:login", "dev:browser", "user:acct"], today, 3)
+        with self.assertRaises(billing.PaymentError):
+            svc.cue_take(["ip:logout", "dev:browser"], today, 3)
+        for _ in range(3):
+            svc.cue_take(["ip:guest", "dev:phone"], today, 3)
+        with self.assertRaises(billing.PaymentError):
+            svc.cue_take(["ip:signed", "dev:phone", "user:acct2"], today, 3)
 
     def test_concurrent_draws_never_exceed_limit(self):
         svc = self.make()
@@ -164,6 +174,13 @@ class PostgresQuota(QuotaStore, unittest.TestCase):
         return svc
 
 
+class _HttpsCookiePolicy(http.cookiejar.DefaultCookiePolicy):
+    """Production session cookies are Secure; the test server is plain HTTP."""
+
+    def return_ok_secure(self, cookie, request):
+        return True
+
+
 class Http(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -178,11 +195,14 @@ class Http(unittest.TestCase):
         cls.server.server_close()
 
     def client(self):
-        jar = http.cookiejar.CookieJar()
+        jar = http.cookiejar.CookieJar(policy=_HttpsCookiePolicy())
         return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar)), jar
 
-    def call(self, opener, path, method="GET", ip=None, headers=None):
-        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", method=method)
+    def call(self, opener, path, method="GET", ip=None, headers=None, body=None):
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, method=method)
+        if body is not None:
+            req.add_header("Content-Type", "application/json")
         if ip:
             req.add_header("X-Forwarded-For", ip)
         for k, v in (headers or {}).items():
@@ -192,6 +212,29 @@ class Http(unittest.TestCase):
                 return r.status, json.loads(r.read().decode()), r.headers
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read().decode()), e.headers
+
+    def signup(self, opener, username, ip):
+        st, data, _ = self.call(
+            opener, "/api/auth/signup", "POST", ip=ip,
+            body={"username": username, "password": "moonlight-88"},
+        )
+        self.assertEqual(st, 201, data)
+        self.assertEqual(data["account"]["username"], username)
+        st, me, _ = self.call(opener, "/api/auth/me", ip=ip, headers={"X-Visitor-Id": "a" * 32})
+        self.assertEqual(st, 200, me)
+        self.assertEqual(me["account"]["username"], username)
+        return data
+
+    def logout(self, opener, ip):
+        st, data, _ = self.call(opener, "/api/auth/logout", "POST", ip=ip, body={})
+        self.assertEqual(st, 200, data)
+        self.assertIsNone(data["account"])
+
+    def draw_three(self, opener, ip):
+        for left in (2, 1, 0):
+            st, data, _ = self.call(opener, "/api/cue/draw", "POST", ip=ip)
+            self.assertEqual(st, 200, data)
+            self.assertEqual(data["remaining"], left)
 
     def test_page_served(self):
         with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/the-cue") as r:
@@ -227,6 +270,48 @@ class Http(unittest.TestCase):
         other, _ = self.client()
         st, data, _ = self.call(other, "/api/cue/state", ip="203.0.113.42")
         self.assertEqual(data["remaining"], 3)
+
+    def test_logged_in_draws_block_same_device_after_logout_and_new_ip(self):
+        opener, jar = self.client()
+        ip_a, ip_b = "203.0.113.51", "203.0.113.52"
+        self.signup(opener, "cue_in_then_out", ip_a)
+        st, data, _ = self.call(opener, "/api/cue/state", ip=ip_a)
+        self.assertEqual(st, 200)
+        self.assertEqual(data["remaining"], 3)
+        self.assertTrue(any(c.name == "moon_cue" for c in jar))
+        self.draw_three(opener, ip_a)
+        st, data, _ = self.call(opener, "/api/cue/draw", "POST", ip=ip_a)
+        self.assertEqual(st, 429)
+        self.logout(opener, ip_a)
+        st, me, _ = self.call(opener, "/api/auth/me", ip=ip_a, headers={"X-Visitor-Id": "a" * 32})
+        self.assertEqual(st, 200, me)
+        self.assertIsNone(me["account"])
+        # Same browser/device, logged out, different network: device cookie still caps the day.
+        st, data, _ = self.call(opener, "/api/cue/state", ip=ip_b)
+        self.assertEqual(st, 200)
+        self.assertEqual(data["remaining"], 0)
+        st, data, _ = self.call(opener, "/api/cue/draw", "POST", ip=ip_b)
+        self.assertEqual(st, 429)
+        self.assertEqual(data["code"], "cue_limit")
+
+    def test_guest_draws_block_same_device_after_login_and_new_ip(self):
+        opener, jar = self.client()
+        ip_a, ip_b = "203.0.113.61", "203.0.113.62"
+        st, data, _ = self.call(opener, "/api/cue/state", ip=ip_a)
+        self.assertEqual(st, 200)
+        self.assertEqual(data["remaining"], 3)
+        self.assertTrue(any(c.name == "moon_cue" for c in jar))
+        self.draw_three(opener, ip_a)
+        st, data, _ = self.call(opener, "/api/cue/draw", "POST", ip=ip_a)
+        self.assertEqual(st, 429)
+        # Sign in on a different network with the same device cookie.
+        self.signup(opener, "cue_out_then_in", ip_b)
+        st, data, _ = self.call(opener, "/api/cue/state", ip=ip_b)
+        self.assertEqual(st, 200)
+        self.assertEqual(data["remaining"], 0)
+        st, data, _ = self.call(opener, "/api/cue/draw", "POST", ip=ip_b)
+        self.assertEqual(st, 429)
+        self.assertEqual(data["code"], "cue_limit")
 
     def test_homepage_slot_links_to_cue(self):
         html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
