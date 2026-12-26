@@ -27,6 +27,7 @@
   color: rgba(243, 226, 168, 0.78);
 }
 .cue-stage { margin-top: 1.1rem; }
+.cue-inline .cue-stage { min-height: 28rem; }
 .cue-prompt {
   margin: 0 0 1.1rem;
   font-family: "Noto Serif Thai", serif;
