@@ -1792,7 +1792,6 @@ body[data-lang="en"] .daily-panel h2 {
 .review-card .form-error { margin-top: 0.4rem; }
 
 /* The Cue sits in the oracle slot and opens inline on the homepage, outside the locked fields. */
-.cue-inline { margin: 0.15rem 0 0.35rem; }
+.cue-inline { margin: 0 0 1.2rem; }
 .cue-inline[hidden] { display: none; }
-.form-fields[hidden],
 fieldset.form-fields-rest[hidden] { display: none; }
