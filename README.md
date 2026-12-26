@@ -31,6 +31,7 @@ Optional environment variables:
 | `SLIPOK_BRANCH_ID`, `SLIPOK_API_KEY` | SlipOK branch + API key for automatic slip checks. Unset = no upload box (QR + LINE flow only) |
 | `DATABASE_URL` | Postgres URL (e.g. Neon). When set, balances and orders live in Postgres and survive redeploys. TLS is required by default |
 | `DATA_DIR` | JSON fallback location when there is no `DATABASE_URL` (default `./data`) |
+| `CUE_UNLIMITED_ACCOUNTS` | Optional comma-separated account emails, usernames, or user IDs (case-insensitive) that may draw The Cue without the 3-per-day quota. Unset = everyone keeps the normal limit. Set this only in the host environment, never in the repo |
 
 ## Pricing and credits
 

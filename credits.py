@@ -796,8 +796,8 @@ class CreditService:
             if not sess or sess["expiresAt"] <= datetime.now(timezone.utc).isoformat():
                 return None
             u = data["users"].get(sess["userId"])
-            return ({"id": u["id"], "username": u["username"], "birthDate": u.get("birthDate"),
-                     "birthTime": u.get("birthTime")} if u else None)
+            return ({"id": u["id"], "username": u["username"], "email": u.get("email"),
+                     "birthDate": u.get("birthDate"), "birthTime": u.get("birthTime")} if u else None)
 
     def delete_session(self, token_hash: str) -> None:
         with self.store.transaction() as data:
@@ -2029,11 +2029,12 @@ class PostgresCreditService:
     def session_user(self, token_hash: str) -> dict[str, Any] | None:
         def fn(cur):
             cur.execute(
-                "SELECT u.id, u.username, u.birth_date, u.birth_time FROM moon_sessions s "
+                "SELECT u.id, u.username, u.email, u.birth_date, u.birth_time FROM moon_sessions s "
                 "JOIN moon_users u ON u.id = s.user_id "
                 "WHERE s.token_hash = %s AND s.expires_at > now()", (token_hash,))
             r = cur.fetchone()
-            return {"id": r[0], "username": r[1], "birthDate": r[2], "birthTime": r[3]} if r else None
+            return {"id": r[0], "username": r[1], "email": r[2],
+                    "birthDate": r[3], "birthTime": r[4]} if r else None
         return self._run(fn)
 
     def upsert_google_user(self, sub: str, email: str, new_id: str) -> dict[str, Any]:

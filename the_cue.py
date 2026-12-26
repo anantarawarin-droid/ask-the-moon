@@ -75,3 +75,10 @@ def quota_payload(used: int, day: str) -> dict:
         "day": day,
         "back": back_path(),
     }
+
+
+def unlimited_payload(day: str) -> dict:
+    """Quota fields for a signed-in unlimited account: remaining stays at the daily limit."""
+    payload = quota_payload(0, day)
+    payload["unlimited"] = True
+    return payload

@@ -50,6 +50,30 @@ LEGAL_PAGES = {"/privacy": "privacy.html", "/terms": "terms.html"}
 SIAMSEE_PAGE = ("/siamsee", "siamsee.html")
 CUE_PAGE = ("/the-cue", "cue.html")
 CUE_COOKIE = "moon_cue"
+
+
+def cue_unlimited_accounts() -> set[str]:
+    """Identifiers allowed unlimited Cue draws, from CUE_UNLIMITED_ACCOUNTS.
+
+    Comma-separated, stripped, and compared case-insensitively. Empty or unset
+    means nobody is unlimited. Values are never hardcoded.
+    """
+    raw = os.environ.get("CUE_UNLIMITED_ACCOUNTS") or ""
+    return {part.strip().lower() for part in raw.split(",") if part.strip()}
+
+
+def cue_user_unlimited(user: dict[str, Any] | None) -> bool:
+    """True when the signed-in account matches CUE_UNLIMITED_ACCOUNTS by id, username, or email."""
+    allowed = cue_unlimited_accounts()
+    if not allowed or not user:
+        return False
+    for key in ("id", "username", "email"):
+        value = user.get(key)
+        if value is not None and str(value).strip().lower() in allowed:
+            return True
+    return False
+
+
 SITE_ORIGIN = "https://foolmoon.lol"
 CANONICAL_HOST = "foolmoon.lol"
 # Render healthCheckPath is empty (TCP bind only). If a path is added later,
@@ -1704,28 +1728,42 @@ class Handler(SimpleHTTPRequestHandler):
             keys.append("user:" + user["id"])
         return keys
 
+    def _cue_unlimited(self) -> bool:
+        return cue_user_unlimited(self._user())
+
     def _cue_state(self) -> None:
         device, is_new = self._cue_device()
         today = daily.bangkok_today()
+        cookie = self._cue_cookie(device) if is_new else None
+        if self._cue_unlimited():
+            self._send(200, {"ok": True, **the_cue.unlimited_payload(today.isoformat())}, cookie=cookie)
+            return
         used = SERVICE.cue_used(self._cue_keys(device), today)
-        self._send(200, {"ok": True, **the_cue.quota_payload(used, today.isoformat())},
-                   cookie=self._cue_cookie(device) if is_new else None)
+        self._send(200, {"ok": True, **the_cue.quota_payload(used, today.isoformat())}, cookie=cookie)
 
     def _cue_draw(self) -> None:
         device, is_new = self._cue_device()
         today = daily.bangkok_today()
+        cookie = self._cue_cookie(device) if is_new else None
+        if self._cue_unlimited():
+            # Bypass IP/device/user quota and do not consume it, even if this
+            # browser already used today's 3 guest draws.
+            card = the_cue.draw()
+            self._send(200, {"ok": True, "card": card, **the_cue.unlimited_payload(today.isoformat())},
+                       cookie=cookie)
+            return
         try:
             used = SERVICE.cue_take(self._cue_keys(device), today, the_cue.DAILY_LIMIT)
         except billing.PaymentError as exc:
             if exc.code == "cue_limit":
                 self._send(429, {"ok": False, "error": str(exc), "code": exc.code,
                                  **the_cue.quota_payload(the_cue.DAILY_LIMIT, today.isoformat())},
-                           cookie=self._cue_cookie(device) if is_new else None)
+                           cookie=cookie)
                 return
             raise
         card = the_cue.draw()
         self._send(200, {"ok": True, "card": card, **the_cue.quota_payload(used, today.isoformat())},
-                   cookie=self._cue_cookie(device) if is_new else None)
+                   cookie=cookie)
 
     def _account_payload(self) -> dict[str, Any]:
         user = self._user()
@@ -1741,7 +1779,7 @@ class Handler(SimpleHTTPRequestHandler):
         merged = SERVICE.merge_visitor(visitor, user["id"]) if visitor else {"movedCredits": 0, "movedOrders": 0}
         token = accounts.new_session_token()
         SERVICE.create_session(user["id"], accounts.token_hash(token), accounts.session_expiry())
-        self._user_cache = {"id": user["id"], "username": user["username"]}
+        self._user_cache = {"id": user["id"], "username": user["username"], "email": user.get("email")}
         self._send(status, {"ok": True, "merged": merged, **self._account_payload()},
                    cookie=accounts.session_cookie(token))
 
