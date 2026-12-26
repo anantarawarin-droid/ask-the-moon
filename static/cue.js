@@ -1,12 +1,13 @@
 /* The Cue: pick one face-down card; the server draws and enforces 3 free draws per Bangkok day. */
 (function () {
   "use strict";
-  const FAN = 9;
+  const FAN = 18;
   const COPY = {
     th: {
-      kicker: "ไพ่ออราเคิล 30 ใบ · ฟรีถึง 7 ม.ค.",
+      title: "เลือกไพ่ 1 ใบ",
       prompt: "ตั้งคำถามในใจ แล้วเลือกไพ่ 1 ใบ",
       left: (remaining, limit) => "ฟรีวันนี้ " + remaining + "/" + limit + " ครั้ง",
+      shuffle: "สับไพ่ใหม่",
       again: "เปิดใบใหม่",
       done: "วันนี้เปิดไพ่ครบ 3 ครั้งแล้ว พรุ่งนี้กลับมาเปิดใหม่ได้นะ",
       fan: "เลือกไพ่ 1 ใบ",
@@ -17,9 +18,10 @@
       home: "กลับหน้าแรก",
     },
     en: {
-      kicker: "30-card oracle · free until Jan 7",
+      title: "Pick 1 card",
       prompt: "Ask your question in your mind, then pick 1 card",
       left: (remaining, limit) => remaining + "/" + limit + " free draws left today",
+      shuffle: "Shuffle",
       again: "Draw another",
       done: "You've used today's 3 Cue draws. Come back tomorrow.",
       fan: "Pick 1 card",
@@ -35,7 +37,8 @@
   const inner = $("cue-flip-inner"), faceImg = $("cue-face-img"), backImg = $("cue-back-img");
   const meaning = $("cue-meaning"), actions = $("cue-actions"), again = $("cue-again");
   const done = $("cue-done"), limitBox = $("cue-limit"), left = $("cue-left"), errorBox = $("cue-error");
-  const kicker = $("cue-kicker"), prompt = $("cue-prompt"), limitDone = $("cue-limit-done");
+  const title = $("cue-title"), prompt = $("cue-prompt"), limitDone = $("cue-limit-done");
+  const shuffle = $("cue-shuffle");
   const homeLink = document.querySelector(".cue-home a");
   if (!pick || !fan || !result) return;
 
@@ -62,8 +65,9 @@
 
   function applyCopy() {
     const dict = t();
-    if (kicker) kicker.textContent = dict.kicker;
+    if (title) title.textContent = dict.title;
     if (prompt) prompt.textContent = dict.prompt;
+    if (shuffle) shuffle.textContent = dict.shuffle;
     if (again) again.textContent = dict.again;
     if (done) done.textContent = dict.done;
     if (limitDone) limitDone.textContent = dict.done;
@@ -84,6 +88,10 @@
   function showLeft() {
     if (!left) return;
     left.textContent = t().left(state.remaining, state.limit);
+  }
+
+  function showShuffle(on) {
+    if (shuffle) shuffle.hidden = !on;
   }
 
   async function api(path, options) {
@@ -119,6 +127,7 @@
     result.hidden = true;
     limitBox.hidden = true;
     pick.hidden = false;
+    showShuffle(true);
     buildFan();
   }
 
@@ -126,6 +135,7 @@
     pick.hidden = true;
     result.hidden = true;
     limitBox.hidden = false;
+    showShuffle(false);
   }
 
   function applyQuota(data) {
@@ -173,9 +183,9 @@
       pick.hidden = true;
       limitBox.hidden = true;
       result.hidden = false;
+      showShuffle(false);
       actions.hidden = state.remaining <= 0;
       done.hidden = state.remaining > 0;
-      result.scrollIntoView({ block: "nearest", behavior: "smooth" });
       requestAnimationFrame(() => requestAnimationFrame(() => {
         inner.classList.add("is-flipped");
         meaning.classList.add("is-shown");
@@ -202,10 +212,17 @@
     }
   }
 
+  if (shuffle) {
+    shuffle.addEventListener("click", () => {
+      if (busy) return;
+      if (state.remaining <= 0) { showLimit(); return; }
+      showPick();
+    });
+  }
+
   again.addEventListener("click", () => {
     if (state.remaining <= 0) { showLimit(); return; }
     showPick();
-    pick.scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
 
   window.MoonCue = {

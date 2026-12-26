@@ -396,6 +396,8 @@ class Http(unittest.TestCase):
         self.assertNotIn('href="/the-cue"', html)
         self.assertIn('id="cue-panel"', html)
         self.assertIn('id="cue-fan"', html)
+        self.assertIn('class="pick-table cue-inline"', html)
+        self.assertIn("เลือกไพ่ 1 ใบ", html)
         self.assertIn('data-choice="celtic"', html)
         self.assertEqual(html.count('data-choice="'), 4)  # 2x2: tarot, own, The Cue, Celtic Cross
         self.assertLess(html.index('id="deck-tarot"'), html.index('id="mode-own"'))
@@ -410,6 +412,7 @@ class Http(unittest.TestCase):
         self.assertIn('if (choice === "own")', js)
         self.assertIn('if (choice === "oracle")', js)
         self.assertIn("setCueOpen(true)", js)
+        self.assertNotIn("fields.hidden = on", js)
         self.assertIn("function preferredCue", js)
         self.assertNotIn("ownBtn.hidden", js)
         self.assertIn('modeDraw: "เลือกไพ่"', js)
@@ -481,7 +484,7 @@ class Http(unittest.TestCase):
         order = [
             'id="name"', 'id="birthDate"', 'id="birthTime"',
             'id="question"', 'id="details"', 'class="choice-grid"',
-            'id="pick-table"', 'id="own-picker"', 'id="submit-btn"',
+            'id="cue-panel"', 'id="pick-table"', 'id="own-picker"', 'id="submit-btn"',
         ]
         positions = [html.index(token) for token in order]
         self.assertEqual(positions, sorted(positions))

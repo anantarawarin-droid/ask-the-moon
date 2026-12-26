@@ -1123,12 +1123,10 @@ function applyCueChrome() {
   const on = !!state.cueOpen;
   const panel = document.getElementById("cue-panel");
   if (panel) panel.hidden = !on;
-  const fields = document.getElementById("form-fields");
-  if (fields) fields.hidden = on;
   const rest = document.querySelector("fieldset.form-fields-rest");
   if (rest) rest.hidden = on;
   const gate = document.getElementById("login-gate");
-  if (gate) gate.hidden = on || !!state.account;
+  if (gate) gate.hidden = !!state.account;
 }
 
 function setCueOpen(open) {
@@ -1171,8 +1169,6 @@ function setMode(mode) {
 function setChoice(choice) {
   if (choice === "oracle") {
     setCueOpen(true);
-    const panel = document.getElementById("cue-panel");
-    if (panel) panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
     return;
   }
   if (state.cueOpen) setCueOpen(false);
@@ -3192,7 +3188,7 @@ function renderGate() {
   const fields = document.getElementById("form-fields");
   if (!gate || !fields) return;
   const out = !state.account;
-  gate.hidden = !out || !!state.cueOpen;
+  gate.hidden = !out;
   document.querySelectorAll("fieldset.form-fields").forEach((fs) => { fs.disabled = out; });
   const dict = t();
   const g = state.authMode === "google";

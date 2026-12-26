@@ -221,14 +221,16 @@
             <small data-i18n="deckCelticSub">วางไพ่ 10 ใบ · 15 เครดิต</small>
           </button>
         </div>
-        <section class="cue-inline" id="cue-panel" hidden aria-labelledby="cue-title">
-          <p class="cue-kicker" id="cue-kicker">ไพ่ออราเคิล 30 ใบ · ฟรีถึง 7 ม.ค.</p>
-          <h3 class="cue-title" id="cue-title">The Cue</h3>
-          <p class="cue-left" id="cue-left" aria-live="polite">&nbsp;</p>
+        <section class="pick-table cue-inline" id="cue-panel" hidden aria-labelledby="cue-title">
+          <h3 class="pick-title" id="cue-title">เลือกไพ่ 1 ใบ</h3>
+          <div class="pick-toolbar">
+            <span class="cue-left" id="cue-left" aria-live="polite">&nbsp;</span>
+            <button type="button" class="pick-shuffle" id="cue-shuffle">สับไพ่ใหม่</button>
+          </div>
           <div class="cue-stage" id="cue-stage">
             <div class="cue-pick" id="cue-pick">
               <p class="cue-prompt" id="cue-prompt">ตั้งคำถามในใจ แล้วเลือกไพ่ 1 ใบ</p>
-              <div class="cue-fan" id="cue-fan" role="group" aria-label="เลือกไพ่ 1 ใบ"></div>
+              <div class="pick-fan cue-fan" id="cue-fan" role="group" aria-label="เลือกไพ่ 1 ใบ"></div>
             </div>
             <div class="cue-result" id="cue-result" hidden>
               <div class="cue-flip" id="cue-flip">

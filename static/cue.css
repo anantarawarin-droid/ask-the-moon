@@ -1,9 +1,8 @@
 /* The Cue: free 30-card oracle. Calm, minimal, matches the site's night palette. */
 .cue-page { min-height: 100vh; }
 .cue { width: min(680px, 100%); margin: 0 auto; padding: 0.5rem 1rem 2.5rem; }
-.cue-panel, .cue-inline { text-align: center; }
-.cue-panel { padding: 1.6rem 1.1rem 1.4rem; }
-.cue-inline { padding: 0.85rem 0.2rem 0.4rem; }
+.cue-panel { text-align: left; padding: 1.6rem 1.1rem 1.4rem; }
+.cue-inline { text-align: left; }
 .cue-kicker {
   margin: 0 0 0.15rem;
   font-family: "Noto Sans Thai", sans-serif;
@@ -19,54 +18,62 @@
   letter-spacing: 0.08em;
   color: var(--gold-soft);
 }
-.cue-inline .cue-title { font-size: 1.45rem; }
 .cue-left {
-  margin: 0.45rem 0 0;
+  margin: 0;
   font-family: "Noto Sans Thai", sans-serif;
-  font-size: 0.92rem;
-  color: rgba(243, 226, 168, 0.78);
+  font-size: 0.85rem;
+  color: var(--lavender, #b9a7d6);
 }
-.cue-stage { margin-top: 1.1rem; }
-.cue-inline .cue-stage { min-height: 28rem; }
+.cue-stage { margin-top: 0; }
+.cue-panel .cue-stage { margin-top: 1.1rem; min-height: 28rem; }
 .cue-prompt {
+  margin: 0 0 0.7rem;
+  font-family: "Noto Sans Thai", sans-serif;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--lavender, #b9a7d6);
+}
+.cue-panel .cue-prompt {
   margin: 0 0 1.1rem;
   font-family: "Noto Serif Thai", serif;
   font-size: 1.08rem;
   line-height: 1.7;
   color: #f1e9f7;
+  text-align: center;
 }
-.cue-fan {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 14px 12px;
-  max-width: 420px;
-  margin: 0 auto;
-  padding: 6px 0 4px;
-}
+.cue-fan { padding: 2px 0 4px; }
 .cue-card {
   position: relative;
-  flex: 0 0 auto;
-  width: 92px;
-  aspect-ratio: 480 / 654;
   padding: 0;
   border: 0;
-  border-radius: 7px;
-  background: transparent;
+  background: none;
   cursor: pointer;
-  transition: transform 0.25s ease, opacity 0.35s ease;
+  border-radius: 8px;
+  aspect-ratio: 480 / 654;
+  transition: transform 0.22s ease, opacity 0.35s ease;
   -webkit-tap-highlight-color: transparent;
 }
-.cue-card img { display: block; width: 100%; height: 100%; border-radius: 7px; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45); }
-.cue-card:hover, .cue-card:focus-visible { transform: translateY(-6px); outline: none; }
-.cue-card:focus-visible img { box-shadow: 0 0 0 2px var(--gold-soft), 0 8px 18px rgba(0, 0, 0, 0.45); }
+.cue-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(212, 175, 55, 0.4);
+  background: #12081f;
+  pointer-events: none;
+}
+.cue-card:hover, .cue-card:focus-visible { transform: translateY(-5px); outline: none; z-index: 2; }
+.cue-card:focus-visible img { box-shadow: 0 0 0 2px var(--gold-soft), 0 6px 16px rgba(0, 0, 0, 0.45); }
 .cue-fan.is-busy .cue-card { cursor: default; pointer-events: none; }
 .cue-fan.is-busy .cue-card:not(.is-chosen) { opacity: 0.35; }
 .cue-fan .cue-card.is-chosen { transform: translateY(-8px) scale(1.06); z-index: 5; }
 
-.cue-result { display: flex; flex-direction: column; align-items: center; }
-.cue-result[hidden], .cue-limit[hidden], .cue-pick[hidden], .cue-done[hidden], .cue-actions[hidden] { display: none; }
-.cue-flip { width: min(250px, 66vw); aspect-ratio: 480 / 654; perspective: 1400px; }
+.cue-result { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.cue-result[hidden], .cue-limit[hidden], .cue-pick[hidden], .cue-done[hidden], .cue-actions[hidden],
+.pick-shuffle[hidden] { display: none; }
+.cue-flip { width: min(220px, 58vw); aspect-ratio: 480 / 654; perspective: 1400px; }
+.cue-panel .cue-flip { width: min(250px, 66vw); }
 .cue-flip-inner {
   position: relative;
   width: 100%;
@@ -87,37 +94,39 @@
 .cue-side img { display: block; width: 100%; height: 100%; }
 .cue-side-face { transform: rotateY(180deg); }
 .cue-meaning {
-  margin: 1.2rem 0 0;
+  margin: 1.1rem 0 0;
   max-width: 30rem;
   font-family: "IBM Plex Sans Thai", "Noto Sans Thai", sans-serif;
   font-weight: 500;
-  font-size: 1.18rem;
-  line-height: 1.85;
+  font-size: 1.08rem;
+  line-height: 1.8;
   color: #f6effa;
   opacity: 0;
   transform: translateY(6px);
   transition: opacity 0.6s ease 0.35s, transform 0.6s ease 0.35s;
 }
+.cue-panel .cue-meaning { margin: 1.2rem 0 0; font-size: 1.18rem; line-height: 1.85; }
 .cue-meaning.is-shown { opacity: 1; transform: none; }
-.cue-actions { margin-top: 1.2rem; min-height: 0; }
+.cue-actions { margin-top: 1.1rem; min-height: 0; }
 .cue-again { min-width: 160px; }
 .cue-done {
-  margin: 1.2rem 0 0;
+  margin: 1.1rem 0 0;
   font-family: "Noto Sans Thai", sans-serif;
-  font-size: 0.98rem;
+  font-size: 0.95rem;
   line-height: 1.8;
   color: rgba(243, 226, 168, 0.85);
+  text-align: center;
 }
-.cue-limit { display: flex; flex-direction: column; align-items: center; }
-.cue-limit-back { width: min(170px, 46vw); height: auto; border-radius: 8px; opacity: 0.85; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45); }
-.cue-error { margin: 1rem 0 0; color: #f2b8b8; font-size: 0.95rem; }
-.cue-home { margin: 1.4rem 0 0; font-size: 0.9rem; }
+.cue-limit { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.cue-limit-back { width: min(140px, 38vw); height: auto; border-radius: 8px; opacity: 0.85; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45); }
+.cue-panel .cue-limit-back { width: min(170px, 46vw); }
+.cue-error { margin: 0.85rem 0 0; color: #f2b8b8; font-size: 0.95rem; text-align: center; }
+.cue-home { margin: 1.4rem 0 0; font-size: 0.9rem; text-align: center; }
 .cue-home a { color: var(--gold-soft); text-decoration: none; border-bottom: 1px solid rgba(212, 175, 55, 0.4); padding-bottom: 1px; }
 
 @media (max-width: 420px) {
-  .cue-fan { gap: 12px 10px; }
-  .cue-card { width: 84px; }
   .cue-title { font-size: 1.7rem; }
+  .cue-inline .cue-prompt { font-size: 0.8rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cue-flip-inner, .cue-meaning, .cue-card { transition-duration: 0.01s; }
