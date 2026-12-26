@@ -391,9 +391,13 @@ class Http(unittest.TestCase):
         self.assertIn('class="choice-grid"', html)
         self.assertIn('data-choice="tarot"', html)
         self.assertIn('data-choice="own"', html)
-        self.assertIn('id="deck-oracle" href="/the-cue"', html)  # the oracle slot now opens The Cue
+        self.assertIn('id="deck-oracle"', html)
+        self.assertIn('data-choice="oracle"', html)  # The Cue opens inline on the homepage
+        self.assertNotIn('href="/the-cue"', html)
+        self.assertIn('id="cue-panel"', html)
+        self.assertIn('id="cue-fan"', html)
         self.assertIn('data-choice="celtic"', html)
-        self.assertEqual(html.count('data-choice="'), 3)  # 2x2: tarot, own, The Cue link, Celtic Cross
+        self.assertEqual(html.count('data-choice="'), 4)  # 2x2: tarot, own, The Cue, Celtic Cross
         self.assertLess(html.index('id="deck-tarot"'), html.index('id="mode-own"'))
         self.assertLess(html.index('id="mode-own"'), html.index('id="deck-oracle"'))
         self.assertNotIn('deck-btn-wide', html)
@@ -404,7 +408,9 @@ class Http(unittest.TestCase):
         js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn("function setChoice", js)
         self.assertIn('if (choice === "own")', js)
-        self.assertIn('setDeck("oracle")', js)
+        self.assertIn('if (choice === "oracle")', js)
+        self.assertIn("setCueOpen(true)", js)
+        self.assertIn("function preferredCue", js)
         self.assertNotIn("ownBtn.hidden", js)
         self.assertIn('modeDraw: "เลือกไพ่"', js)
         self.assertIn('modeDrawSub: "แตะเลือก 1–5 ใบ"', js)
@@ -452,7 +458,7 @@ class Http(unittest.TestCase):
             self.assertNotIn("Feeling Time", blob)
             self.assertNotIn("37 ใบ", blob)
             self.assertNotIn("37-card", blob)
-        self.assertIn("theme.hidden = state.deckKind !== \"oracle\"", js)
+        self.assertIn("theme.hidden = state.cueOpen || state.deckKind !== \"oracle\"", js)
         css = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
         grid = css[css.index(".choice-grid"):css.index(".deck-btn {")]
         self.assertIn("grid-template-columns: 1fr 1fr", grid)

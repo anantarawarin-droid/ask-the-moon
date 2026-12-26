@@ -765,6 +765,7 @@ const state = {
   googleClientId: null,
   mode: "draw", // "draw" = facedown pick + server draw; "own" = the person entered their own tarot
   deckKind: "tarot", // "tarot" | "oracle"
+  cueOpen: false, // The Cue inline picker on the homepage
   deck: [],
   deckMax: 5,
   celticCount: 10, // Celtic Cross 10-card spread: tarot and own cards only
@@ -862,6 +863,7 @@ function applyLang() {
   renderOwn();
   renderPick();
   renderCardCount();
+  if (window.MoonCue) window.MoonCue.applyLang();
   if (state.order) renderPayModal();
   if (state.last) renderResult(state.last);
   renderThread();
@@ -1082,6 +1084,7 @@ function loadDeck() {
 }
 
 function choiceKey() {
+  if (state.cueOpen) return "oracle";
   if (state.mode === "own") return "own";
   if (state.deckKind === "oracle") return "oracle";
   return state.celticDraw ? "celtic" : "tarot";
@@ -1105,14 +1108,43 @@ function applyChoiceChrome() {
     btn.setAttribute("aria-checked", on ? "true" : "false");
   });
   const theme = document.getElementById("oracle-theme");
-  if (theme) theme.hidden = state.deckKind !== "oracle";
+  if (theme) theme.hidden = state.cueOpen || state.deckKind !== "oracle";
   const ownPicker = document.getElementById("own-picker");
-  if (ownPicker) ownPicker.hidden = state.mode !== "own";
+  if (ownPicker) ownPicker.hidden = state.cueOpen || state.mode !== "own";
   const pick = document.getElementById("pick-table");
-  if (pick) pick.hidden = state.mode !== "draw";
+  if (pick) pick.hidden = state.cueOpen || state.mode !== "draw";
+  applyCueChrome();
   renderOwn();
   renderCardCount(); // before renderPick: oracle drops a stray 12 back to 3 first
   renderPick();
+}
+
+function applyCueChrome() {
+  const on = !!state.cueOpen;
+  const panel = document.getElementById("cue-panel");
+  if (panel) panel.hidden = !on;
+  const fields = document.getElementById("form-fields");
+  if (fields) fields.hidden = on;
+  const rest = document.querySelector("fieldset.form-fields-rest");
+  if (rest) rest.hidden = on;
+  const gate = document.getElementById("login-gate");
+  if (gate) gate.hidden = on || !!state.account;
+}
+
+function setCueOpen(open) {
+  state.cueOpen = !!open;
+  if (state.cueOpen) {
+    if (state.mode === "own") state.mode = "draw";
+    leaveCelticDraw();
+    if (state.deckKind === "oracle") state.deckKind = "tarot";
+  }
+  const error = document.getElementById("form-error");
+  if (error) error.hidden = true;
+  applyChoiceChrome();
+  if (window.MoonCue) {
+    if (state.cueOpen) window.MoonCue.open();
+    else window.MoonCue.close();
+  }
 }
 
 function setMode(mode) {
@@ -1134,16 +1166,18 @@ function setMode(mode) {
   }
 }
 
-// Four homepage choices: tarot auto-pick, physical tarot, the oracle (active theme: Christmas),
+// Four homepage choices: tarot auto-pick, physical tarot, The Cue (inline 30-card oracle),
 // or the 10-card Celtic Cross (tarot drawn by the site).
 function setChoice(choice) {
-  if (choice === "own") {
-    setMode("own");
+  if (choice === "oracle") {
+    setCueOpen(true);
+    const panel = document.getElementById("cue-panel");
+    if (panel) panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
     return;
   }
-  if (choice === "oracle") {
-    leaveCelticDraw();
-    setDeck("oracle");
+  if (state.cueOpen) setCueOpen(false);
+  if (choice === "own") {
+    setMode("own");
     return;
   }
   if (choice === "celtic") {
@@ -1201,6 +1235,19 @@ function preferredDeck() {
   return "tarot";
 }
 
+function preferredCue() {
+  const path = String(location.pathname || "").replace(/\/+$/, "") || "/";
+  if (path === "/the-cue") return true;
+  try {
+    const params = new URLSearchParams(location.search);
+    if (params.get("cue") === "1") return true;
+    const deck = String(params.get("deck") || "").toLowerCase();
+    if (deck === "oracle" || deck === "cue") return true;
+  } catch (_) { /* ignore */ }
+  const hash = (location.hash || "").toLowerCase();
+  return hash.includes("the-cue") || hash.includes("oracle-deck");
+}
+
 function setDeck(kind) {
   if (kind === "oracle") leaveCelticDraw();
   state.deckKind = kind === "oracle" ? "oracle" : "tarot";
@@ -1229,8 +1276,8 @@ function renderPick() {
   const fan = document.getElementById("pick-fan");
   if (!table || !fan) return;
   const dict = t();
-  table.hidden = state.mode !== "draw";
-  if (state.mode !== "draw") return;
+  table.hidden = state.cueOpen || state.mode !== "draw";
+  if (state.cueOpen || state.mode !== "draw") return;
   if (!state.pickOrder.length) {
     shufflePick();
     return;
@@ -1258,7 +1305,8 @@ function renderPick() {
 }
 
 function setupPick() {
-  setDeck(preferredDeck());
+  if (preferredCue()) setCueOpen(true);
+  else setDeck(preferredDeck());
   api("/api/oracle").then(({ response, data }) => {
     if (response.ok && data && data.back) {
       state.oracleBack = data.back;
@@ -3144,7 +3192,7 @@ function renderGate() {
   const fields = document.getElementById("form-fields");
   if (!gate || !fields) return;
   const out = !state.account;
-  gate.hidden = !out;
+  gate.hidden = !out || !!state.cueOpen;
   document.querySelectorAll("fieldset.form-fields").forEach((fs) => { fs.disabled = out; });
   const dict = t();
   const g = state.authMode === "google";

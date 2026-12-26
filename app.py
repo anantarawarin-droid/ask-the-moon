@@ -1443,7 +1443,7 @@ def sitemap_xml() -> bytes:
     ).encode("utf-8")
 
 
-REVALIDATE_PATHS = frozenset({"/index.html", "/"})
+REVALIDATE_PATHS = frozenset({"/index.html", "/", "/the-cue"})
 SHORT_CACHE_PATHS = frozenset({"/robots.txt", "/sitemap.xml", "/privacy", "/terms", "/tarot", "/en/tarot"})
 LONG_CACHE = "public, max-age=31536000, immutable"
 LONG_CACHE_EXT = frozenset({
@@ -1461,6 +1461,8 @@ def index_html() -> bytes:
     """index.html with ?v=<content hash> on app.js/styles.css/og-image, so a deploy always loads fresh files."""
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     html = html.replace('href="/styles.css"', f'href="/styles.css?v={asset_version("styles.css")}"', 1)
+    html = html.replace('href="/cue.css"', f'href="/cue.css?v={asset_version("cue.css")}"', 1)
+    html = html.replace('src="/cue.js"', f'src="/cue.js?v={asset_version("cue.js")}"', 1)
     html = html.replace('src="/app.js"', f'src="/app.js?v={asset_version("app.js")}"', 1)
     html = html.replace("/og-image.jpg", f"/og-image.jpg?v={asset_version('og-image.jpg')}")
     return html.encode("utf-8")
@@ -1893,7 +1895,8 @@ class Handler(SimpleHTTPRequestHandler):
             self._serve_page(SIAMSEE_PAGE[1])
             return
         if route == CUE_PAGE[0]:
-            self._serve_page(CUE_PAGE[1])
+            # Shared /the-cue links open the homepage with The Cue already expanded.
+            self._serve_index()
             return
         if route == "/api/cue/state":
             self._handle(self._cue_state)
@@ -2042,7 +2045,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self._maybe_canonical_redirect():
             return
         route = self._route()
-        if route in ("/", "/robots.txt", "/sitemap.xml", "/oracle", "/og-image.png") or tarot_pages.parse_meaning_route(route):
+        if route in ("/", "/the-cue", "/robots.txt", "/sitemap.xml", "/oracle", "/og-image.png") or tarot_pages.parse_meaning_route(route):
             self.do_GET()  # _serve_bytes skips the body for HEAD
             return
         super().do_HEAD()

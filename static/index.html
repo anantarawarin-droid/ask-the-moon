@@ -28,8 +28,9 @@
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "th", "mainEntity": [{"@type": "Question", "name": "ถามไพ่ฟรีได้ไหม?", "acceptedAnswer": {"@type": "Answer", "text": "ได้ค่ะ สมัครหรือเข้าสู่ระบบฟรี แล้วได้ถามฟรี 1 ข้อต่อบัญชี คำถามถัดไปซื้อเป็นแพ็กเกจ เริ่มต้น 15 บาท ได้ 1 เครดิต บทอ่านลึกเปิดเมื่อใช้เครดิตที่ซื้อ ไม่ใช่คำถามฟรี"}}, {"@type": "Question", "name": "ไพ่ยิปซีกับไพ่ทาโรต์ต่างกันไหม?", "acceptedAnswer": {"@type": "Answer", "text": "บนเว็บนี้ไพ่ยิปซีกับไพ่ทาโรต์หมายถึงสำรับเดียวกันทั้ง 78 ใบ (Rider-Waite-Smith) คนไทยมักเรียกว่าไพ่ยิปซี"}}, {"@type": "Question", "name": "เปิดไพ่กี่ใบ?", "acceptedAnswer": {"@type": "Answer", "text": "โหมดหลักเลือกได้ 1–5 ใบ ใช้ 1 เครดิต หรืออ่านเชิงลึก 12 ใบ ใช้ 20 เครดิต Celtic Cross วางไพ่ 10 ใบ ใช้ 15 เครดิต ถ้ามีไพ่ทาโรต์อยู่แล้วจากสำรับที่บ้าน ก็เลือกบนเว็บได้ตามจำนวนเดียวกัน"}}, {"@type": "Question", "name": "คำตอบจากไพ่ใช้ตัดสินใจเรื่องสำคัญได้ไหม?", "acceptedAnswer": {"@type": "Answer", "text": "คำตอบจากไพ่มีไว้เป็นแนวทาง เพื่อความบันเทิง ไม่ใช่คำแนะนำทางการแพทย์ กฎหมาย หรือการเงิน การตัดสินใจสุดท้ายเป็นของคุณ"}}, {"@type": "Question", "name": "จ่ายเงินอย่างไร?", "acceptedAnswer": {"@type": "Answer", "text": "เลือกแพ็กเกจ แล้วสแกน QR พร้อมเพย์ด้วยแอปธนาคาร จากนั้นอัปโหลดสลิปบนหน้านี้ ระบบตรวจอัตโนมัติ เครดิตเข้าบัญชีหลังตรวจผ่าน เครดิตที่ซื้อแล้วโดยทั่วไปคืนเงินไม่ได้ ยกเว้นกรณีความผิดพลาดในการชำระเงิน"}}]}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Noto+Serif+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Montserrat:wght@600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Noto+Serif+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/cue.css" />
   <script>
     (function () {
       try {
@@ -211,15 +212,44 @@
             <b data-i18n="modeOwn">มีไพ่อยู่แล้ว</b>
             <small data-i18n="modeOwnSub">เลือกไพ่จากสำรับ 1-12 ใบ</small>
           </button>
-          <a class="deck-btn deck-link" id="deck-oracle" href="/the-cue">
+          <button type="button" class="deck-btn" id="deck-oracle" role="radio" aria-checked="false" data-choice="oracle">
             <b data-i18n="deckOracle">ไพ่ออราเคิล 30 ใบ</b>
             <small data-i18n="deckOracleSub">The Cue · ฟรีถึง 7 ม.ค.</small>
-          </a>
+          </button>
           <button type="button" class="deck-btn" id="mode-celtic" role="radio" aria-checked="false" data-choice="celtic">
             <b data-i18n="deckCeltic">Celtic Cross</b>
             <small data-i18n="deckCelticSub">วางไพ่ 10 ใบ · 15 เครดิต</small>
           </button>
         </div>
+        <section class="cue-inline" id="cue-panel" hidden aria-labelledby="cue-title">
+          <p class="cue-kicker" id="cue-kicker">ไพ่ออราเคิล 30 ใบ · ฟรีถึง 7 ม.ค.</p>
+          <h3 class="cue-title" id="cue-title">The Cue</h3>
+          <p class="cue-left" id="cue-left" aria-live="polite">&nbsp;</p>
+          <div class="cue-stage" id="cue-stage">
+            <div class="cue-pick" id="cue-pick">
+              <p class="cue-prompt" id="cue-prompt">ตั้งคำถามในใจ แล้วเลือกไพ่ 1 ใบ</p>
+              <div class="cue-fan" id="cue-fan" role="group" aria-label="เลือกไพ่ 1 ใบ"></div>
+            </div>
+            <div class="cue-result" id="cue-result" hidden>
+              <div class="cue-flip" id="cue-flip">
+                <div class="cue-flip-inner" id="cue-flip-inner">
+                  <div class="cue-side cue-side-back"><img id="cue-back-img" src="/oracle/card-back-cue.webp?v=1" alt="" width="480" height="654" /></div>
+                  <div class="cue-side cue-side-face"><img id="cue-face-img" src="" alt="" width="480" height="654" /></div>
+                </div>
+              </div>
+              <p class="cue-meaning" id="cue-meaning" aria-live="polite"></p>
+              <div class="cue-actions" id="cue-actions">
+                <button type="button" class="btn gold cue-again" id="cue-again">เปิดใบใหม่</button>
+              </div>
+              <p class="cue-done" id="cue-done" hidden>วันนี้เปิดไพ่ครบ 3 ครั้งแล้ว พรุ่งนี้กลับมาเปิดใหม่ได้นะ</p>
+            </div>
+            <div class="cue-limit" id="cue-limit" hidden>
+              <img class="cue-limit-back" src="/oracle/card-back-cue.webp?v=1" alt="" width="480" height="654" />
+              <p class="cue-done" id="cue-limit-done">วันนี้เปิดไพ่ครบ 3 ครั้งแล้ว พรุ่งนี้กลับมาเปิดใหม่ได้นะ</p>
+            </div>
+          </div>
+          <p class="cue-error" id="cue-error" role="alert" hidden></p>
+        </section>
         <fieldset class="form-fields form-fields-rest" disabled>
         <p class="oracle-theme" id="oracle-theme" hidden data-i18n="oracleTheme">ไพ่ออราเคิลคริสต์มาส 30 ใบ</p>
         <div id="picker-home">
@@ -472,6 +502,7 @@
     <p class="foot-brand" data-i18n="footBrand">ถามจันทร์</p>
   </footer>
 
+  <script src="/cue.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

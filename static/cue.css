@@ -1,7 +1,9 @@
 /* The Cue: free 30-card oracle. Calm, minimal, matches the site's night palette. */
 .cue-page { min-height: 100vh; }
 .cue { width: min(680px, 100%); margin: 0 auto; padding: 0.5rem 1rem 2.5rem; }
-.cue-panel { text-align: center; padding: 1.6rem 1.1rem 1.4rem; }
+.cue-panel, .cue-inline { text-align: center; }
+.cue-panel { padding: 1.6rem 1.1rem 1.4rem; }
+.cue-inline { padding: 0.85rem 0.2rem 0.4rem; }
 .cue-kicker {
   margin: 0 0 0.15rem;
   font-family: "Noto Sans Thai", sans-serif;
@@ -17,6 +19,7 @@
   letter-spacing: 0.08em;
   color: var(--gold-soft);
 }
+.cue-inline .cue-title { font-size: 1.45rem; }
 .cue-left {
   margin: 0.45rem 0 0;
   font-family: "Noto Sans Thai", sans-serif;
