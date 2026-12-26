@@ -7,6 +7,7 @@
       title: "เลือกไพ่ 1 ใบ",
       prompt: "ตั้งคำถามในใจ แล้วเลือกไพ่ 1 ใบ",
       left: (remaining, limit) => "ฟรีวันนี้ " + remaining + "/" + limit + " ครั้ง",
+      unlimited: "เปิดได้ไม่จำกัด",
       again: "เปิดใบใหม่",
       done: "วันนี้เปิดไพ่ครบ 3 ครั้งแล้ว พรุ่งนี้กลับมาเปิดใหม่ได้นะ",
       fan: "เลือกไพ่ 1 ใบ",
@@ -20,6 +21,7 @@
       title: "Pick 1 card",
       prompt: "Ask your question in your mind, then pick 1 card",
       left: (remaining, limit) => remaining + "/" + limit + " free draws left today",
+      unlimited: "Unlimited draws",
       again: "Draw another",
       done: "You've used today's 3 Cue draws. Come back tomorrow.",
       fan: "Pick 1 card",
@@ -39,7 +41,7 @@
   const homeLink = document.querySelector(".cue-home a");
   if (!pick || !fan || !result) return;
 
-  let state = { remaining: 3, limit: 3 };
+  let state = { remaining: 3, limit: 3, unlimited: false };
   let busy = false;
   let started = false;
   let lastCard = null;
@@ -83,7 +85,11 @@
 
   function showLeft() {
     if (!left) return;
-    left.textContent = t().left(state.remaining, state.limit);
+    left.textContent = state.unlimited ? t().unlimited : t().left(state.remaining, state.limit);
+  }
+
+  function canDraw() {
+    return state.unlimited || state.remaining > 0;
   }
 
   async function api(path, options) {
@@ -131,6 +137,7 @@
   function applyQuota(data) {
     if (typeof data.remaining === "number") state.remaining = data.remaining;
     if (typeof data.limit === "number") state.limit = data.limit;
+    state.unlimited = data.unlimited === true;
     if (data.back) {
       state.back = data.back;
       if (backImg) backImg.src = data.back;
@@ -157,8 +164,10 @@
       const { res, data } = await api("/api/cue/draw", { method: "POST" });
       if (res.status === 429 && data.code === "cue_limit") {
         applyQuota(data);
-        showLimit();
-        return;
+        if (!state.unlimited) {
+          showLimit();
+          return;
+        }
       }
       if (!res.ok || !data.card) throw new Error(data.error || t().fail);
       await preload(data.card.image);
@@ -173,8 +182,8 @@
       pick.hidden = true;
       limitBox.hidden = true;
       result.hidden = false;
-      actions.hidden = state.remaining <= 0;
-      done.hidden = state.remaining > 0;
+      actions.hidden = !canDraw();
+      done.hidden = canDraw();
       requestAnimationFrame(() => requestAnimationFrame(() => {
         inner.classList.add("is-flipped");
         meaning.classList.add("is-shown");
@@ -194,7 +203,7 @@
       const { res, data } = await api("/api/cue/state");
       if (!res.ok) throw new Error(t().loadFail);
       applyQuota(data);
-      if (state.remaining <= 0) showLimit();
+      if (!canDraw()) showLimit();
       else showPick();
     } catch (e) {
       showError(t().loadFail);
@@ -202,7 +211,7 @@
   }
 
   again.addEventListener("click", () => {
-    if (state.remaining <= 0) { showLimit(); return; }
+    if (!canDraw()) { showLimit(); return; }
     showPick();
   });
 
@@ -213,6 +222,10 @@
         started = true;
         loadState();
       }
+    },
+    refresh() {
+      started = true;
+      return loadState();
     },
     close() {},
     applyLang() {

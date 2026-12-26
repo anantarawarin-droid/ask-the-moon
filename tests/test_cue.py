@@ -11,12 +11,14 @@ import urllib.error
 import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="moon-cue-test-"))
 
+import accounts  # noqa: E402
 import app  # noqa: E402
 import credits as billing  # noqa: E402
 import daily  # noqa: E402
@@ -358,6 +360,10 @@ class Http(unittest.TestCase):
         self.assertIn("window.MoonCue", cue_js)
         self.assertIn("/api/cue/draw", cue_js)
         self.assertIn("/api/cue/state", cue_js)
+        self.assertIn("เปิดได้ไม่จำกัด", cue_js)
+        self.assertIn("Unlimited draws", cue_js)
+        self.assertIn("refresh()", cue_js)
+        self.assertIn("MoonCue.refresh", js)
         css = (ROOT / "static" / "cue.css").read_text(encoding="utf-8")
         styles = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
         self.assertIn(".pick-fan { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));", styles)
@@ -373,6 +379,137 @@ class Http(unittest.TestCase):
         self.assertIn('id="cue-panel"', home_html)
         self.assertIn('id="cue-panel"', cue_html)
         self.assertEqual(home_html, cue_html)
+
+    def google_session(self, email, sub):
+        user = app.SERVICE.upsert_google_user(sub, email, accounts.new_account_id())
+        token = accounts.new_session_token()
+        app.SERVICE.create_session(user["id"], accounts.token_hash(token), accounts.session_expiry())
+        return user, {"Cookie": f"{accounts.COOKIE_NAME}={token}"}
+
+    def draw_n(self, opener, ip, n, headers=None):
+        last = None
+        for _ in range(n):
+            st, data, _ = self.call(opener, "/api/cue/draw", "POST", ip=ip, headers=headers)
+            self.assertEqual(st, 200, data)
+            self.assertIn(data["card"]["number"], range(1, 31))
+            last = data
+        return last
+
+    def test_unlimited_account_by_username_can_draw_past_limit(self):
+        opener, _ = self.client()
+        ip = "203.0.113.71"
+        self.signup(opener, "CueOwner71", ip)
+        with mock.patch.dict(os.environ, {"CUE_UNLIMITED_ACCOUNTS": " cueowner71 , other_name "}):
+            st, data, _ = self.call(opener, "/api/cue/state", ip=ip)
+            self.assertEqual(st, 200, data)
+            self.assertTrue(data["unlimited"])
+            self.assertEqual((data["remaining"], data["limit"]), (3, 3))
+            last = self.draw_n(opener, ip, 5)
+            self.assertTrue(last["unlimited"])
+            self.assertEqual((last["remaining"], last["limit"]), (3, 3))
+            st, data, _ = self.call(opener, "/api/cue/draw", "POST", ip=ip)
+            self.assertEqual(st, 200, data)
+            self.assertTrue(data["unlimited"])
+
+    def test_unlimited_account_by_google_email_case_insensitive(self):
+        opener, _ = self.client()
+        ip = "203.0.113.72"
+        user, headers = self.google_session("Owner.Cue72@Example.COM", "sub-cue-72")
+        with mock.patch.dict(os.environ, {"CUE_UNLIMITED_ACCOUNTS": "owner.cue72@example.com"}):
+            st, data, _ = self.call(opener, "/api/cue/state", ip=ip, headers=headers)
+            self.assertEqual(st, 200, data)
+            self.assertTrue(data["unlimited"])
+            last = self.draw_n(opener, ip, 5, headers=headers)
+            self.assertTrue(last["unlimited"])
+            self.assertEqual((last["remaining"], last["limit"]), (3, 3))
+        # Matching by account id also works.
+        with mock.patch.dict(os.environ, {"CUE_UNLIMITED_ACCOUNTS": user["id"].upper()}):
+            st, data, _ = self.call(opener, "/api/cue/state", ip=ip, headers=headers)
+            self.assertTrue(data["unlimited"])
+
+    def test_unlimited_bypasses_exhausted_guest_ip_and_device(self):
+        opener, jar = self.client()
+        ip = "203.0.113.73"
+        st, data, _ = self.call(opener, "/api/cue/state", ip=ip)
+        self.assertEqual(data["remaining"], 3)
+        self.assertTrue(any(c.name == "moon_cue" for c in jar))
+        self.draw_three(opener, ip)
+        st, data, _ = self.call(opener, "/api/cue/draw", "POST", ip=ip)
+        self.assertEqual(st, 429)
+        self.assertEqual(data["code"], "cue_limit")
+        self.signup(opener, "cue_owner_73", ip)
+        with mock.patch.dict(os.environ, {"CUE_UNLIMITED_ACCOUNTS": "CUE_OWNER_73"}):
+            st, data, _ = self.call(opener, "/api/cue/state", ip=ip)
+            self.assertEqual(st, 200, data)
+            self.assertTrue(data["unlimited"])
+            self.assertGreater(data["remaining"], 0)
+            last = self.draw_n(opener, ip, 5)
+            self.assertTrue(last["unlimited"])
+            self.assertEqual((last["remaining"], last["limit"]), (3, 3))
+        # Unlimited draws must not consume the IP/device quota.
+        self.logout(opener, ip)
+        st, data, _ = self.call(opener, "/api/cue/state", ip=ip)
+        self.assertEqual(data["remaining"], 0)
+        self.assertFalse(data.get("unlimited"))
+        st, data, _ = self.call(opener, "/api/cue/draw", "POST", ip=ip)
+        self.assertEqual(st, 429)
+        self.assertEqual(data["code"], "cue_limit")
+
+    def test_other_accounts_and_guests_still_limited_to_three(self):
+        guest, _ = self.client()
+        guest_ip = "203.0.113.74"
+        with mock.patch.dict(os.environ, {"CUE_UNLIMITED_ACCOUNTS": "cue_owner_listed"}):
+            self.draw_three(guest, guest_ip)
+            st, data, _ = self.call(guest, "/api/cue/draw", "POST", ip=guest_ip)
+            self.assertEqual(st, 429)
+            self.assertEqual(data["code"], "cue_limit")
+            other, _ = self.client()
+            other_ip = "203.0.113.75"
+            self.signup(other, "cue_other_75", other_ip)
+            st, data, _ = self.call(other, "/api/cue/state", ip=other_ip)
+            self.assertEqual((data["remaining"], data["limit"]), (3, 3))
+            self.assertFalse(data.get("unlimited"))
+            self.draw_three(other, other_ip)
+            st, data, _ = self.call(other, "/api/cue/draw", "POST", ip=other_ip)
+            self.assertEqual(st, 429)
+            self.assertEqual(data["code"], "cue_limit")
+
+    def test_empty_or_unset_unlimited_accounts_keeps_normal_quota(self):
+        opener, _ = self.client()
+        ip = "203.0.113.76"
+        self.signup(opener, "cue_plain_76", ip)
+        for value in (None, "", "  ,  "):
+            patch = mock.patch.dict(os.environ, {}, clear=False)
+            with patch:
+                if value is None:
+                    os.environ.pop("CUE_UNLIMITED_ACCOUNTS", None)
+                else:
+                    os.environ["CUE_UNLIMITED_ACCOUNTS"] = value
+                st, data, _ = self.call(opener, "/api/cue/state", ip=ip)
+                self.assertEqual(st, 200, data)
+                self.assertEqual((data["remaining"], data["limit"]), (3, 3))
+                self.assertFalse(data.get("unlimited"))
+        self.draw_three(opener, ip)
+        st, data, _ = self.call(opener, "/api/cue/draw", "POST", ip=ip)
+        self.assertEqual(st, 429)
+        self.assertEqual(data["code"], "cue_limit")
+
+
+class UnlimitedMatch(unittest.TestCase):
+    def test_match_is_case_insensitive_and_ignores_blank_entries(self):
+        user = {"id": "acct_ABC", "username": "MoonOwner", "email": "Owner@Example.COM"}
+        with mock.patch.dict(os.environ, {"CUE_UNLIMITED_ACCOUNTS": " other, owner@example.com "}):
+            self.assertTrue(app.cue_user_unlimited(user))
+        with mock.patch.dict(os.environ, {"CUE_UNLIMITED_ACCOUNTS": "MOONOWNER"}):
+            self.assertTrue(app.cue_user_unlimited(user))
+        with mock.patch.dict(os.environ, {"CUE_UNLIMITED_ACCOUNTS": "acct_abc"}):
+            self.assertTrue(app.cue_user_unlimited(user))
+        with mock.patch.dict(os.environ, {"CUE_UNLIMITED_ACCOUNTS": ""}):
+            self.assertFalse(app.cue_user_unlimited(user))
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CUE_UNLIMITED_ACCOUNTS", None)
+            self.assertFalse(app.cue_user_unlimited(user))
+        self.assertFalse(app.cue_user_unlimited(None))
 
 
 if __name__ == "__main__":

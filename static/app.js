@@ -2477,9 +2477,14 @@ function showNoCredits(message) {
 }
 
 function setBalance(balance) {
+  const prevAccount = state.account ? state.account.username : null;
   if ("account" in balance) {
     state.account = balance.account;
     renderAccountButton();
+  }
+  const nextAccount = state.account ? state.account.username : null;
+  if (prevAccount !== nextAccount && window.MoonCue && typeof window.MoonCue.refresh === "function") {
+    window.MoonCue.refresh();
   }
   if (balance.birth) prefillBirth(balance.birth);
   const before = state.balance.credits;
