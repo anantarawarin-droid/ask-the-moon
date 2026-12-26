@@ -70,8 +70,7 @@
 .cue-fan .cue-card.is-chosen { transform: translateY(-8px) scale(1.06); z-index: 5; }
 
 .cue-result { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.cue-result[hidden], .cue-limit[hidden], .cue-pick[hidden], .cue-done[hidden], .cue-actions[hidden],
-.pick-shuffle[hidden] { display: none; }
+.cue-result[hidden], .cue-limit[hidden], .cue-pick[hidden], .cue-done[hidden], .cue-actions[hidden] { display: none; }
 .cue-flip { width: min(220px, 58vw); aspect-ratio: 480 / 654; perspective: 1400px; }
 .cue-panel .cue-flip { width: min(250px, 66vw); }
 .cue-flip-inner {
