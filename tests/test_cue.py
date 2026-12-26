@@ -239,9 +239,13 @@ class Http(unittest.TestCase):
     def test_page_served(self):
         with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/the-cue") as r:
             html = r.read().decode()
+            self.assertEqual(r.status, 200)
         self.assertIn("ตั้งคำถามในใจ แล้วเลือกไพ่ 1 ใบ", html)
         self.assertIn("ไพ่ออราเคิล 30 ใบ · ฟรีถึง 7 ม.ค.", html)
-        self.assertNotIn("<textarea", html)
+        self.assertIn('id="cue-panel"', html)
+        self.assertIn('id="cue-fan"', html)
+        self.assertIn('id="deck-oracle"', html)
+        self.assertIn("ถามจันทร์", html)
 
     def test_guest_three_draws_then_429_even_after_clearing_storage(self):
         ip = "203.0.113.41"
@@ -314,13 +318,37 @@ class Http(unittest.TestCase):
         self.assertEqual(st, 429)
         self.assertEqual(data["code"], "cue_limit")
 
-    def test_homepage_slot_links_to_cue(self):
+    def test_homepage_slot_opens_cue_inline(self):
         html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
-        self.assertIn('id="deck-oracle" href="/the-cue"', html)
+        cue_js = (ROOT / "static" / "cue.js").read_text(encoding="utf-8")
+        self.assertIn('id="deck-oracle"', html)
+        self.assertIn('data-choice="oracle"', html)
+        self.assertNotIn('href="/the-cue"', html)
+        self.assertIn('id="cue-panel"', html)
+        self.assertIn('id="cue-fan"', html)
+        self.assertIn("ตั้งคำถามในใจ แล้วเลือกไพ่ 1 ใบ", html)
         self.assertIn("The Cue · ฟรีถึง 7 ม.ค.", html)
         self.assertIn('deckOracleSub: "The Cue · ฟรีถึง 7 ม.ค."', js)
         self.assertIn('deckOracleSub: "The Cue · free until Jan 7"', js)
+        self.assertIn("function preferredCue", js)
+        self.assertIn("setCueOpen(true)", js)
+        self.assertIn('path === "/the-cue"', js)
+        self.assertIn("Ask your question in your mind, then pick 1 card", cue_js)
+        self.assertIn("free until Jan 7", cue_js)
+        self.assertIn("window.MoonCue", cue_js)
+        self.assertIn("/api/cue/draw", cue_js)
+        self.assertIn("/api/cue/state", cue_js)
+
+    def test_shared_the_cue_link_serves_homepage(self):
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/") as home:
+            home_html = home.read().decode()
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/the-cue") as cue:
+            cue_html = cue.read().decode()
+            self.assertEqual(cue.status, 200)
+        self.assertIn('id="cue-panel"', home_html)
+        self.assertIn('id="cue-panel"', cue_html)
+        self.assertEqual(home_html, cue_html)
 
 
 if __name__ == "__main__":

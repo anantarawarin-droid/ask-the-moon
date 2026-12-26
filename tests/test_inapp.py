@@ -107,7 +107,9 @@ class FreshAssets(unittest.TestCase):
         import app
         html = app.index_html().decode("utf-8")
         self.assertRegex(html, r'src="/app\.js\?v=[0-9a-f]{10}"')
+        self.assertRegex(html, r'src="/cue\.js\?v=[0-9a-f]{10}"')
         self.assertRegex(html, r'href="/styles\.css\?v=[0-9a-f]{10}"')
+        self.assertRegex(html, r'href="/cue\.css\?v=[0-9a-f]{10}"')
         self.assertRegex(html, r'/og-image\.jpg\?v=[0-9a-f]{10}')
         self.assertIn('name="google-site-verification"', html)
         self.assertTrue({"/", "/index.html"} <= app.REVALIDATE_PATHS)

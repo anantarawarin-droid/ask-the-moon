@@ -2,13 +2,79 @@
 (function () {
   "use strict";
   const FAN = 9;
+  const COPY = {
+    th: {
+      kicker: "ไพ่ออราเคิล 30 ใบ · ฟรีถึง 7 ม.ค.",
+      prompt: "ตั้งคำถามในใจ แล้วเลือกไพ่ 1 ใบ",
+      left: (remaining, limit) => "ฟรีวันนี้ " + remaining + "/" + limit + " ครั้ง",
+      again: "เปิดใบใหม่",
+      done: "วันนี้เปิดไพ่ครบ 3 ครั้งแล้ว พรุ่งนี้กลับมาเปิดใหม่ได้นะ",
+      fan: "เลือกไพ่ 1 ใบ",
+      pick: (n) => "เลือกไพ่ใบที่ " + n,
+      fail: "เปิดไพ่ไม่สำเร็จ ลองใหม่อีกครั้งนะ",
+      loadFail: "โหลดไม่สำเร็จ ลองรีเฟรชอีกครั้งนะ",
+      alt: (cue) => "ไพ่ The Cue: " + cue,
+      home: "กลับหน้าแรก",
+    },
+    en: {
+      kicker: "30-card oracle · free until Jan 7",
+      prompt: "Ask your question in your mind, then pick 1 card",
+      left: (remaining, limit) => remaining + "/" + limit + " free draws left today",
+      again: "Draw another",
+      done: "You've used today's 3 Cue draws. Come back tomorrow.",
+      fan: "Pick 1 card",
+      pick: (n) => "Pick card " + n,
+      fail: "Could not open a card. Please try again.",
+      loadFail: "Could not load. Please refresh and try again.",
+      alt: (cue) => "The Cue card: " + cue,
+      home: "Back to home",
+    },
+  };
   const $ = (id) => document.getElementById(id);
   const pick = $("cue-pick"), fan = $("cue-fan"), result = $("cue-result");
   const inner = $("cue-flip-inner"), faceImg = $("cue-face-img"), backImg = $("cue-back-img");
   const meaning = $("cue-meaning"), actions = $("cue-actions"), again = $("cue-again");
   const done = $("cue-done"), limitBox = $("cue-limit"), left = $("cue-left"), errorBox = $("cue-error");
+  const kicker = $("cue-kicker"), prompt = $("cue-prompt"), limitDone = $("cue-limit-done");
+  const homeLink = document.querySelector(".cue-home a");
+  if (!pick || !fan || !result) return;
+
   let state = { remaining: 3, limit: 3 };
   let busy = false;
+  let started = false;
+  let lastCard = null;
+  const standalone = document.body.classList.contains("cue-page");
+
+  function lang() {
+    const htmlLang = String(document.documentElement.lang || "").toLowerCase();
+    if (htmlLang === "en" || htmlLang === "th") return htmlLang;
+    if (document.documentElement.getAttribute("data-boot-lang") === "en") return "en";
+    try {
+      const saved = localStorage.getItem("duang-lang");
+      if (saved === "en" || saved === "th") return saved;
+    } catch (e) {}
+    return "th";
+  }
+
+  function t() {
+    return COPY[lang()] || COPY.th;
+  }
+
+  function applyCopy() {
+    const dict = t();
+    if (kicker) kicker.textContent = dict.kicker;
+    if (prompt) prompt.textContent = dict.prompt;
+    if (again) again.textContent = dict.again;
+    if (done) done.textContent = dict.done;
+    if (limitDone) limitDone.textContent = dict.done;
+    if (fan) fan.setAttribute("aria-label", dict.fan);
+    if (homeLink) homeLink.textContent = dict.home;
+    if (faceImg && lastCard) faceImg.alt = dict.alt(lastCard.cue);
+    showLeft();
+    fan.querySelectorAll(".cue-card").forEach((btn, i) => {
+      btn.setAttribute("aria-label", dict.pick(i + 1));
+    });
+  }
 
   function showError(msg) {
     errorBox.textContent = msg || "";
@@ -16,7 +82,8 @@
   }
 
   function showLeft() {
-    left.textContent = "ฟรีวันนี้ " + state.remaining + "/" + state.limit + " ครั้ง";
+    if (!left) return;
+    left.textContent = t().left(state.remaining, state.limit);
   }
 
   async function api(path, options) {
@@ -27,6 +94,7 @@
   }
 
   function buildFan() {
+    const dict = t();
     fan.innerHTML = "";
     fan.classList.remove("is-busy");
     for (let i = 0; i < FAN; i++) {
@@ -35,7 +103,7 @@
       b.className = "cue-card";
       b.style.setProperty("--n", String(i));
       b.style.zIndex = String(i + 1);
-      b.setAttribute("aria-label", "เลือกไพ่ใบที่ " + (i + 1));
+      b.setAttribute("aria-label", dict.pick(i + 1));
       const img = document.createElement("img");
       img.src = state.back || "/oracle/card-back-cue.webp?v=1";
       img.alt = "";
@@ -65,7 +133,7 @@
     if (typeof data.limit === "number") state.limit = data.limit;
     if (data.back) {
       state.back = data.back;
-      backImg.src = data.back;
+      if (backImg) backImg.src = data.back;
     }
     showLeft();
   }
@@ -92,13 +160,14 @@
         showLimit();
         return;
       }
-      if (!res.ok || !data.card) throw new Error(data.error || "เปิดไพ่ไม่สำเร็จ ลองใหม่อีกครั้งนะ");
+      if (!res.ok || !data.card) throw new Error(data.error || t().fail);
       await preload(data.card.image);
       await new Promise((r) => setTimeout(r, 380));
       inner.classList.remove("is-flipped");
       meaning.classList.remove("is-shown");
+      lastCard = data.card;
       faceImg.src = data.card.image;
-      faceImg.alt = "ไพ่ The Cue: " + data.card.cue;
+      faceImg.alt = t().alt(data.card.cue);
       meaning.textContent = data.card.meaningTh;
       applyQuota(data);
       pick.hidden = true;
@@ -112,11 +181,24 @@
         meaning.classList.add("is-shown");
       }));
     } catch (e) {
-      showError(e && e.message ? e.message : "เปิดไพ่ไม่สำเร็จ ลองใหม่อีกครั้งนะ");
+      showError(e && e.message ? e.message : t().fail);
       fan.classList.remove("is-busy");
       button.classList.remove("is-chosen");
     } finally {
       busy = false;
+    }
+  }
+
+  async function loadState() {
+    applyCopy();
+    try {
+      const { res, data } = await api("/api/cue/state");
+      if (!res.ok) throw new Error(t().loadFail);
+      applyQuota(data);
+      if (state.remaining <= 0) showLimit();
+      else showPick();
+    } catch (e) {
+      showError(t().loadFail);
     }
   }
 
@@ -126,15 +208,19 @@
     pick.scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
 
-  (async function init() {
-    try {
-      const { res, data } = await api("/api/cue/state");
-      if (!res.ok) throw new Error("โหลดไม่สำเร็จ ลองรีเฟรชอีกครั้งนะ");
-      applyQuota(data);
-      if (state.remaining <= 0) showLimit();
-      else showPick();
-    } catch (e) {
-      showError("โหลดไม่สำเร็จ ลองรีเฟรชอีกครั้งนะ");
-    }
-  })();
+  window.MoonCue = {
+    open() {
+      applyCopy();
+      if (!started) {
+        started = true;
+        loadState();
+      }
+    },
+    close() {},
+    applyLang() {
+      applyCopy();
+    },
+  };
+
+  if (standalone) window.MoonCue.open();
 })();

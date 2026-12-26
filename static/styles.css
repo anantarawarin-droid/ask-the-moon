@@ -1791,5 +1791,8 @@ body[data-lang="en"] .daily-panel h2 {
 .review-status a { color: var(--gold-soft); word-break: break-all; }
 .review-card .form-error { margin-top: 0.4rem; }
 
-/* The Cue entry: the oracle slot links to the free The Cue page, placed outside the locked fields. */
-a.deck-link { text-decoration: none; }
+/* The Cue sits in the oracle slot and opens inline on the homepage, outside the locked fields. */
+.cue-inline { margin: 0.15rem 0 0.35rem; }
+.cue-inline[hidden] { display: none; }
+.form-fields[hidden],
+fieldset.form-fields-rest[hidden] { display: none; }
