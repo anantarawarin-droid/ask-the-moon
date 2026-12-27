@@ -699,7 +699,7 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
 }
 .pricing.flash { box-shadow: 0 0 0 2px rgba(245, 163, 208, 0.6), 0 0 60px rgba(245, 163, 208, 0.25); }
 .pricing h2 {
-  margin: 0 0 0.6rem;
+  margin: 0 0 1.2rem;
   font-family: "Noto Serif Thai", var(--font-display), serif;
   font-weight: 600;
   font-size: clamp(1.6rem, 4vw, 2.5rem);
@@ -710,14 +710,7 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 body[data-lang="en"] .pricing h2 { font-family: var(--font-en-serif); letter-spacing: 0.01em; }
-.pricing-lede { max-width: 40rem; margin: 0 auto 0.55rem; color: var(--lilac); }
-.pricing-note {
-  max-width: 36rem;
-  margin: 0 auto 1.7rem;
-  color: var(--muted);
-  font-size: 0.82rem;
-  line-height: 1.55;
-}
+.pricing .account-note { margin-top: 0; }
 
 .price-grid {
   display: grid;
