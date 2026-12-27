@@ -58,8 +58,20 @@ class PricingConsistency(unittest.TestCase):
         self.assertNotIn("moon-price-notice", JS)
         self.assertNotIn("return-notice", HTML)
         self.assertNotIn("price-banner", HTML)
-        self.assertIn("คำถามละ 15 บาท ยิ่งเติมมาก ยิ่งได้คำถามโบนัสฟรี", HTML)
-        self.assertIn("ตอนนี้ถามจันทร์ปรับราคากลับมาเหมือนเดิมแล้ว ขอบคุณสำหรับเสียงตอบรับที่ดีในช่วง Special Sale 3 วัน", HTML)
+        self.assertIn('data-i18n="pricingEyebrow">แพ็กเกจเครดิต · เติมผ่านพร้อมเพย์<', HTML)
+        self.assertIn('data-i18n="pricingTitle">เติมพลังจันทร์ ถามได้มากขึ้น<', HTML)
+        for gone in (
+            "คำถามละ 15 บาท ยิ่งเติมมาก ยิ่งได้คำถามโบนัสฟรี",
+            "ตอนนี้ถามจันทร์ปรับราคากลับมาเหมือนเดิมแล้ว ขอบคุณสำหรับเสียงตอบรับที่ดีในช่วง Special Sale 3 วัน",
+            "15 THB a question. Bigger top-ups include free bonus questions.",
+            "Prices are back to the way they were. Thank you for the kind feedback during the 3-day Special Sale.",
+            "pricingLede",
+            "pricingNote",
+            "pricing-lede",
+            "pricing-note",
+        ):
+            self.assertNotIn(gone, HTML, gone)
+            self.assertNotIn(gone, JS, gone)
         self.assertIn("เริ่มต้น 15 บาท ได้ 1 เครดิต", HTML)
         # Rendered badge text uses the live package totals.
         p = next(x for x in billing.current_packages() if x["bestValue"])
