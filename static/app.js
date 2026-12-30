@@ -59,7 +59,7 @@ const I18N = {
     adHeading: "พื้นที่แห่งโอกาสสำหรับแบรนด์ของคุณ",
     adLine1: "ร่วมเป็นส่วนหนึ่งของจักรวาลแห่งการพยากรณ์",
     adLine2: "เปิดรับโฆษณา ประชาสัมพันธ์สินค้าและบริการ สำหรับผู้ที่สนใจร่วมลงพื้นที่โฆษณาบนเว็บไซต์",
-    adContact: "ติดต่อสอบถามรายละเอียดเพิ่มเติมได้ที่นี่ · LINE: ivymoonask",
+    adContact: "ติดต่อสอบถามรายละเอียดเพิ่มเติมได้ที่นี่",
     formTitle: "ถามไพ่ของคุณ",
     nameLabel: "ชื่อ",
     namePh: "เช่น น้ำเพชร",
@@ -147,13 +147,14 @@ const I18N = {
     payGet: (q, b) => b ? `รับรวม ${q} เครดิต (${q - b} + โบนัส ${b})` : `รับ ${q} เครดิต`,
     payStep1: (a) => `สแกน QR ด้วยแอปธนาคาร แล้วโอน <b>฿${a}</b> ให้ตรงยอด`,
     payLine: "มีปัญหา? ติดต่อ LINE",
+    lineBtn: "ติดต่อทาง LINE",
     payWaiting: "รอสลิปของคุณ…",
     payReview: "กำลังตรวจสอบเพิ่มเติม เครดิตจะเข้าอัตโนมัติเมื่อผ่าน",
     payApproved: (q) => `เติมสำเร็จ! ได้รับ ${q} เครดิตแล้ว ✨`,
     balanceNow: (n) => `ยอดคงเหลือ ${n} เครดิต`,
-    payRejected: "คำสั่งซื้อนี้ถูกปฏิเสธ หากโอนแล้ว ติดต่อ LINE: ivymoonask",
+    payRejected: "คำสั่งซื้อนี้ถูกปฏิเสธ หากโอนแล้ว ติดต่อ LINE",
     paySoonTitle: "ระบบชำระเงินกำลังจะเปิด",
-    paySoonBody: "ดวงจันทร์กำลังเตรียมช่องทางพร้อมเพย์ให้คุณ หากต้องการเติมตอนนี้ ทักมาได้ที่ LINE: ivymoonask",
+    paySoonBody: "ดวงจันทร์กำลังเตรียมช่องทางพร้อมเพย์ให้คุณ หากต้องการเติมตอนนี้ ทักมาได้ที่ LINE",
     payExpireNote: "กรุณาแนบสลิปภายใน 30 นาที มิฉะนั้นออเดอร์จะถูกยกเลิกอัตโนมัติ",
     payError: "สร้างคำสั่งซื้อไม่สำเร็จ กรุณาลองใหม่",
     close: "ปิด",
@@ -168,7 +169,7 @@ const I18N = {
     slipNoFile: "กรุณาเลือกรูปสลิปก่อน",
     slipErr: {
       rate_limited: "อัปโหลดถี่เกินไป กรุณารอสักครู่แล้วลองใหม่",
-      too_many_slips: "อัปโหลดสลิปครบจำนวนครั้งแล้ว มีปัญหา? ติดต่อ LINE: ivymoonask",
+      too_many_slips: "อัปโหลดสลิปครบจำนวนครั้งแล้ว มีปัญหา? ติดต่อ LINE",
       not_pending: "คำสั่งซื้อนี้ปิดแล้ว กรุณาสร้างคำสั่งซื้อใหม่",
       not_found: "ไม่พบคำสั่งซื้อนี้ กรุณาสร้างคำสั่งซื้อใหม่",
       bad_file_type: "ไฟล์นี้ไม่ใช่รูป JPG, PNG หรือ WEBP",
@@ -200,7 +201,7 @@ const I18N = {
     accCurrentPw: "รหัสผ่านปัจจุบัน",
     accNewPw: "รหัสผ่านใหม่",
     accPwChanged: "เปลี่ยนรหัสผ่านแล้ว",
-    accForgot: "ลืมรหัสผ่าน? ทัก LINE: ivymoonask แอดมินจะตั้งรหัสชั่วคราวให้",
+    accForgot: "ลืมรหัสผ่าน? ทัก LINE แอดมินจะตั้งรหัสชั่วคราวให้",
     accErr: {
       bad_login: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง",
       bad_google_token: "เข้าสู่ระบบด้วย Google ไม่สำเร็จ กรุณาลองใหม่",
@@ -411,7 +412,7 @@ const I18N = {
     adHeading: "A space of opportunity for your brand",
     adLine1: "Become part of the universe of fortune-telling",
     adLine2: "Now accepting ads to promote your products and services",
-    adContact: "Contact us here for more details · LINE: ivymoonask",
+    adContact: "Contact us here for more details",
     formTitle: "Ask the cards",
     nameLabel: "Name",
     namePh: "e.g. Nam Phet",
@@ -499,13 +500,14 @@ const I18N = {
     payGet: (q, b) => b ? `${q} credits total (${q - b} + ${b} bonus)` : `${q} ${q === 1 ? "credit" : "credits"}`,
     payStep1: (a) => `Scan this QR in your banking app and pay exactly <b>฿${a}</b>.`,
     payLine: "Problem? Contact LINE",
+    lineBtn: "Contact via LINE",
     payWaiting: "Waiting for your slip…",
     payReview: "We're checking this further. Credits are added automatically once it passes.",
     payApproved: (q) => `Top-up done! ${q} credits added ✨`,
     balanceNow: (n) => `Balance: ${n} credit${n === 1 ? "" : "s"}`,
-    payRejected: "This order was declined. If you already paid, contact LINE: ivymoonask",
+    payRejected: "This order was declined. If you already paid, contact LINE",
     paySoonTitle: "Payments are coming soon",
-    paySoonBody: "The moon is preparing PromptPay for you. To top up now, message LINE: ivymoonask",
+    paySoonBody: "The moon is preparing PromptPay for you. To top up now, message LINE",
     payExpireNote: "Please upload your slip within 30 minutes, or the order will be cancelled automatically.",
     payError: "Couldn't create the order. Please try again.",
     close: "Close",
@@ -520,7 +522,7 @@ const I18N = {
     slipNoFile: "Please choose your slip image first.",
     slipErr: {
       rate_limited: "Too many uploads. Please wait a moment and try again.",
-      too_many_slips: "Upload limit reached for this order. Problem? Contact LINE: ivymoonask",
+      too_many_slips: "Upload limit reached for this order. Problem? Contact LINE",
       not_pending: "This order is closed. Please create a new one.",
       not_found: "Order not found. Please create a new one.",
       bad_file_type: "That file isn't a JPG, PNG, or WEBP image.",
@@ -552,7 +554,7 @@ const I18N = {
     accCurrentPw: "Current password",
     accNewPw: "New password",
     accPwChanged: "Password changed",
-    accForgot: "Forgot your password? Message LINE: ivymoonask and the admin will set a temporary one.",
+    accForgot: "Forgot your password? Message LINE and the admin will set a temporary one.",
     accErr: {
       bad_login: "Wrong username or password.",
       bad_google_token: "Google sign-in failed. Please try again.",
@@ -2660,7 +2662,7 @@ function renderPayModal() {
         <div class="lock-icon" aria-hidden="true">☾</div>
         <h3 id="pay-title">${escapeHtml(dict.paySoonTitle)}</h3>
         <p>${escapeHtml(dict.paySoonBody)}</p>
-        <a class="btn gold line-btn" href="https://line.me/ti/p/~ivymoonask" target="_blank" rel="noopener">LINE: ivymoonask</a>
+        <a class="btn gold line-btn" href="https://lin.ee/7wRcH8V" target="_blank" rel="noopener">${escapeHtml(dict.lineBtn)}</a>
       </div>`;
     return;
   }
@@ -2690,7 +2692,7 @@ function renderPayModal() {
     </ol>
     ${state.slipEnabled && isOpenOrder(order) ? slipSectionHtml(dict) : ""}
     ${statusHtml}
-    <p class="pay-help"><a href="https://line.me/ti/p/~ivymoonask" target="_blank" rel="noopener">${escapeHtml(dict.payLine)}</a> <span class="pay-ref">· ${escapeHtml(dict.payRef)} ${escapeHtml(order.code)}</span></p>`;
+    <p class="pay-help"><a href="https://lin.ee/7wRcH8V" target="_blank" rel="noopener">${escapeHtml(dict.payLine)}</a> <span class="pay-ref">· ${escapeHtml(dict.payRef)} ${escapeHtml(order.code)}</span></p>`;
   if (state.slipEnabled && isOpenOrder(order)) setupSlipUpload();
 }
 
@@ -3173,8 +3175,10 @@ function shortName(u) {
 }
 
 function forgotHtml(dict) {
-  const list = (state.contacts || []).map((c) =>
-    `<li><a href="${escapeHtml(c.url)}" target="_blank" rel="noopener"><b>${escapeHtml(c.label)}</b> ${escapeHtml(c.value)}</a></li>`).join("");
+  const list = (state.contacts || []).map((c) => {
+    const detail = c.kind === "line" || !c.value || c.value === c.label ? "" : ` ${escapeHtml(c.value)}`;
+    return `<li><a href="${escapeHtml(c.url)}" target="_blank" rel="noopener"><b>${escapeHtml(c.label)}</b>${detail}</a></li>`;
+  }).join("");
   return `
     <details class="acc-forgot">
       <summary>${escapeHtml(dict.forgotLink)}</summary>

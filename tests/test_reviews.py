@@ -39,6 +39,7 @@ class ReviewRulesOnThePage(unittest.TestCase):
         self.assertNotIn("review-open", pricing)
         self.assertNotIn("review-entry", HTML)
         self.assertNotIn("ivymoonask", JS[JS.index("reviewRules"):JS.index("reviewUrlPh")])
+        self.assertNotIn("389qkrpg", JS[JS.index("reviewRules"):JS.index("reviewUrlPh")])
 
 
 class ReviewHttp(tc.Http):
@@ -83,6 +84,7 @@ class ReviewHttp(tc.Http):
         mine = next(r for r in listed["reviews"] if r["url"] == URL)
         self.assertEqual(mine["username"], "reviewer1")
         self.assertNotIn("ivymoonask", str(listed))
+        self.assertNotIn("389qkrpg", str(listed))
         self.assertEqual(self.raw("GET", "/api/admin/reviews", None, {})[0], 401)
 
         code, approved, _ = self.raw("POST", f"/api/admin/reviews/{mine['id']}/approve", {}, ADMIN)

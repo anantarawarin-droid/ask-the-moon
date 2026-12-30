@@ -2,7 +2,7 @@
 
 A bilingual (Thai / English) tarot web app. Visitors enter a name, a topic, and a question. The server draws three Rider-Waite-Smith cards and the AI gives a direct answer based only on those cards: a clear answer first, then how the cards support it, then 1–2 concrete pieces of advice. The visitor's birth date (and optional time) feeds a separate **profile panel** — ปีนักษัตร, the birth-date (life path) number with its meaning, and the Western sign — computed in `birthprofile.py`. Birth data is never sent to the AI; the tarot answer stays cards-only.
 
-Visitors get one free question, then buy question credits (PromptPay, approved by the owner on `/admin`). Each AI-written reading uses 1 credit and unlocks the deep reading. Ad banners point advertisers to LINE `ivymoonask`.
+Visitors get one free question, then buy question credits (PromptPay, approved by the owner on `/admin`). Each AI-written reading uses 1 credit and unlocks the deep reading. Ad banners point advertisers to LINE `https://lin.ee/7wRcH8V`.
 
 ## วิธีเปิดใช้ / How to run
 
@@ -51,7 +51,7 @@ The package table lives once in `credits.py` (`PACKAGE_TABLE`) and the page read
 | 150 | 20 | 10 + 10 | 7.50 (HOT PICK — one 12-card reading) |
 | 215 | 30 | 14 + 16 | 7.17 (lowest per credit) |
 
-Flow: the browser keeps an anonymous visitor id in localStorage → `POST /api/orders {amount}` creates a pending order with a short code and a PromptPay QR for that exact amount → the visitor sends the slip and code on LINE `ivymoonask` → the owner approves on `/admin` → the package's questions (bonus included) are added once. `POST /api/reading` takes 1 credit atomically and keeps it only when the AI wrote the reading (a template fallback is free). New visitors get one free preview reading without the deep section. At 0 credits the API answers 402.
+Flow: the browser keeps an anonymous visitor id in localStorage → `POST /api/orders {amount}` creates a pending order with a short code and a PromptPay QR for that exact amount → the visitor sends the slip and code on LINE `https://lin.ee/7wRcH8V` → the owner approves on `/admin` → the package's questions (bonus included) are added once. `POST /api/reading` takes 1 credit atomically and keeps it only when the AI wrote the reading (a template fallback is free). New visitors get one free preview reading without the deep section. At 0 credits the API answers 402.
 
 Storage: with `DATABASE_URL` set, `PostgresCreditService` (in `credits.py`) creates its tables (`moon_visitors`, `moon_orders`) on startup and uses `UPDATE ... WHERE credits > 0 RETURNING` for the 1-credit deduction and `SELECT ... FOR UPDATE` for one-time approval. The driver is pure-Python `pg8000` (`requirements.txt`); a copy is also shipped in `vendor/` so the app runs even when the host's build step does not install requirements. Without `DATABASE_URL` (or if the connection fails, which is logged without the URL) it falls back to a JSON file in `DATA_DIR`, which resets on Render redeploys. `GET /api/health` shows which store is in use.
 
@@ -152,7 +152,7 @@ The app reads `PORT` from the environment (default `5050`) and binds to `0.0.0.0
 ## Contact channels (password resets, payment help)
 
 The login modal's “ลืมรหัสผ่าน?” section lists the admin's contact channels from env vars; only the ones set are shown.
-`CONTACT_LINE` defaults to `ivymoonask` (set it to an empty value to hide LINE). Optional: `CONTACT_TIKTOK`,
+`CONTACT_LINE` defaults to `https://lin.ee/7wRcH8V` (set it to an empty value to hide LINE). Optional: `CONTACT_TIKTOK`,
 `CONTACT_IG`, `CONTACT_FACEBOOK`, `CONTACT_EMAIL` (handles without `@` are fine; badly formatted values are ignored).
 They are also returned by `GET /api/contacts` and in `/api/packages`.
 
