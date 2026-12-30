@@ -121,8 +121,8 @@ class Contacts(unittest.TestCase):
     def test_default_is_existing_line_only(self):
         with self.env():
             self.assertEqual(app.contacts_payload(),
-                             [{"kind": "line", "label": "LINE", "value": "ivymoonask",
-                               "url": "https://line.me/ti/p/~ivymoonask"}])
+                             [{"kind": "line", "label": "LINE", "value": "LINE",
+                               "url": "https://lin.ee/7wRcH8V"}])
 
     def test_only_configured_channels_show(self):
         with self.env(CONTACT_TIKTOK="@moon.tok", CONTACT_EMAIL="help@example.com", CONTACT_IG="bad value!"):
@@ -134,11 +134,34 @@ class Contacts(unittest.TestCase):
             self.assertEqual(app.contacts_payload(), [])
         with self.env(CONTACT_LINE="javascript:alert(1)"):
             self.assertEqual(app.contacts_payload(), [])
+        with self.env(CONTACT_LINE="https://lin.ee/7wRcH8V"):
+            self.assertEqual(app.contacts_payload()[0]["url"], "https://lin.ee/7wRcH8V")
+        with self.env(CONTACT_LINE="https://line.me/R/ti/p/@otheroa"):
+            got = app.contacts_payload()[0]
+            self.assertEqual(got["url"], "https://line.me/R/ti/p/@otheroa")
+            self.assertEqual(got["value"], "LINE")
+        with self.env(CONTACT_LINE="@otheroa"):
+            self.assertEqual(app.contacts_payload(),
+                             [{"kind": "line", "label": "LINE", "value": "LINE",
+                               "url": "https://line.me/R/ti/p/@otheroa"}])
+        with self.env(CONTACT_LINE="https://evil.example/line"):
+            self.assertEqual(app.contacts_payload(), [])
 
     def test_forgot_password_ui(self):
         self.assertIn('forgotLink: "ลืมรหัสผ่าน?"', JS)
         self.assertIn("ชื่อผู้ใช้", re.search(r'forgotHow: "([^"]+)"', JS).group(1))
         self.assertIn("contacts", JS)
+        self.assertIn('c.kind === "line"', JS)
+        self.assertNotIn("ivymoonask", JS)
+        self.assertNotIn("389qkrpg", JS)
+        self.assertNotIn("ivymoonask", HTML)
+        self.assertNotIn("389qkrpg", HTML)
+        self.assertIn('lineBtn: "ติดต่อทาง LINE"', JS)
+        self.assertIn('lineBtn: "Contact via LINE"', JS)
+        self.assertIn('adContact: "ติดต่อสอบถามรายละเอียดเพิ่มเติมได้ที่นี่"', JS)
+        self.assertIn('adContact: "Contact us here for more details"', JS)
+        self.assertIn('href="https://lin.ee/7wRcH8V"', HTML)
+        self.assertIn(">ติดต่อสอบถามรายละเอียดเพิ่มเติมได้ที่นี่</a>", HTML)
 
 
 if __name__ == "__main__":
@@ -169,7 +192,7 @@ class PayStepsWording(unittest.TestCase):
         self.assertEqual(re.findall(r"<li>", body[body.index('<ol class="pay-steps">'):body.index("</ol>")]).__len__(), 2)
         self.assertNotIn("copy-code", js)
         self.assertNotIn("payStep3", js)
-        self.assertNotIn("line-btn\" href=\"https://line.me/ti/p/~ivymoonask\" target=\"_blank\" rel=\"noopener\">${escapeHtml(dict.payLine)}", body)
+        self.assertNotIn("line-btn\" href=\"https://lin.ee/7wRcH8V\" target=\"_blank\" rel=\"noopener\">${escapeHtml(dict.payLine)}", body)
         for text in ("สแกน QR ด้วยแอปธนาคาร แล้วโอน", "อัปโหลดสลิปด้านล่าง ระบบตรวจและเติมเครดิตให้ทันที",
                      "กำลังตรวจสอบเพิ่มเติม เครดิตจะเข้าอัตโนมัติเมื่อผ่าน", 'payLine: "มีปัญหา? ติดต่อ LINE"',
                      "กรุณาแนบสลิปภายใน 30 นาที มิฉะนั้นออเดอร์จะถูกยกเลิกอัตโนมัติ",

@@ -17,20 +17,23 @@ class LegalContent(unittest.TestCase):
         html = (STATIC / "privacy.html").read_text()
         th, en = html.split('<section lang="en">')
         self.assertLess(html.index('lang="th"'), html.index('lang="en"'))  # Thai first
-        for word in ("อีเมล", "รหัสบัญชี Google", "วันเกิด", "SlipOK", "ไม่เก็บรูปสลิป", "Google Gemini", "คุกกี้", "ไม่ขาย", "ivymoonask",
+        for word in ("อีเมล", "รหัสบัญชี Google", "วันเกิด", "SlipOK", "ไม่เก็บรูปสลิป", "Google Gemini", "คุกกี้", "ไม่ขาย", "LINE",
                      "เราไม่เก็บคำถาม ไพ่ที่จั่วได้ หรือคำทำนาย",
                      "ข้อความจากกล่องความรู้สึกหรือคำแนะนำ", "ไม่ต้องบอกชื่อ"):
             self.assertIn(word, th)
         for word in ("email", "Google account ID", "Birth date", "Slip images are not stored", "Gemini", "session cookie",
-                     "do not sell", "ivymoonask", "foolmoon.lol",
+                     "do not sell", "LINE", "foolmoon.lol",
                      "Questions, drawn cards, and readings are not stored",
                      "Notes sent through the feedback box", "No name is required"):
             self.assertIn(word, en)
+        self.assertNotIn("ivymoonask", html)
+        self.assertNotIn("389qkrpg", html)
+        self.assertEqual(html.count('<a href="https://lin.ee/7wRcH8V" target="_blank" rel="noopener">LINE</a>'), 4)
 
     def test_terms_covers_required_points(self):
         html = (STATIC / "terms.html").read_text()
         for word in ("เพื่อความบันเทิง", "ไม่สามารถขอคืนเงินได้", "ความผิดพลาดในการชำระเงิน", "Fair use",
-                     "entertainment only", "non-refundable", "payment errors", "ivymoonask", "Ask the Moon",
+                     "entertainment only", "non-refundable", "payment errors", "LINE", "Ask the Moon",
                      "ปรับปรุงล่าสุด 25 ธันวาคม 2569", "Last updated 25 December 2026",
                      "ไพ่ทาโรต์ 1–5 ใบ และอ่านเชิงลึก 12 ใบ", "Celtic Cross 10 ใบ", "ไพ่ออราเคิล และเซียมซี",
                      "AI ช่วยเขียน", "tarot readings of 1–5 cards and a 12-card deep reading",
@@ -40,6 +43,9 @@ class LegalContent(unittest.TestCase):
         self.assertNotIn("1–5 card tarot readings and 1–3 card oracle readings", html)
         self.assertNotIn("17 พฤศจิกายน 2569", html)
         self.assertNotIn("17 November 2026", html)
+        self.assertNotIn("ivymoonask", html)
+        self.assertNotIn("389qkrpg", html)
+        self.assertEqual(html.count('<a href="https://lin.ee/7wRcH8V" target="_blank" rel="noopener">LINE</a>'), 4)
 
     def test_pages_are_styled_and_linked(self):
         for name in ("privacy", "terms"):

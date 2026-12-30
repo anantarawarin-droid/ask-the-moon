@@ -1375,11 +1375,16 @@ def verify_slip(code: str, visitor_id: str, image: bytes, qr: str | None = None)
 
 
 # Admin contact channels (password resets, payment help). LINE defaults to the
-# existing ivymoonask account; others appear only when their env var is set.
-DEFAULT_LINE = "ivymoonask"
+# official account link; others appear only when their env var is set.
+DEFAULT_LINE = "LINE"
+DEFAULT_LINE_URL = "https://lin.ee/7wRcH8V"
+_LINE_ID = re.compile(r"[A-Za-z0-9._-]{2,40}")
+_LINE_URL = re.compile(
+    r"https://(?:lin\.ee/[A-Za-z0-9]{2,64}|(?:www\.)?line\.me/[A-Za-z0-9._~@%/-]{2,200})/?"
+)
 CONTACT_SPECS = (
     # kind, env var, label, value pattern, url template
-    ("line", "CONTACT_LINE", "LINE", r"[A-Za-z0-9._-]{2,40}", "https://line.me/ti/p/~{v}"),
+    ("line", "CONTACT_LINE", "LINE", r"@?[A-Za-z0-9._-]{2,40}", DEFAULT_LINE_URL),
     ("tiktok", "CONTACT_TIKTOK", "TikTok", r"[A-Za-z0-9._]{2,40}", "https://www.tiktok.com/@{v}"),
     ("instagram", "CONTACT_IG", "Instagram", r"[A-Za-z0-9._]{1,40}", "https://www.instagram.com/{v}"),
     ("facebook", "CONTACT_FACEBOOK", "Facebook", r"[A-Za-z0-9.]{3,60}", "https://www.facebook.com/{v}"),
@@ -1387,12 +1392,35 @@ CONTACT_SPECS = (
 )
 
 
+def line_contact_entry(raw: str | None) -> dict[str, str] | None:
+    """LINE contact from CONTACT_LINE, or the default Official Account link."""
+    if raw is None:
+        return {"kind": "line", "label": "LINE", "value": DEFAULT_LINE, "url": DEFAULT_LINE_URL}
+    value = raw.strip()
+    if not value:
+        return None
+    if _LINE_URL.fullmatch(value) and ".." not in value:
+        return {"kind": "line", "label": "LINE", "value": DEFAULT_LINE, "url": value.rstrip("/")}
+    if value.startswith("@") and _LINE_ID.fullmatch(value[1:]):
+        ident = value[1:]
+        return {"kind": "line", "label": "LINE", "value": DEFAULT_LINE,
+                "url": f"https://line.me/R/ti/p/@{ident}"}
+    if _LINE_ID.fullmatch(value):
+        return {"kind": "line", "label": "LINE", "value": DEFAULT_LINE,
+                "url": f"https://line.me/ti/p/~{value}"}
+    print("Ignoring CONTACT_LINE: unexpected format.", file=sys.stderr)
+    return None
+
+
 def contacts_payload() -> list[dict[str, str]]:
     out = []
     for kind, env, label, pattern, url in CONTACT_SPECS:
         raw = os.environ.get(env)
-        if raw is None and kind == "line":
-            raw = DEFAULT_LINE
+        if kind == "line":
+            entry = line_contact_entry(raw)
+            if entry:
+                out.append(entry)
+            continue
         value = (raw or "").strip()
         if kind != "email":
             value = value.lstrip("@")
@@ -1400,7 +1428,7 @@ def contacts_payload() -> list[dict[str, str]]:
             if value:
                 print(f"Ignoring {env}: unexpected format.", file=sys.stderr)
             continue
-        display = value if kind in ("email", "line", "facebook") else "@" + value
+        display = value if kind in ("email", "facebook") else "@" + value
         out.append({"kind": kind, "label": label, "value": display, "url": url.format(v=value)})
     return out
 
@@ -2139,7 +2167,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "ok": True,
                     "order": billing.public_order(order),
                     "promptpay": {"payload": billing.promptpay_payload(pp_id, order["price"])},
-                    "line": "ivymoonask",
+                    "line": DEFAULT_LINE,
                 })
             self._handle(run)
             return
