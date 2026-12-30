@@ -28,6 +28,7 @@ class LegalContent(unittest.TestCase):
             self.assertIn(word, en)
         self.assertNotIn("ivymoonask", html)
         self.assertNotIn("389qkrpg", html)
+        self.assertEqual(html.count('<a href="https://lin.ee/7wRcH8V" target="_blank" rel="noopener">LINE</a>'), 4)
 
     def test_terms_covers_required_points(self):
         html = (STATIC / "terms.html").read_text()
@@ -44,6 +45,7 @@ class LegalContent(unittest.TestCase):
         self.assertNotIn("17 November 2026", html)
         self.assertNotIn("ivymoonask", html)
         self.assertNotIn("389qkrpg", html)
+        self.assertEqual(html.count('<a href="https://lin.ee/7wRcH8V" target="_blank" rel="noopener">LINE</a>'), 4)
 
     def test_pages_are_styled_and_linked(self):
         for name in ("privacy", "terms"):
