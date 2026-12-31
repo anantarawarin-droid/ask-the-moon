@@ -17,8 +17,8 @@ NEWYEAR_NOTE_END = datetime(2027, 1, 4, 0, 0, 0, tzinfo=BANGKOK)
 PARAGRAPHS = (
     "เปิดพุทธศักราชใหม่ ๒๕๗๐",
     "ขอให้ทุกๆท่านสุขกายสุขใจ คิดหวังสิ่งใดขอให้สมปรารถนาทุกประการ ขอให้เป็นปีแห่งโชค ปีแห่งทรัพย์ ปีแห่งความอุดมสมบูรณ์",
-    "ทางทีมงานถามจันทร์ขอถือโอกาส ขอบพระคุณทุกๆท่านที่ให้กำลังใจ แนะนำแนวทางการแก้ไข และยังเลือกอยู่ตรงนี้เพื่อดูการเติบโตตลอดมา",
-    "ขอขอบคุณอีกครั้งที่ร่วมเดินทางมากับพวกเรา",
+    "ทางทีมงานถามจันทร์ขอถือโอกาสขอบพระคุณทุกท่านที่ให้ทั้งกำลังใจและคำแนะนำที่ดีเสมอมา",
+    "ขอขอบคุณอีกครั้งที่ร่วมเดินทางมากับเรา…",
     "ถามจันทร์ Ask The Moon…",
 )
 
@@ -590,13 +590,16 @@ def render() -> str:
     classes = {0: "newyear-note-title", 3: "newyear-note-thanks", 4: "newyear-note-sign"}
     breaks = {
         1: ("คิดหวังสิ่งใด", "ขอให้เป็นปีแห่งโชค", "ปีแห่งความอุดมสมบูรณ์"),
-        2: ("ขอบพระคุณ", "แนะนำแนวทาง", "และยังเลือกอยู่ตรงนี้"),
+        2: ("ขอบพระคุณ", "และคำแนะนำ"),
     }
     parts = []
     for i, text in enumerate(PARAGRAPHS):
         escaped = html.escape(text)
         for phrase in breaks.get(i, ()):
-            escaped = escaped.replace(" " + phrase, " <br>" + phrase, 1)
+            if i == 2:
+                escaped = escaped.replace(phrase, "<br>" + phrase, 1)
+            else:
+                escaped = escaped.replace(" " + phrase, " <br>" + phrase, 1)
         cls = f' class="{classes[i]}"' if i in classes else ""
         ident = ' id="newyear-note-title"' if i == 0 else ""
         parts.append(f"<p{cls}{ident}>{escaped}</p>")
