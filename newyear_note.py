@@ -111,7 +111,7 @@ CSS = """
   transform: none;
   background: none;
   box-shadow: 0 0 0 0 transparent;
-  --ny-backdrop: rgba(10, 6, 20, .48);
+  --ny-backdrop: rgba(10, 6, 20, .72);
 }
 #newyear-note.is-open::before {
   content: "";
@@ -119,8 +119,9 @@ CSS = """
   inset: 10px 7px 10px 7px;
   z-index: -1;
   background:
-    radial-gradient(ellipse at 50% 45%, rgba(255, 247, 220, .96) 0%, rgba(249, 235, 201, .97) 62%, rgba(232, 204, 158, .98) 100%);
-  border: 1px solid rgba(190, 145, 77, .85);
+    radial-gradient(ellipse at 50% 45%, #fff7dc 0%, #f9ebc9 62%, #e8cc9e 100%),
+    linear-gradient(#f9ebc9, #f9ebc9);
+  border: 1px solid #be914d;
   box-shadow:
     inset 0 12px 14px -12px rgba(93, 57, 29, .45),
     inset 0 -12px 14px -12px rgba(93, 57, 29, .45),
