@@ -241,5 +241,16 @@ class NewYearHTTP(unittest.TestCase):
         self.assertNotIn(b"newyear-note", body)
 
 
+class NewYearCompactMarkup(unittest.TestCase):
+    def test_starts_collapsed_with_first_line_and_loads_traditional_fonts(self):
+        with mock.patch.object(newyear_note, "_now", return_value=newyear_note.NEWYEAR_NOTE_START):
+            page = newyear_note.render()
+        self.assertIn('aria-expanded="false"', page)
+        self.assertIn('id="newyear-note-content" tabindex="0" hidden', page)
+        self.assertIn("<span>เปิดพุทธศักราชใหม่</span> <span>๒๕๗๐</span>", page)
+        self.assertIn("family=Trirong", page)
+        self.assertIn("family=Sarabun", page)
+
+
 if __name__ == "__main__":
     unittest.main()

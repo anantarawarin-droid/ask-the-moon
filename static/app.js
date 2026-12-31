@@ -2950,9 +2950,14 @@ let newyearNoteRequest = 0;
 
 function removeNewyearNote() {
   const note = document.getElementById("newyear-note");
-  if (note) note.remove();
+  if (note) {
+    if (note._newyearCleanup) note._newyearCleanup();
+    note.remove();
+  }
   const style = document.getElementById("newyear-note-style");
   if (style) style.remove();
+  const font = document.getElementById("newyear-note-font");
+  if (font) font.remove();
 }
 
 // The server decides whether this session may see the New Year note.
