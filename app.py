@@ -1510,7 +1510,7 @@ def asset_version(name: str) -> str:
     return hashlib.sha256((STATIC / name).read_bytes()).hexdigest()[:10]
 
 
-def index_html() -> bytes:
+def index_html(logged_in: bool = False) -> bytes:
     """index.html with ?v=<content hash> on app.js/styles.css/og-image, so a deploy always loads fresh files."""
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     html = html.replace('href="/styles.css"', f'href="/styles.css?v={asset_version("styles.css")}"', 1)
@@ -1518,7 +1518,8 @@ def index_html() -> bytes:
     html = html.replace('src="/cue.js"', f'src="/cue.js?v={asset_version("cue.js")}"', 1)
     html = html.replace('src="/app.js"', f'src="/app.js?v={asset_version("app.js")}"', 1)
     html = html.replace("/og-image.jpg", f"/og-image.jpg?v={asset_version('og-image.jpg')}")
-    return newyear_note.inject(html.encode("utf-8"))
+    body = html.encode("utf-8")
+    return newyear_note.inject(body) if logged_in else body
 
 
 def cache_control_for(route: str, query: str = "") -> str | None:
@@ -1564,6 +1565,8 @@ class Handler(SimpleHTTPRequestHandler):
         if not getattr(self, "_skip_default_cache", False):
             _, query = self._raw_path_and_query()
             cc = cache_control_for(self._route(), query.lstrip("?"))
+            if getattr(self, "_private_newyear_note", False):
+                cc = "private, no-store"
             if cc:
                 self.send_header("Cache-Control", cc)
         super().end_headers()
@@ -1571,8 +1574,18 @@ class Handler(SimpleHTTPRequestHandler):
     def _etag_for(self, body: bytes) -> str:
         return '"' + hashlib.sha256(body).hexdigest()[:16] + '"'
 
+    def _newyear_note_allowed(self) -> bool:
+        if not newyear_note.is_visible():
+            return False
+        try:
+            return self._user() is not None
+        except Exception:
+            traceback.print_exc()
+            return False
+
     def _serve_index(self) -> None:
-        body = index_html()
+        body = index_html(logged_in=self._newyear_note_allowed())
+        self._private_newyear_note = b'id="newyear-note"' in body
         etag = self._etag_for(body)
         if self.headers.get("If-None-Match") == etag:
             self.send_response(304)
@@ -2017,6 +2030,10 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if route == "/api/contacts":
             self._send(200, {"ok": True, "contacts": contacts_payload()})
+            return
+        if route == "/api/newyear-note":
+            note = newyear_note.render() if self._newyear_note_allowed() else ""
+            self._send(200, {"ok": True, "html": note})
             return
         if route == "/api/health":
             self._send(200, {"ok": True, "store": STORE_KIND, "databaseConfigured": bool(os.environ.get("DATABASE_URL")),

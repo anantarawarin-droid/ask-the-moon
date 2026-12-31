@@ -1,6 +1,7 @@
 """Server-side visibility window and verbatim content of the New Year note."""
 
 import http.client
+import json
 import os
 import sys
 import tempfile
@@ -15,7 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="moon-test-"))
 
+import accounts  # noqa: E402
 import app  # noqa: E402
+import credits as billing  # noqa: E402
 import newyear_note  # noqa: E402
 
 BKK = timezone(timedelta(hours=7))
@@ -109,7 +112,21 @@ class NewYearHTTP(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join(timeout=5)
 
-    def request(self, now, path="/", method="GET", headers=None):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="moon-newyear-")
+        self.addCleanup(tmp.cleanup)
+        self.service = billing.CreditService(billing.JsonStore(Path(tmp.name) / "store.json"))
+        patch = mock.patch.object(app, "SERVICE", self.service)
+        patch.start()
+        self.addCleanup(patch.stop)
+        user = self.service.create_user(accounts.new_account_id(), "moon_customer", "unused-test-hash")
+        self.token = accounts.new_session_token()
+        self.service.create_session(user["id"], accounts.token_hash(self.token), accounts.session_expiry())
+        self.user = user
+        self.auth = {"Cookie": f"{accounts.COOKIE_NAME}={self.token}"}
+
+    def request(self, now, path="/", method="GET", headers=None, authenticated=True):
+        headers = {**(self.auth if authenticated else {}), **(headers or {})}
         with mock.patch.object(newyear_note, "_now", return_value=now):
             conn = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=5)
             conn.request(method, path, headers=headers or {})
@@ -131,7 +148,8 @@ class NewYearHTTP(unittest.TestCase):
                 with self.subTest(path=path, now=now):
                     status, headers, body = self.request(now, path)
                     self.assertEqual(status, 200)
-                    self.assertEqual(headers["Cache-Control"], "no-cache, must-revalidate")
+                    expected_cache = "private, no-store" if visible else "no-cache, must-revalidate"
+                    self.assertEqual(headers["Cache-Control"], expected_cache)
                     self.assertEqual(int(headers["Content-Length"]), len(body))
                     page = body.decode("utf-8")
                     if visible:
@@ -170,6 +188,57 @@ class NewYearHTTP(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(head_body, b"")
             self.assertEqual(int(headers["Content-Length"]), len(get_body))
+
+
+    def assert_note(self, now, visible, authenticated):
+        for path in ("/", "/the-cue"):
+            with self.subTest(path=path, now=now, authenticated=authenticated):
+                status, _, body = self.request(now, path, authenticated=authenticated)
+                self.assertEqual(status, 200)
+                status, headers, api = self.request(now, "/api/newyear-note", authenticated=authenticated)
+                self.assertEqual(status, 200)
+                self.assertEqual(headers["Cache-Control"], "no-store")
+                fragment = json.loads(api)["html"]
+                if visible:
+                    self.assertIn(b'id="newyear-note"', body)
+                    self.assertIn('id="newyear-note"', fragment)
+                else:
+                    for content in (body.decode("utf-8"), fragment):
+                        self.assertNotIn("newyear-note", content)
+                        self.assertNotIn("เปิดพุทธศักราชใหม่", content)
+                        self.assertNotIn("ถามจันทร์ Ask The Moon…", content)
+
+    def test_logged_out_inside_window_absent(self):
+        self.assert_note(newyear_note.NEWYEAR_NOTE_START, False, False)
+        now = newyear_note.NEWYEAR_NOTE_START
+        spoof = {"Cookie": f"{accounts.COOKIE_NAME}=invalid", "X-Visitor-Id": self.user["id"]}
+        _, _, body = self.request(now, "/?logged_in=1", headers=spoof, authenticated=False)
+        self.assertNotIn(b"newyear-note", body)
+        _, _, api = self.request(now, "/api/newyear-note", headers=spoof, authenticated=False)
+        self.assertEqual(json.loads(api)["html"], "")
+
+        self.service.delete_session(accounts.token_hash(self.token))
+        self.assert_note(now, False, True)
+        self.service.create_session(self.user["id"], accounts.token_hash(self.token),
+                                    datetime.now(timezone.utc) - timedelta(days=1))
+        self.assert_note(now, False, True)
+
+    def test_logged_in_inside_window_present(self):
+        for now in (newyear_note.NEWYEAR_NOTE_START,
+                    datetime(2027, 1, 3, 23, 59, 59, tzinfo=BKK)):
+            self.assert_note(now, True, True)
+
+    def test_logged_in_outside_window_absent(self):
+        for now in (newyear_note.NEWYEAR_NOTE_START - timedelta(seconds=1),
+                    newyear_note.NEWYEAR_NOTE_END):
+            self.assert_note(now, False, True)
+
+    def test_logout_with_previous_etag_does_not_return_note(self):
+        now = newyear_note.NEWYEAR_NOTE_START
+        _, active, _ = self.request(now)
+        status, _, body = self.request(now, headers={"If-None-Match": active["ETag"]}, authenticated=False)
+        self.assertEqual(status, 200)
+        self.assertNotIn(b"newyear-note", body)
 
 
 if __name__ == "__main__":

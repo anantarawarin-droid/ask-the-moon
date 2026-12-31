@@ -2303,6 +2303,7 @@ async function onSubmit(event) {
         setStoredJob(null);
         state.account = null;
         renderAccountButton();
+        syncNewyearNote();
         state.afterLogin = () => document.getElementById(follow ? "follow-form" : "reading-form").requestSubmit();
         openAccountModal("signup", dict.accNeedLoginAsk);
         return;
@@ -2383,6 +2384,7 @@ async function followJob(jobId, retryStart) {
       if (response && response.status === 401) {
         state.account = null;
         renderAccountButton();
+        syncNewyearNote();
         state.afterLogin = resumeJob; // the saved job continues after signing back in
         openAccountModal("login", dict.accNeedLoginAsk);
         return;
@@ -2479,6 +2481,7 @@ function setBalance(balance) {
   if ("account" in balance) {
     state.account = balance.account;
     renderAccountButton();
+    syncNewyearNote();
   }
   const nextAccount = state.account ? state.account.username : null;
   if (prevAccount !== nextAccount && window.MoonCue && typeof window.MoonCue.refresh === "function") {
@@ -2902,6 +2905,7 @@ async function buy(amount) {
     if (response.status === 401 && data.code === "login_required") {
       state.account = null;
       renderAccountButton();
+      syncNewyearNote();
       state.afterLogin = () => buy(amount);
       openAccountModal("signup", t().accNeedLogin);
       return;
@@ -2940,6 +2944,63 @@ function setupPricing() {
     if (!document.hidden) checkOrders();
   });
 }
+
+let newyearNoteAccount = null;
+let newyearNoteRequest = 0;
+
+function removeNewyearNote() {
+  const note = document.getElementById("newyear-note");
+  if (note) note.remove();
+  const style = document.getElementById("newyear-note-style");
+  if (style) style.remove();
+}
+
+// The server decides whether this session may see the New Year note.
+function syncNewyearNote() {
+  const account = state.account ? state.account.username : null;
+  if (!account) {
+    newyearNoteAccount = null;
+    newyearNoteRequest += 1;
+    removeNewyearNote();
+    return;
+  }
+  if (newyearNoteAccount === account) return;
+  if (newyearNoteAccount) removeNewyearNote();
+  newyearNoteAccount = account;
+  const request = ++newyearNoteRequest;
+  if (document.getElementById("newyear-note")) return;
+  try {
+    if (localStorage.getItem("moon-newyear-2570-dismissed") === "1") return;
+  } catch (_) { /* storage unavailable */ }
+  fetch("/api/newyear-note", { credentials: "same-origin", cache: "no-store" })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((data) => {
+      if (!data || !data.html || request !== newyearNoteRequest) return;
+      if (!state.account || state.account.username !== account) return;
+      if (document.getElementById("newyear-note")) return;
+      const template = document.createElement("template");
+      template.innerHTML = data.html;
+      const scripts = Array.from(template.content.querySelectorAll("script"));
+      scripts.forEach((script) => script.remove());
+      document.body.appendChild(template.content);
+      scripts.forEach((script) => {
+        const active = document.createElement("script");
+        active.textContent = script.textContent;
+        document.body.appendChild(active);
+        active.remove();
+      });
+    })
+    .catch(() => { /* optional greeting; leave the page usable */ });
+}
+
+// Revalidate a page restored from the browser's back/forward cache.
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted) return;
+  newyearNoteRequest += 1;
+  removeNewyearNote();
+  newyearNoteAccount = null;
+  refreshBalance();
+});
 
 // ---- accounts ------------------------------------------------------------
 function renderAccountButton() {
@@ -3324,6 +3385,7 @@ async function logout() {
   } catch (_) { /* ignore */ }
   state.account = null;
   renderAccountButton();
+  syncNewyearNote();
   renderBalance();
   // Shared device: don't leave the saved birthday in the form.
   document.getElementById("birthDate").value = "";
