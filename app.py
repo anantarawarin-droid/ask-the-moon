@@ -25,7 +25,7 @@ import urllib.request
 import hmac
 import secrets
 import hashlib
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.cookies import SimpleCookie
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -1551,6 +1551,30 @@ ICON_CACHE_PATHS = frozenset({
 })
 
 
+def _admin_streak_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _recent_admin_streak_grants(grants: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Show only check-in credits saved in the last seven days; stored records are unchanged."""
+    bangkok = timezone(timedelta(hours=7))
+    cutoff = _admin_streak_now().astimezone(bangkok) - timedelta(days=7)
+    recent = []
+    for grant in grants:
+        saved = grant.get("createdAt")
+        if not saved:
+            continue
+        try:
+            timestamp = saved if isinstance(saved, datetime) else datetime.fromisoformat(str(saved).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
+        if timestamp.astimezone(bangkok) >= cutoff:
+            recent.append(grant)
+    return recent
+
+
 class Handler(SimpleHTTPRequestHandler):
     extensions_map = {
         **SimpleHTTPRequestHandler.extensions_map,
@@ -2097,7 +2121,7 @@ class Handler(SimpleHTTPRequestHandler):
             def run() -> None:
                 if not self._admin_check():
                     return
-                self._send(200, {"ok": True, "grants": SERVICE.list_streak_grants()})
+                self._send(200, {"ok": True, "grants": _recent_admin_streak_grants(SERVICE.list_streak_grants())})
             self._handle(run)
             return
         if route == "/api/admin/reviews":
