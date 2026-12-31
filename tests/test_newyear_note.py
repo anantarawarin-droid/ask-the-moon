@@ -247,7 +247,9 @@ class NewYearCompactMarkup(unittest.TestCase):
             page = newyear_note.render()
         self.assertIn('aria-expanded="false"', page)
         self.assertIn('id="newyear-note-content" tabindex="0" hidden', page)
-        self.assertIn("<span>เปิดพุทธศักราชใหม่</span> <span>๒๕๗๐</span>", page)
+        self.assertIn('<span class="newyear-note-label">ข้อความจากเรา</span>', page)
+        self.assertIn('<svg class="newyear-note-art"', page)
+        self.assertIn("<p class=\"newyear-note-title\" id=\"newyear-note-title\">เปิดพุทธศักราชใหม่ ๒๕๗๐</p>", page)
         self.assertIn("family=Trirong", page)
         self.assertIn("family=Sarabun", page)
 
