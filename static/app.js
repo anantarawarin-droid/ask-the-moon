@@ -1919,20 +1919,67 @@ function renderProfile(p) {
 
 const THREAD_KEY = "moon.thread";
 const FOLLOW_KEY = "moon.follow";
-const THREAD_TURNS = 4;
-const THREAD_ANSWER = 400;
-const THREAD_QUESTION = 200;
+const THREAD_CARDS = 12;
+const THREAD_BUDGET = 20000;
+const THREAD_MAX_TURNS = 30;
+const THREAD_QUESTION_MAX = 280;
+const THREAD_ANSWER_MAX = 12000;
+const THREAD_DETAILS_MAX = 500;
+const THREAD_CARD_NAME_MAX = 80;
+
+function threadTurnSize(turn) {
+  let size = String(turn.question || "").length + String(turn.answer || "").length + String(turn.details || "").length;
+  for (const card of turn.cards || []) size += String(card.name || "").length;
+  return size;
+}
+
+function threadSentences(text) {
+  return String(text || "").split(/(?<=[.!?…])\s+|\n+/).filter(Boolean);
+}
+
+function shortenThreadAnswer(answer, overflow) {
+  if (!answer || overflow <= 0) return answer;
+  const sentences = threadSentences(answer);
+  if (sentences.length <= 1) return "";
+  const kept = sentences.slice();
+  while (kept.length && answer.length - kept.join(" ").trim().length < overflow) kept.pop();
+  return kept.join(" ").trim();
+}
+
+function fitThreadTurns(turns) {
+  let source = turns || [];
+  if (source.length > THREAD_MAX_TURNS) source = [source[0], ...source.slice(-(THREAD_MAX_TURNS - 1))];
+  const fitted = source.map((turn) => ({
+    question: String(turn.question || ""),
+    answer: String(turn.answer || ""),
+    cards: (turn.cards || []).slice(0, THREAD_CARDS).map((card) => ({
+      name: String(card.name || ""),
+      reversed: !!card.reversed,
+    })),
+    ...(turn.details ? { details: String(turn.details) } : {}),
+  }));
+  const total = () => fitted.reduce((sum, turn) => sum + threadTurnSize(turn), 0);
+  if (total() <= THREAD_BUDGET) return fitted;
+  for (let index = 1; index < fitted.length; index += 1) {
+    if (total() <= THREAD_BUDGET) break;
+    if (!fitted[index].answer) continue;
+    fitted[index].answer = shortenThreadAnswer(fitted[index].answer, total() - THREAD_BUDGET);
+  }
+  while (total() > THREAD_BUDGET && fitted.length > 2) fitted.splice(1, 1);
+  if (total() > THREAD_BUDGET && fitted.length > 1) fitted[fitted.length - 1].answer = "";
+  return fitted;
+}
 
 function loadThread() {
   try {
     const raw = JSON.parse(localStorage.getItem(THREAD_KEY) || "null");
     if (!raw || !Array.isArray(raw.turns)) return null;
-    return { turns: raw.turns.slice(-THREAD_TURNS) };
+    return { turns: raw.turns };
   } catch (_) { return null; }
 }
 
 function saveThread(thread) {
-  try { localStorage.setItem(THREAD_KEY, JSON.stringify({ turns: (thread.turns || []).slice(-THREAD_TURNS) })); }
+  try { localStorage.setItem(THREAD_KEY, JSON.stringify({ turns: fitThreadTurns(thread.turns || []) })); }
   catch (_) { /* private mode: the thread simply is not kept */ }
 }
 
@@ -1946,17 +1993,21 @@ function cardShortName(card) {
   return String(raw).replace(/\s*\(.*\)$/, "");
 }
 
-function turnFromReading(data) {
-  const cards = ((data.tarot && data.tarot.cards) || []).slice(0, 12).map((c) => ({
-    name: cardShortName(c).slice(0, 40),
+function turnFromReading(data, details) {
+  const cards = ((data.tarot && data.tarot.cards) || []).slice(0, THREAD_CARDS).map((c) => ({
+    name: cardShortName(c).slice(0, THREAD_CARD_NAME_MAX),
     reversed: !!c.reversed,
   })).filter((c) => c.name);
-  return {
-    question: String(data.question || "").slice(0, THREAD_QUESTION),
-    answer: String(data.reading || "").slice(0, THREAD_ANSWER),
+  const turn = {
+    question: String(data.question || "").slice(0, THREAD_QUESTION_MAX),
+    answer: String(data.reading || "").slice(0, THREAD_ANSWER_MAX),
     cards,
   };
+  if (details) turn.details = String(details).slice(0, THREAD_DETAILS_MAX);
+  return turn;
 }
+
+let pendingOriginalDetails = "";
 
 function rememberReading(data, follow) {
   const tarot = data && data.deck !== "oracle";
@@ -1964,24 +2015,29 @@ function rememberReading(data, follow) {
     if (!follow) { clearThreadStore(); renderThread(); }
     return;
   }
-  const turn = turnFromReading(data);
   if (follow) {
     const cur = loadThread() || { turns: [] };
-    cur.turns = [...cur.turns, turn].slice(-THREAD_TURNS);
+    cur.turns = [...cur.turns, turnFromReading(data)];
     saveThread(cur);
   } else {
-    saveThread({ turns: [turn] });
+    saveThread({ turns: [turnFromReading(data, pendingOriginalDetails)] });
   }
   renderThread();
 }
 
 function priorPayload() {
   const turns = (loadThread() && loadThread().turns) || [];
-  return turns.slice(-THREAD_TURNS).map((t) => ({
-    question: String(t.question || "").slice(0, THREAD_QUESTION),
-    answer: String(t.answer || "").slice(0, THREAD_ANSWER),
-    cards: (t.cards || []).slice(0, 12).map((c) => ({ name: String(c.name || "").slice(0, 40), reversed: !!c.reversed })),
+  return fitThreadTurns(turns).map((t) => ({
+    question: String(t.question || ""),
+    answer: String(t.answer || ""),
+    cards: (t.cards || []).map((c) => ({ name: String(c.name || ""), reversed: !!c.reversed })),
+    ...(t.details ? { details: String(t.details) } : {}),
   }));
+}
+
+function originalThreadDetails() {
+  const turns = (loadThread() && loadThread().turns) || [];
+  return turns.length ? String(turns[0].details || "") : "";
 }
 
 function renderThread() {
@@ -2204,6 +2260,7 @@ async function onSubmit(event) {
     ? document.getElementById("follow-question").value.trim()
     : document.getElementById("question").value.trim();
   const details = document.getElementById("details").value.trim().slice(0, 500);
+  if (!follow) pendingOriginalDetails = details;
 
   const birthDate = document.getElementById("birthDate").value;
   const birthTime = document.getElementById("birthTime").value;
@@ -2281,7 +2338,7 @@ async function onSubmit(event) {
         birthDate,
         birthTime,
         question,
-        details: follow ? "" : details,
+        details: follow ? originalThreadDetails() : details,
         lang: state.lang,
         deck: ownMode ? "tarot" : state.deckKind,
         ...(ownMode ? {} : { cardCount: follow ? state.followCount : state.cardCount }),
