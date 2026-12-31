@@ -837,6 +837,8 @@ function applyLang() {
   document.documentElement.removeAttribute("data-boot-lang");
   document.documentElement.lang = state.lang;
   document.body.dataset.lang = state.lang;
+  const newyearNote = document.getElementById("newyear-note");
+  if (newyearNote && newyearNote._newyearLanguage) newyearNote._newyearLanguage(state.lang);
   document.title = dict.docTitle;
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.getAttribute("data-i18n");
@@ -2977,7 +2979,7 @@ function syncNewyearNote() {
   try {
     if (localStorage.getItem("moon-newyear-2570-dismissed") === "1") return;
   } catch (_) { /* storage unavailable */ }
-  fetch("/api/newyear-note", { credentials: "same-origin", cache: "no-store" })
+  fetch("/api/newyear-note?lang=" + encodeURIComponent(state.lang), { credentials: "same-origin", cache: "no-store" })
     .then((response) => (response.ok ? response.json() : null))
     .then((data) => {
       if (!data || !data.html || request !== newyearNoteRequest) return;
