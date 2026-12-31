@@ -208,7 +208,7 @@ CSS = """
 #newyear-note .newyear-note-content .newyear-note-thanks { margin-bottom: 5px; }
 #newyear-note .newyear-note-content .newyear-note-sign {
   margin-bottom: 0;
-  text-align: right;
+  text-align: center;
   font-family: "Trirong", "Noto Serif Thai", serif;
   font-size: 16px;
   font-weight: 500;
