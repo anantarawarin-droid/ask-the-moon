@@ -247,12 +247,9 @@ class NewYearHTTP(unittest.TestCase):
         now = newyear_note.NEWYEAR_NOTE_START
         english = [
             "Welcome to 2027",
-            "Wishing you all good health and happiness.May every wish you hold come true,"
-            "and may this be a year of luck, of wealth,and of abundance.",
-            "The Ask the Moon team would like to take this moment"
-            "to thank every one of you for your encouragement"
-            "and the kind advice you have always given.",
-            "Thank you once again for walking this journey with us…",
+            "Wishing you all good health and a happy heart.May everything you hope for come true,and may this be a year of luck, wealth,and plenty.",
+            "From all of us at Ask the Moon,thank you for your supportand all the kind advice along the way.",
+            "Thanks again for being on this journey with us…",
             "Ask The Moon…",
         ]
         cases = (
@@ -278,12 +275,10 @@ class NewYearHTTP(unittest.TestCase):
                         self.assertIn('<span class="newyear-note-label">A message from us</span>', content)
                         self.assertIn('aria-label="Close message"', content)
                         self.assertIn(
-                            "Wishing you all good health and happiness.<br>May every wish you hold come true,"
-                            "<br>and may this be a year of luck, of wealth,<br>and of abundance.", content)
+                            "<span class=\"newyear-note-en-line\"><span class=\"newyear-note-en-phrase\">Wishing you all good health</span> <span class=\"newyear-note-en-phrase\">and a happy heart.</span></span><span class=\"newyear-note-en-line\"><span class=\"newyear-note-en-phrase\">May everything you hope for</span> <span class=\"newyear-note-en-phrase\">come true,</span></span><span class=\"newyear-note-en-line\"><span class=\"newyear-note-en-phrase\">and may this be a year</span> <span class=\"newyear-note-en-phrase\">of luck, wealth,</span></span><span class=\"newyear-note-en-line\">and plenty.</span>", content)
                         self.assertIn(
-                            "The Ask the Moon team would like to take this moment"
-                            "<br>to thank every one of you for your encouragement"
-                            "<br>and the kind advice you have always given.", content)
+                            "<span class=\"newyear-note-en-line\">From all of us at Ask the Moon,</span><span class=\"newyear-note-en-line\">thank you for your support</span><span class=\"newyear-note-en-line\">and all the kind advice along the way.</span>", content)
+                        self.assertIn("<span class=\"newyear-note-en-line\"><span class=\"newyear-note-en-phrase\">Thanks again for being</span> <span class=\"newyear-note-en-phrase\">on this journey with us…</span></span>", content)
                         self.assertNotIn('<link id="newyear-note-font"', content)
                     else:
                         self.assertEqual(" ".join(parser.paragraphs), EXPECTED)
@@ -367,9 +362,9 @@ assert.equal(note.getAttribute('lang'),'en');
 assert.equal(label.textContent,'A message from us');
 assert.deepEqual(ps.map(p=>p.innerHTML),[
  'Welcome to 2027',
- 'Wishing you all good health and happiness.<br>May every wish you hold come true,<br>and may this be a year of luck, of wealth,<br>and of abundance.',
- 'The Ask the Moon team would like to take this moment<br>to thank every one of you for your encouragement<br>and the kind advice you have always given.',
- 'Thank you once again for walking this journey with us…',
+ "<span class=\"newyear-note-en-line\"><span class=\"newyear-note-en-phrase\">Wishing you all good health</span> <span class=\"newyear-note-en-phrase\">and a happy heart.</span></span><span class=\"newyear-note-en-line\"><span class=\"newyear-note-en-phrase\">May everything you hope for</span> <span class=\"newyear-note-en-phrase\">come true,</span></span><span class=\"newyear-note-en-line\"><span class=\"newyear-note-en-phrase\">and may this be a year</span> <span class=\"newyear-note-en-phrase\">of luck, wealth,</span></span><span class=\"newyear-note-en-line\">and plenty.</span>",
+ "<span class=\"newyear-note-en-line\">From all of us at Ask the Moon,</span><span class=\"newyear-note-en-line\">thank you for your support</span><span class=\"newyear-note-en-line\">and all the kind advice along the way.</span>",
+ "<span class=\"newyear-note-en-line\"><span class=\"newyear-note-en-phrase\">Thanks again for being</span> <span class=\"newyear-note-en-phrase\">on this journey with us…</span></span>",
  'Ask The Moon…'
 ]);
 assert.equal(closeButton['aria-label'],'Close message');
