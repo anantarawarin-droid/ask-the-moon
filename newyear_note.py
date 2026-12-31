@@ -26,14 +26,14 @@ PARAGRAPHS = (
 
 EN_LINES = (
     ("Welcome to 2027",),
-    ("Wishing you all good health and happiness.",
-     "May every wish you hold come true,",
-     "and may this be a year of luck, of wealth,",
-     "and of abundance."),
-    ("The Ask the Moon team would like to take this moment",
-     "to thank every one of you for your encouragement",
-     "and the kind advice you have always given."),
-    ("Thank you once again for walking this journey with us…",),
+    ("Wishing you all good health and a happy heart.",
+     "May everything you hope for come true,",
+     "and may this be a year of luck, wealth,",
+     "and plenty."),
+    ("From all of us at Ask the Moon,",
+     "thank you for your support",
+     "and all the kind advice along the way."),
+    ("Thanks again for being on this journey with us…",),
     ("Ask The Moon…",),
 )
 
@@ -369,6 +369,18 @@ CSS = """
 #newyear-note[lang="en"].is-mobile .newyear-note-label {
   font-size: 17px;
 }
+#newyear-note[lang="en"] .newyear-note-en-line {
+  display: block;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: normal;
+}
+#newyear-note[lang="en"] .newyear-note-en-phrase {
+  display: inline-block;
+  max-width: 100%;
+  text-wrap: balance;
+}
+
 @media (max-width: 600px) {
   #newyear-note[lang="en"].is-open {
     width: min(480px, calc(100vw - 24px));
@@ -379,7 +391,7 @@ CSS = """
   #newyear-note[lang="en"] .newyear-note-content {
     padding-left: 16px;
     padding-right: 16px;
-    font-size: min(17px, calc((100vw - 76px) / 22.2));
+    font-size: 18px;
   }
 }
 
@@ -731,11 +743,35 @@ def render(lang: str = "th") -> str:
     font_url = "https://fonts.googleapis.com/css2?" + urlencode(
         [("family", "Trirong:wght@500"), ("family", "Sarabun:wght@400"), ("display", "swap"), ("text", characters)]
     )
+    phrase_breaks = {
+        "Wishing you all good health and a happy heart.": " and a happy heart.",
+        "May everything you hope for come true,": " come true,",
+        "and may this be a year of luck, wealth,": " of luck, wealth,",
+        "Thanks again for being on this journey with us…": " on this journey with us…",
+    }
+
+    def english_content(i, lines):
+        if i in (1, 2, 3):
+            rendered = []
+            for line in lines:
+                content = html.escape(line)
+                split = phrase_breaks.get(line)
+                if split:
+                    first = line[:-len(split)]
+                    # Keep the original single line unless the available width requires wrapping.
+                    content = (
+                        f'<span class="newyear-note-en-phrase">{html.escape(first)}</span> '
+                        f'<span class="newyear-note-en-phrase">{html.escape(split[1:])}</span>'
+                    )
+                rendered.append(f'<span class="newyear-note-en-line">{content}</span>')
+            return "".join(rendered)
+        return "<br>".join(html.escape(line) for line in lines)
+
     english_parts = []
     for i, lines in enumerate(EN_LINES):
         cls = f' class="{classes[i]}"' if i in classes else ""
         ident = ' id="newyear-note-title"' if i == 0 else ""
-        english_parts.append(f"<p{cls}{ident}>{'<br>'.join(html.escape(line) for line in lines)}</p>")
+        english_parts.append(f"<p{cls}{ident}>{english_content(i, lines)}</p>")
 
     def inner(parts_list):
         return [part[part.index(">") + 1:-len("</p>")] for part in parts_list]
