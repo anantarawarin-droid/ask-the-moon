@@ -3,6 +3,8 @@
 import http.client
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -241,6 +243,80 @@ class NewYearHTTP(unittest.TestCase):
         self.assertNotIn(b"newyear-note", body)
 
 
+    def test_english_and_thai_render_selected_language(self):
+        now = newyear_note.NEWYEAR_NOTE_START
+        english = [
+            "Welcome to 2027",
+            "Wishing you all good health and happiness.May every wish you hold come true,"
+            "and may this be a year of luck, of wealth,and of abundance.",
+            "The Ask the Moon team would like to take this moment"
+            "to thank every one of you for your encouragement"
+            "and the kind advice you have always given.",
+            "Thank you once again for walking this journey with us…",
+            "Ask The Moon…",
+        ]
+        cases = (
+            ("?lang=en", {"Accept-Language": "th-TH,th;q=0.9"}, "en"),
+            ("?lang=th", {"Accept-Language": "en-US,en;q=0.9"}, "th"),
+            ("", {"Accept-Language": "en-US,en;q=0.9"}, "en"),
+            ("", {"Accept-Language": "en-US,th-TH;q=0.8"}, "th"),
+            ("", {"Accept-Language": "th;q=0,en;q=1"}, "en"),
+            ("?lang=invalid", {"Accept-Language": "th"}, "th"),
+            ("", {}, "th"),
+        )
+        for query, headers, lang in cases:
+            for path in ("/", "/the-cue", "/api/newyear-note"):
+                with self.subTest(path=path, query=query, headers=headers):
+                    status, response_headers, body = self.request(now, path + query, headers=headers)
+                    self.assertEqual(status, 200)
+                    content = json.loads(body)["html"] if path.startswith("/api/") else body.decode("utf-8")
+                    parser = NoteParser()
+                    parser.feed(content)
+                    self.assertIn(f'id="newyear-note" lang="{lang}"', content)
+                    if lang == "en":
+                        self.assertEqual(parser.paragraphs, english)
+                        self.assertIn('<span class="newyear-note-label">A message from us</span>', content)
+                        self.assertIn('aria-label="Close message"', content)
+                        self.assertIn(
+                            "Wishing you all good health and happiness.<br>May every wish you hold come true,"
+                            "<br>and may this be a year of luck, of wealth,<br>and of abundance.", content)
+                        self.assertIn(
+                            "The Ask the Moon team would like to take this moment"
+                            "<br>to thank every one of you for your encouragement"
+                            "<br>and the kind advice you have always given.", content)
+                        self.assertNotIn('<link id="newyear-note-font"', content)
+                    else:
+                        self.assertEqual(" ".join(parser.paragraphs), EXPECTED)
+                        self.assertIn('<span class="newyear-note-label">ข้อความจากเรา</span>', content)
+                        self.assertIn('aria-label="ปิดข้อความ"', content)
+                        self.assertIn('<link id="newyear-note-font"', content)
+                    if not path.startswith("/api/"):
+                        self.assertEqual(response_headers["Cache-Control"], "private, no-store")
+
+    def test_language_does_not_bypass_login_or_window(self):
+        before = newyear_note.NEWYEAR_NOTE_START - timedelta(seconds=1)
+        for lang in ("en", "th"):
+            for now, authenticated in (
+                (newyear_note.NEWYEAR_NOTE_START, False),
+                (before, True),
+                (newyear_note.NEWYEAR_NOTE_END, True),
+            ):
+                for path in ("/", "/the-cue", "/api/newyear-note"):
+                    with self.subTest(path=path, lang=lang, now=now, authenticated=authenticated):
+                        status, _, body = self.request(now, f"{path}?lang={lang}", authenticated=authenticated)
+                        self.assertEqual(status, 200)
+                        content = json.loads(body)["html"] if path.startswith("/api/") else body.decode("utf-8")
+                        for marker in ('id="newyear-note"', "Welcome to 2027", "A message from us", "เปิดพุทธศักราชใหม่"):
+                            self.assertNotIn(marker, content)
+
+    def test_language_changes_page_etag(self):
+        now = newyear_note.NEWYEAR_NOTE_START
+        _, thai, _ = self.request(now, headers={"Accept-Language": "th"})
+        status, english, _ = self.request(
+            now, headers={"Accept-Language": "en", "If-None-Match": thai["ETag"]})
+        self.assertEqual(status, 200)
+        self.assertNotEqual(thai["ETag"], english["ETag"])
+
 class NewYearCompactMarkup(unittest.TestCase):
     def test_starts_collapsed_with_first_line_and_loads_traditional_fonts(self):
         with mock.patch.object(newyear_note, "_now", return_value=newyear_note.NEWYEAR_NOTE_START):
@@ -252,6 +328,75 @@ class NewYearCompactMarkup(unittest.TestCase):
         self.assertIn("<p class=\"newyear-note-title\" id=\"newyear-note-title\">เปิดพุทธศักราชใหม่ ๒๕๗๐</p>", page)
         self.assertIn("family=Trirong", page)
         self.assertIn("family=Sarabun", page)
+
+
+class NewYearClientLanguage(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required")
+    def test_client_initializes_and_switches_between_languages(self):
+        for initial in ("th", "en"):
+            with mock.patch.object(newyear_note, "_now", return_value=newyear_note.NEWYEAR_NOTE_START):
+                pages = {lang: newyear_note.render(lang) for lang in ("th", "en")}
+            page = pages[initial]
+            start = page.index("  var translations=")
+            end = page.index("  applyLanguage(currentLanguage(),false);", start)
+            snippet = page[start:end]
+            harness = r"""
+const assert=require('assert');
+let link=null;
+const label={};
+const closeButton={setAttribute(k,v){this[k]=v;}};
+const ps=Array.from({length:5},()=>({}));
+const content={querySelectorAll(){return ps;}};
+const attrs={lang:INITIAL};
+const note={getAttribute(k){return attrs[k];},setAttribute(k,v){attrs[k]=v;},querySelector(){return label;}};
+const document={
+ body:{dataset:{lang:'en'},appendChild(el){link=el;}},
+ documentElement:{lang:'en',getAttribute(){return null;}},
+ getElementById(){return link;},
+ createElement(){return {addEventListener(){}};}
+};
+let positions=0;
+function position(){positions++;}
+function schedule(){}
+SNIPPET
+label.textContent=translations[INITIAL].label;
+closeButton['aria-label']=translations[INITIAL].close;
+ps.forEach((p,i)=>p.innerHTML=translations[INITIAL].paragraphs[i]);
+applyLanguage(currentLanguage(),false);
+assert.equal(note.getAttribute('lang'),'en');
+assert.equal(label.textContent,'A message from us');
+assert.deepEqual(ps.map(p=>p.innerHTML),[
+ 'Welcome to 2027',
+ 'Wishing you all good health and happiness.<br>May every wish you hold come true,<br>and may this be a year of luck, of wealth,<br>and of abundance.',
+ 'The Ask the Moon team would like to take this moment<br>to thank every one of you for your encouragement<br>and the kind advice you have always given.',
+ 'Thank you once again for walking this journey with us…',
+ 'Ask The Moon…'
+]);
+assert.equal(closeButton['aria-label'],'Close message');
+note._newyearLanguage('th');
+assert.equal(note.getAttribute('lang'),'th');
+assert.equal(label.textContent,'ข้อความจากเรา');
+assert.equal(ps[0].innerHTML,'เปิดพุทธศักราชใหม่ ๒๕๗๐');
+assert.equal(ps[2].innerHTML,'ทางทีมงานถามจันทร์ขอถือโอกาส<br>ขอบพระคุณทุกท่านที่ให้ทั้งกำลังใจ<br>และคำแนะนำที่ดีเสมอมา');
+assert.equal(ps[4].innerHTML,'ถามจันทร์ Ask The Moon…');
+assert.equal(closeButton['aria-label'],'ปิดข้อความ');
+assert(link && link.href.includes('family=Trirong'));
+note._newyearLanguage('en');
+assert.equal(note.getAttribute('lang'),'en');
+assert.equal(ps[0].innerHTML,'Welcome to 2027');
+assert.equal(positions,2);
+"""
+            script = harness.replace("INITIAL", json.dumps(initial)).replace("SNIPPET", snippet)
+            with self.subTest(initial=initial):
+                result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_site_language_toggle_and_login_fetch_use_current_language(self):
+        js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+        apply = js[js.index("function applyLang()"):js.index("function syncMeaningsLinks()")]
+        self.assertIn("newyearNote._newyearLanguage(state.lang)", apply)
+        sync = js[js.index("function syncNewyearNote()"):js.index("// Revalidate a page")]
+        self.assertIn('"/api/newyear-note?lang=" + encodeURIComponent(state.lang)', sync)
 
 
 if __name__ == "__main__":

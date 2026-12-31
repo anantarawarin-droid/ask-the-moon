@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import html
-from urllib.parse import urlencode
+import json
+from urllib.parse import parse_qs, urlencode, urlsplit
 from datetime import datetime, timedelta, timezone
 
 # New Year note visibility window — Asia/Bangkok time.
@@ -21,6 +22,36 @@ PARAGRAPHS = (
     "ขอขอบคุณอีกครั้งที่ร่วมเดินทางมากับเรา…",
     "ถามจันทร์ Ask The Moon…",
 )
+
+
+EN_LINES = (
+    ("Welcome to 2027",),
+    ("Wishing you all good health and happiness.",
+     "May every wish you hold come true,",
+     "and may this be a year of luck, of wealth,",
+     "and of abundance."),
+    ("The Ask the Moon team would like to take this moment",
+     "to thank every one of you for your encouragement",
+     "and the kind advice you have always given."),
+    ("Thank you once again for walking this journey with us…",),
+    ("Ask The Moon…",),
+)
+
+
+def language_from_request(path: str, accept_language: str | None) -> str:
+    """Follow the URL language or browser languages; the client applies saved preferences."""
+    param = parse_qs(urlsplit(path).query).get("lang", [""])[0].strip().lower()
+    if param in ("th", "en"):
+        return param
+    if not accept_language:
+        return "th"
+    for item in accept_language.split(","):
+        code, *options = item.strip().split(";")
+        if any(option.strip().lower() in ("q=0", "q=0.0", "q=0.00", "q=0.000") for option in options):
+            continue
+        if code.strip().lower().startswith("th"):
+            return "th"
+    return "en"
 
 
 def _now() -> datetime:
@@ -297,6 +328,61 @@ CSS = """
 }
 #newyear-note.is-unrolling { overflow: hidden; }
 
+#newyear-note[lang="en"],
+#newyear-note[lang="en"] .newyear-note-open,
+#newyear-note[lang="en"] .newyear-note-content .newyear-note-title,
+#newyear-note[lang="en"] .newyear-note-content .newyear-note-sign,
+#newyear-note[lang="en"] .newyear-note-close {
+  font-family: "Cormorant Garamond", "Trirong", serif;
+}
+#newyear-note[lang="en"] .newyear-note-content {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+#newyear-note[lang="en"] .newyear-note-content p {
+  line-height: 1.4;
+  text-wrap: initial;
+}
+#newyear-note[lang="en"] .newyear-note-content .newyear-note-title {
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+#newyear-note[lang="en"] .newyear-note-content .newyear-note-sign {
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+}
+#newyear-note[lang="en"] .newyear-note-label {
+  font-family: "Cormorant Garamond", "Trirong", serif;
+  font-size: 17px;
+  font-weight: 600;
+}
+#newyear-note[lang="en"]:not(.is-open):not(.is-mobile) {
+  width: 156px;
+}
+#newyear-note[lang="en"].is-open {
+  width: min(480px, calc(100vw - 24px));
+}
+#newyear-note[lang="en"].is-mobile .newyear-note-label {
+  font-size: 17px;
+}
+@media (max-width: 600px) {
+  #newyear-note[lang="en"].is-open {
+    width: min(480px, calc(100vw - 24px));
+  }
+  #newyear-note[lang="en"].is-mobile:not(.is-open) {
+    width: 222px;
+  }
+  #newyear-note[lang="en"] .newyear-note-content {
+    padding-left: 16px;
+    padding-right: 16px;
+    font-size: min(17px, calc((100vw - 76px) / 22.2));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #newyear-note .newyear-note-open { transition: none; }
   #newyear-note .newyear-note-open:hover { transform: none; }
@@ -571,10 +657,45 @@ JS = """
     observer.observe(document.body);
   }
   if(window.MutationObserver) {
-    mutations=new MutationObserver(schedule);
+    mutations=new MutationObserver(function(){
+      if(note.isConnected) applyLanguage(currentLanguage(),false);
+      schedule();
+    });
     mutations.observe(document.body,{attributes:true,attributeFilter:["data-lang"]});
     if(offer) mutations.observe(offer,{attributes:true,attributeFilter:["hidden"]});
   }
+  var translations=__NEWYEAR_TRANSLATIONS__;
+  function applyLanguage(lang, reposition) {
+    lang=lang==="en"?"en":"th";
+    if(note.getAttribute("lang")===lang) return;
+    var t=translations[lang];
+    note.setAttribute("lang",lang);
+    note.querySelector(".newyear-note-label").textContent=t.label;
+    closeButton.setAttribute("aria-label",t.close);
+    Array.prototype.forEach.call(content.querySelectorAll("p"),function(p,i){
+      p.innerHTML=t.paragraphs[i];
+    });
+    if(lang==="th" && !document.getElementById("newyear-note-font")) {
+      var thaiFont=document.createElement("link");
+      thaiFont.id="newyear-note-font";
+      thaiFont.rel="stylesheet";
+      thaiFont.href=t.font;
+      document.body.appendChild(thaiFont);
+      thaiFont.addEventListener("load",schedule);
+    }
+    if(document.fonts && document.fonts.load) {
+      if(lang==="en") document.fonts.load('500 18px "Cormorant Garamond"').then(schedule).catch(function(){});
+    }
+    if(reposition) position();
+  }
+  function currentLanguage() {
+    var lang=document.body.dataset.lang;
+    if(lang==="en" || lang==="th") return lang;
+    if(document.documentElement.getAttribute("data-boot-lang")==="en") return "en";
+    return document.documentElement.lang==="en"?"en":(note.getAttribute("lang") || "th");
+  }
+  note._newyearLanguage=function(lang){applyLanguage(lang,true);};
+  applyLanguage(currentLanguage(),false);
   position();
   check();
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
@@ -582,7 +703,7 @@ JS = """
 """
 
 
-def render() -> str:
+def render(lang: str = "th") -> str:
     now = _now()
     if not is_visible(now):
         return ""
@@ -604,17 +725,38 @@ def render() -> str:
         ident = ' id="newyear-note-title"' if i == 0 else ""
         parts.append(f"<p{cls}{ident}>{escaped}</p>")
 
+    lang = "en" if lang == "en" else "th"
     label = "ข้อความจากเรา"
     characters = "".join(sorted(set(" ".join(PARAGRAPHS) + "×" + label)))
     font_url = "https://fonts.googleapis.com/css2?" + urlencode(
         [("family", "Trirong:wght@500"), ("family", "Sarabun:wght@400"), ("display", "swap"), ("text", characters)]
     )
+    english_parts = []
+    for i, lines in enumerate(EN_LINES):
+        cls = f' class="{classes[i]}"' if i in classes else ""
+        ident = ' id="newyear-note-title"' if i == 0 else ""
+        english_parts.append(f"<p{cls}{ident}>{'<br>'.join(html.escape(line) for line in lines)}</p>")
+
+    def inner(parts_list):
+        return [part[part.index(">") + 1:-len("</p>")] for part in parts_list]
+
+    translations = {
+        "th": {"label": label, "close": "ปิดข้อความ", "paragraphs": inner(parts), "font": font_url},
+        "en": {"label": "A message from us", "close": "Close message", "paragraphs": inner(english_parts)},
+    }
+    script = JS.replace("__NEWYEAR_TRANSLATIONS__", json.dumps(translations, ensure_ascii=False).replace("<", "\\u003c"))
+    close_label = "Close message" if lang == "en" else "ปิดข้อความ"
+    font_link = f'<link id="newyear-note-font" rel="stylesheet" href="{html.escape(font_url, quote=True)}">' if lang == "th" else ""
+    if lang == "en":
+        # Cormorant Garamond is already provided by the site's stylesheet.
+        label = translations["en"]["label"]
+        parts = english_parts
     return (
-        f'<link id="newyear-note-font" rel="stylesheet" href="{html.escape(font_url, quote=True)}">'
+        font_link +
         f'<style id="newyear-note-style">{CSS}</style>'
-        '<aside id="newyear-note" lang="th" aria-labelledby="newyear-note-title" '
+        f'<aside id="newyear-note" lang="{lang}" aria-labelledby="newyear-note-title" '
         f'data-remaining-ms="{remaining_ms}">'
-        '<div class="newyear-note-closebar"><button type="button" class="newyear-note-close" aria-label="ปิดข้อความ">×</button></div>'
+        f'<div class="newyear-note-closebar"><button type="button" class="newyear-note-close" aria-label="{close_label}">×</button></div>'
         '<button type="button" class="newyear-note-open" aria-expanded="false" aria-controls="newyear-note-content">'
         '<svg class="newyear-note-art" viewBox="0 0 120 76" aria-hidden="true" focusable="false">'
         '<defs>'
@@ -647,12 +789,12 @@ def render() -> str:
         '<div class="newyear-note-content" id="newyear-note-content" tabindex="0" hidden>'
         + " ".join(parts)
         + '</div><div class="newyear-note-roll" aria-hidden="true" hidden></div></aside>'
-        + "<script>" + JS + "<" + "/script>"
+        + "<script>" + script + "<" + "/script>"
     )
 
 
-def inject(body: bytes) -> bytes:
-    note = render()
+def inject(body: bytes, lang: str = "th") -> bytes:
+    note = render(lang)
     if not note:
         return body
     page = body.decode("utf-8")

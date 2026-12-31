@@ -1510,7 +1510,7 @@ def asset_version(name: str) -> str:
     return hashlib.sha256((STATIC / name).read_bytes()).hexdigest()[:10]
 
 
-def index_html(logged_in: bool = False) -> bytes:
+def index_html(logged_in: bool = False, lang: str = "th") -> bytes:
     """index.html with ?v=<content hash> on app.js/styles.css/og-image, so a deploy always loads fresh files."""
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     html = html.replace('href="/styles.css"', f'href="/styles.css?v={asset_version("styles.css")}"', 1)
@@ -1519,7 +1519,7 @@ def index_html(logged_in: bool = False) -> bytes:
     html = html.replace('src="/app.js"', f'src="/app.js?v={asset_version("app.js")}"', 1)
     html = html.replace("/og-image.jpg", f"/og-image.jpg?v={asset_version('og-image.jpg')}")
     body = html.encode("utf-8")
-    return newyear_note.inject(body) if logged_in else body
+    return newyear_note.inject(body, lang) if logged_in else body
 
 
 def cache_control_for(route: str, query: str = "") -> str | None:
@@ -1584,7 +1584,9 @@ class Handler(SimpleHTTPRequestHandler):
             return False
 
     def _serve_index(self) -> None:
-        body = index_html(logged_in=self._newyear_note_allowed())
+        allowed = self._newyear_note_allowed()
+        lang = newyear_note.language_from_request(self.path, self.headers.get("Accept-Language")) if allowed else "th"
+        body = index_html(logged_in=allowed, lang=lang)
         self._private_newyear_note = b'id="newyear-note"' in body
         etag = self._etag_for(body)
         if self.headers.get("If-None-Match") == etag:
@@ -2032,7 +2034,10 @@ class Handler(SimpleHTTPRequestHandler):
             self._send(200, {"ok": True, "contacts": contacts_payload()})
             return
         if route == "/api/newyear-note":
-            note = newyear_note.render() if self._newyear_note_allowed() else ""
+            note = ""
+            if self._newyear_note_allowed():
+                lang = newyear_note.language_from_request(self.path, self.headers.get("Accept-Language"))
+                note = newyear_note.render(lang)
             self._send(200, {"ok": True, "html": note})
             return
         if route == "/api/health":
