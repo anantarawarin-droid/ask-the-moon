@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -75,30 +77,94 @@ class PriorPrompt(unittest.TestCase):
         self.assertGreater(len(cleaned[-1]["answer"]), 400)
         self.assertIn("FOLLOW-6", cleaned[-1]["question"])
 
-    def test_size_cap_shortens_oldest_middle_answers_and_keeps_original(self):
-        sentence = "ประโยคหนึ่งยาวพอสมควรเพื่อทดสอบการตัด. "
-        turns = [{
-            "question": "ORIGINAL-QUESTION",
-            "answer": "ORIGINAL-ANSWER stays whole. " + sentence * 20,
-            "details": "ORIGINAL-BACKGROUND",
-            "cards": [{"name": "คนโง่", "reversed": False}],
-        }]
-        for i in range(1, 12):
-            turns.append({
-                "question": f"Q{i}",
-                "answer": (sentence * 80) + f"END{i}.",
-                "cards": [{"name": "ดวงดาว", "reversed": i % 2 == 0}],
-            })
-        cleaned = app.clean_prior(turns)
-        size = sum(app._turn_size(turn) for turn in cleaned)
-        self.assertLessEqual(size, app.PRIOR_BUDGET)
-        self.assertEqual(cleaned[0]["question"], "ORIGINAL-QUESTION")
-        self.assertIn("ORIGINAL-ANSWER stays whole.", cleaned[0]["answer"])
-        self.assertEqual(cleaned[0]["details"], "ORIGINAL-BACKGROUND")
-        self.assertEqual(cleaned[-1]["question"], "Q11")
-        self.assertLess(len(cleaned[1]["answer"]), len(turns[1]["answer"]))
-        if cleaned[1]["answer"]:
-            self.assertTrue(cleaned[1]["answer"].endswith(".") or cleaned[1]["answer"].endswith("สมควร"))
+    def test_maximum_length_history_stays_full_and_fits_request_limit(self):
+        turns = []
+        for i in range(8):
+            turn = {
+                "question": (f"Q{i}" + "ก" * 280)[:280],
+                "answer": (f"A{i}" + "ข" * 12000)[:12000],
+                "cards": [{"name": "ค" * 80, "reversed": bool(j % 2)} for j in range(12)],
+            }
+            if i == 0:
+                turn["details"] = "ง" * 500
+            turns.append(turn)
+        self.assertEqual(app.clean_prior(turns[:7]), turns[:7])
+        self.assertLessEqual(sum(app._turn_size(t) for t in turns), app.PRIOR_BUDGET)
+        for ch in ("ก", "😀"):
+            variant = json.loads(json.dumps(turns).replace("ข", ch))
+            body = json.dumps({**tcc.BASE, "details": turns[0]["details"], "thread": variant},
+                              ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            self.assertLessEqual(len(body), app.READING_BODY_MAX)
+        with self.assertRaisesRegex(ValueError, "7 follow-up"):
+            app.clean_prior(turns)
+
+    def test_prompt_mentions_all_prior_questions(self):
+        turns = [{"question": f"QUESTION-{i}", "answer": f"ANSWER-{i}", "cards": []} for i in range(7)]
+        user = app.build_prompt("ทดสอบ", "", "ถามต่อ", "th", tarot.draw(1), prior=turns)[1]
+        self.assertIn("includes all prior questions", user)
+        self.assertIn("stay consistent with all of them", user)
+        for turn in turns:
+            self.assertIn(turn["question"], user)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_browser_keeps_seven_follow_ups_full_and_hides_input_at_limit(self):
+        script = r"""
+const fs=require('fs'), vm=require('vm'), assert=require('assert');
+const src=fs.readFileSync(process.argv[1],'utf8');
+const store={}, elements={};
+for(const id of ['follow-open','follow-form','follow-limit','thread-panel','thread-turns','result'])
+ elements[id]={hidden:id!=='follow-open',textContent:'',innerHTML:''};
+const ctx={state:{lang:'th'},escapeHtml:String,
+ document:{getElementById:id=>elements[id]||null},
+ localStorage:{getItem:k=>k in store?store[k]:null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]},
+ t:()=>({followLimit:ctx.state.lang==='th'?'ครบ 7 คำถามต่อแล้ว เริ่มดูดวงเรื่องใหม่ได้เลย':"You've reached 7 follow-up questions. Start a new reading anytime."})};
+vm.createContext(ctx);
+vm.runInContext(src.slice(src.indexOf('const THREAD_KEY ='),src.indexOf('function followSpend()')),ctx);
+vm.runInContext(src.slice(src.indexOf('function openFollow()'),src.indexOf('function clearThisThread()')),ctx);
+const expected=[];
+let checked=0;
+for(let i=0;i<=7;i++){
+ if(i>0){
+   const sent=JSON.parse(JSON.stringify(ctx.priorPayload()));
+   assert.deepStrictEqual(sent,expected);
+   checked++;
+ }
+ const q=('คำถาม '+i+' '+'ก'.repeat(280)).slice(0,280);
+ const a=('คำตอบ '+i+' '+('รายละเอียด '.repeat(1200))).slice(0,11000);
+ const card={nameTh:i%2?'ดวงดาว':'คนโง่',reversed:i%2===0};
+ if(i===0)vm.runInContext("pendingOriginalDetails='ข้อมูลเบื้องต้น'",ctx);
+ ctx.rememberReading({deck:'tarot',question:q,reading:a,tarot:{cards:[card]}},i>0);
+ const turn={question:q,answer:a,cards:[{name:card.nameTh,reversed:card.reversed}]};
+ if(i===0)turn.details='ข้อมูลเบื้องต้น';
+ expected.push(turn);
+ assert.deepStrictEqual(JSON.parse(store['moon.thread']).turns,expected);
+ if(i<7){
+   assert.strictEqual(elements['follow-open'].hidden,false);
+   assert.strictEqual(elements['follow-limit'].hidden,true);
+   elements['follow-form'].hidden=false;
+ }
+}
+assert.strictEqual(checked,7);
+assert.strictEqual(elements['follow-open'].hidden,true);
+assert.strictEqual(elements['follow-form'].hidden,true);
+assert.strictEqual(elements['follow-limit'].hidden,false);
+assert.strictEqual(elements['follow-limit'].textContent,'ครบ 7 คำถามต่อแล้ว เริ่มดูดวงเรื่องใหม่ได้เลย');
+ctx.openFollow();
+assert.strictEqual(elements['follow-form'].hidden,true);
+ctx.state.lang='en';
+ctx.renderThread();
+assert.strictEqual(elements['follow-limit'].textContent,"You've reached 7 follow-up questions. Start a new reading anytime.");
+ctx.clearThreadStore();
+ctx.renderThread();
+assert.strictEqual(elements['follow-open'].hidden,false);
+assert.strictEqual(elements['follow-limit'].hidden,true);
+ctx.rememberReading({deck:'tarot',question:'ใหม่',reading:'เริ่มใหม่',tarot:{cards:[]}},false);
+assert.strictEqual(JSON.parse(store['moon.thread']).turns.length,1);
+assert.strictEqual(elements['follow-limit'].hidden,true);
+"""
+        result = subprocess.run(["node", "-e", script, str(ROOT / "static" / "app.js")],
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_malformed_or_oversized_history_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -279,12 +345,54 @@ class FollowHttp(tcc.Http):
 
     def test_browser_keeps_original_turn_full_answers_and_background(self):
         js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
-        self.assertIn("THREAD_BUDGET = 20000", js)
+        self.assertIn("THREAD_MAX_FOLLOWS = 7", js)
         self.assertNotIn("THREAD_ANSWER = 400", js)
         self.assertNotIn("THREAD_TURNS = 4", js)
         self.assertIn("details: follow ? originalThreadDetails() : details", js)
         self.assertIn("pendingOriginalDetails = details", js)
         self.assertNotIn('details: follow ? "" : details', js)
+
+    def test_seven_follow_ups_allowed_and_eighth_rejected_without_charge(self):
+        self.signup()
+        uid = self._wallet(10)
+        thread = []
+        with mock.patch.object(app, "llm_generate", return_value=("คำตอบเต็ม " * 150, {})) as llm:
+            for i in range(8):
+                body = {**tcc.BASE, "cardCount": 1, "question": f"คำถาม {i}",
+                        "details": "รายละเอียดเดิม" if i == 0 else ""}
+                if i:
+                    body["thread"] = list(thread)
+                code, data, _ = self.req("POST", "/api/reading", body)
+                self.assertEqual(code, 200, data)
+                if i:
+                    self.assertEqual(llm.call_args.kwargs["prior"], thread)
+                turn = {"question": body["question"], "answer": (f"เริ่ม {i} " + "คำตอบยาว " * 500).strip(),
+                        "cards": [{"name": "ดวงดาว", "reversed": i % 2 == 0}]}
+                if i == 0:
+                    turn["details"] = "รายละเอียดเดิม"
+                thread.append(turn)
+            self.assertEqual(llm.call_count, 8)
+            before = app.SERVICE.balance(uid)["credits"]
+            for path, extra in (
+                ("/api/reading", {"cardCount": 1}),
+                ("/api/reading/own", {"cards": [{"id": "cups-01", "reversed": False}]}),
+                ("/api/reading", {"cardCount": 1, "jobId": "limit-test-job-123456"}),
+            ):
+                code, data, _ = self.req("POST", path, {**tcc.BASE, **extra, "thread": thread})
+                self.assertEqual(code, 400, data)
+                self.assertIn("ครบ 7 คำถามต่อแล้ว", json.dumps(data, ensure_ascii=False))
+                self.assertIn("7 follow-up", json.dumps(data, ensure_ascii=False))
+            self.assertEqual(llm.call_count, 8)
+            self.assertEqual(app.SERVICE.balance(uid)["credits"], before)
+
+    def test_follow_up_helper_is_directly_below_input(self):
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        start = html.index('<form id="follow-form"')
+        form = html[start:html.index("</form>", start)]
+        self.assertLess(form.index('id="follow-question"'), form.index('id="follow-limit-help"'))
+        self.assertLess(form.index('id="follow-limit-help"'), form.index('id="follow-pick"'))
+        self.assertIn("ถามต่อได้ 7 ครั้งต่อเรื่อง เพื่อให้คำทำนายต่อเนื่องและแม่นยำ", form)
+
 
 if __name__ == "__main__":
     unittest.main()
