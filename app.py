@@ -43,6 +43,7 @@ import google_auth
 import feedback as moon_feedback
 import siamsee
 import the_cue
+import newyear_note  # New Year note; visibility window is defined in newyear_note.py
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
@@ -1517,7 +1518,7 @@ def index_html() -> bytes:
     html = html.replace('src="/cue.js"', f'src="/cue.js?v={asset_version("cue.js")}"', 1)
     html = html.replace('src="/app.js"', f'src="/app.js?v={asset_version("app.js")}"', 1)
     html = html.replace("/og-image.jpg", f"/og-image.jpg?v={asset_version('og-image.jpg')}")
-    return html.encode("utf-8")
+    return newyear_note.inject(html.encode("utf-8"))
 
 
 def cache_control_for(route: str, query: str = "") -> str | None:
