@@ -343,14 +343,16 @@
               <form id="follow-form" class="follow-form" hidden>
                 <label>
                   <span data-i18n="followLabel">คำถามต่อในเรื่องเดิม</span>
-                  <textarea id="follow-question" rows="3" maxlength="280" data-i18n-placeholder="followPh" placeholder="อยากถามต่อเรื่องนี้ว่าอะไร"></textarea>
+                  <textarea id="follow-question" aria-describedby="follow-limit-help" rows="3" maxlength="280" data-i18n-placeholder="followPh" placeholder="อยากถามต่อเรื่องนี้ว่าอะไร"></textarea>
                 </label>
+                <p class="follow-hint follow-limit-help" id="follow-limit-help" data-i18n="followLimitHelp">ถามต่อได้ 7 ครั้งต่อเรื่อง เพื่อให้คำทำนายต่อเนื่องและแม่นยำ</p>
                 <div id="follow-pick"></div>
                 <p class="follow-cost" id="follow-cost"></p>
                 <p class="follow-hint" data-i18n="followHint">แตะไพ่คว่ำให้ครบจำนวนที่เลือก หรือเลือกไพ่จากสำรับคุณ แล้วกดถามต่อ</p>
                 <p class="form-error" id="follow-error" hidden></p>
                 <button type="submit" class="btn gold" id="follow-send" data-i18n="followSend">ถามต่อ</button>
               </form>
+              <p class="follow-hint" id="follow-limit" data-i18n="followLimit" hidden>ครบ 7 คำถามต่อแล้ว เริ่มดูดวงเรื่องใหม่ได้เลย</p>
               <div id="follow-status" class="status" hidden>
                 <div class="pulse" aria-hidden="true"></div>
                 <p data-i18n="loading">กำลังจัดเรียงดวงดาว...</p>

@@ -227,6 +227,8 @@ const I18N = {
     followLabel: "คำถามต่อในเรื่องเดิม",
     followPh: "อยากถามต่อเรื่องนี้ว่าอะไร",
     followHint: "แตะไพ่คว่ำให้ครบจำนวนที่เลือก หรือเลือกไพ่จากสำรับคุณ แล้วกดถามต่อ",
+    followLimitHelp: "ถามต่อได้ 7 ครั้งต่อเรื่อง เพื่อให้คำทำนายต่อเนื่องและแม่นยำ",
+    followLimit: "ครบ 7 คำถามต่อแล้ว เริ่มดูดวงเรื่องใหม่ได้เลย",
     followSend: "ถามต่อ",
     followCost: "คำถามนี้ใช้ 1 เครดิต",
     followCostDeep: "คำถามนี้ใช้ 20 เครดิต",
@@ -580,6 +582,8 @@ const I18N = {
     followLabel: "Follow-up on this same reading",
     followPh: "What else do you want to ask about this?",
     followHint: "Tap face-down cards until you have the number you chose, or pick from your own deck, then ask.",
+    followLimitHelp: "You can ask up to 7 follow-up questions per reading, so every answer stays connected and accurate.",
+    followLimit: "You've reached 7 follow-up questions. Start a new reading anytime.",
     followSend: "Ask follow-up",
     followCost: "This question uses 1 credit",
     followCostDeep: "This question uses 20 credits",
@@ -1920,54 +1924,23 @@ function renderProfile(p) {
 const THREAD_KEY = "moon.thread";
 const FOLLOW_KEY = "moon.follow";
 const THREAD_CARDS = 12;
-const THREAD_BUDGET = 20000;
-const THREAD_MAX_TURNS = 30;
-const THREAD_QUESTION_MAX = 280;
-const THREAD_ANSWER_MAX = 12000;
-const THREAD_DETAILS_MAX = 500;
-const THREAD_CARD_NAME_MAX = 80;
+const THREAD_MAX_FOLLOWS = 7;
 
-function threadTurnSize(turn) {
-  let size = String(turn.question || "").length + String(turn.answer || "").length + String(turn.details || "").length;
-  for (const card of turn.cards || []) size += String(card.name || "").length;
-  return size;
+function threadLimitReached() {
+  const thread = loadThread();
+  return !!thread && thread.turns.length >= 1 + THREAD_MAX_FOLLOWS;
 }
 
-function threadSentences(text) {
-  return String(text || "").split(/(?<=[.!?…])\s+|\n+/).filter(Boolean);
-}
-
-function shortenThreadAnswer(answer, overflow) {
-  if (!answer || overflow <= 0) return answer;
-  const sentences = threadSentences(answer);
-  if (sentences.length <= 1) return "";
-  const kept = sentences.slice();
-  while (kept.length && answer.length - kept.join(" ").trim().length < overflow) kept.pop();
-  return kept.join(" ").trim();
-}
-
-function fitThreadTurns(turns) {
-  let source = turns || [];
-  if (source.length > THREAD_MAX_TURNS) source = [source[0], ...source.slice(-(THREAD_MAX_TURNS - 1))];
-  const fitted = source.map((turn) => ({
+function copyThreadTurns(turns) {
+  return (turns || []).map((turn) => ({
     question: String(turn.question || ""),
     answer: String(turn.answer || ""),
-    cards: (turn.cards || []).slice(0, THREAD_CARDS).map((card) => ({
+    cards: (turn.cards || []).map((card) => ({
       name: String(card.name || ""),
       reversed: !!card.reversed,
     })),
     ...(turn.details ? { details: String(turn.details) } : {}),
   }));
-  const total = () => fitted.reduce((sum, turn) => sum + threadTurnSize(turn), 0);
-  if (total() <= THREAD_BUDGET) return fitted;
-  for (let index = 1; index < fitted.length; index += 1) {
-    if (total() <= THREAD_BUDGET) break;
-    if (!fitted[index].answer) continue;
-    fitted[index].answer = shortenThreadAnswer(fitted[index].answer, total() - THREAD_BUDGET);
-  }
-  while (total() > THREAD_BUDGET && fitted.length > 2) fitted.splice(1, 1);
-  if (total() > THREAD_BUDGET && fitted.length > 1) fitted[fitted.length - 1].answer = "";
-  return fitted;
 }
 
 function loadThread() {
@@ -1979,7 +1952,7 @@ function loadThread() {
 }
 
 function saveThread(thread) {
-  try { localStorage.setItem(THREAD_KEY, JSON.stringify({ turns: fitThreadTurns(thread.turns || []) })); }
+  try { localStorage.setItem(THREAD_KEY, JSON.stringify({ turns: copyThreadTurns(thread.turns || []) })); }
   catch (_) { /* private mode: the thread simply is not kept */ }
 }
 
@@ -1995,15 +1968,15 @@ function cardShortName(card) {
 
 function turnFromReading(data, details) {
   const cards = ((data.tarot && data.tarot.cards) || []).slice(0, THREAD_CARDS).map((c) => ({
-    name: cardShortName(c).slice(0, THREAD_CARD_NAME_MAX),
+    name: cardShortName(c),
     reversed: !!c.reversed,
   })).filter((c) => c.name);
   const turn = {
-    question: String(data.question || "").slice(0, THREAD_QUESTION_MAX),
-    answer: String(data.reading || "").slice(0, THREAD_ANSWER_MAX),
+    question: String(data.question || ""),
+    answer: String(data.reading || ""),
     cards,
   };
-  if (details) turn.details = String(details).slice(0, THREAD_DETAILS_MAX);
+  if (details) turn.details = String(details);
   return turn;
 }
 
@@ -2027,7 +2000,7 @@ function rememberReading(data, follow) {
 
 function priorPayload() {
   const turns = (loadThread() && loadThread().turns) || [];
-  return fitThreadTurns(turns).map((t) => ({
+  return copyThreadTurns(turns).map((t) => ({
     question: String(t.question || ""),
     answer: String(t.answer || ""),
     cards: (t.cards || []).map((c) => ({ name: String(c.name || ""), reversed: !!c.reversed })),
@@ -2040,7 +2013,21 @@ function originalThreadDetails() {
   return turns.length ? String(turns[0].details || "") : "";
 }
 
+function renderFollowLimit() {
+  const limited = threadLimitReached();
+  const open = document.getElementById("follow-open");
+  const form = document.getElementById("follow-form");
+  const note = document.getElementById("follow-limit");
+  if (open) open.hidden = limited;
+  if (limited && form) form.hidden = true;
+  if (note) {
+    note.hidden = !limited;
+    note.textContent = t().followLimit;
+  }
+}
+
 function renderThread() {
+  renderFollowLimit();
   const panel = document.getElementById("thread-panel");
   const list = document.getElementById("thread-turns");
   if (!panel || !list) return;
@@ -2109,6 +2096,10 @@ function revealFollowTurn() {
 function openFollow() {
   const form = document.getElementById("follow-form");
   if (!form) return;
+  if (threadLimitReached()) {
+    renderFollowLimit();
+    return;
+  }
   form.hidden = false;
   const anchor = document.getElementById("follow-open");
   holdAnchor(anchor, () => {
@@ -2275,6 +2266,10 @@ async function onSubmit(event) {
   }
   const ownMode = state.mode === "own";
   if (follow) {
+    if (threadLimitReached()) {
+      renderFollowLimit();
+      return;
+    }
     if (!question) {
       say(dict.followNeed);
       return;

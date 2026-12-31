@@ -448,6 +448,11 @@ body[data-lang="en"] .reading-body { font-family: var(--font-en-sans); font-size
 #follow-status { padding: 0.8rem 0 0.2rem; }
 .follow-cost { margin: 0.5rem 0 0.15rem; color: var(--gold-soft); font-size: 0.92rem; }
 .follow-hint { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.82rem; line-height: 1.45; }
+.follow-limit-help { margin: 0.4rem 0 0; line-height: 1.6; }
+@media (min-width: 861px) {
+  html[lang="en"] .follow-form { container-type: inline-size; }
+  html[lang="en"] .follow-limit-help { font-size: min(0.82rem, 2.4cqw); letter-spacing: -0.01em; }
+}
 .thread-panel { margin: 0 0 1rem; padding: 0.9rem 1rem 1rem; }
 .thread-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .thread-head h3 {
