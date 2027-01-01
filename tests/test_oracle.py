@@ -445,8 +445,8 @@ class Http(unittest.TestCase):
         for phrase in ("จั่วหนึ่งใบต่อชุด", "หมวดละ 1 ใบ", "อย่างละใบ", "one from each group", "one card from each"):
             self.assertNotIn(phrase, html)
             self.assertNotIn(phrase, js)
-        self.assertIn("เปิดได้ฟรีวันละ 3 ครั้ง ไม่ใช้เครดิต", html)
-        self.assertIn("It is free, 3 draws a day, and uses no credits.", js)
+        self.assertIn("เปิดได้ฟรีวันละ 3 ครั้ง ไม่ใช้คำถามจากแพ็กเกจ", html)
+        self.assertIn("It is free, 3 draws a day, and uses no purchased questions.", js)
         self.assertIn('id="oracle-theme"', html)
         self.assertIn('<small data-i18n="deckOracleSub">The Cue · ฟรีถึง 7 ม.ค.</small>', html)
         self.assertIn('data-i18n="oracleTheme">ไพ่ออราเคิลคริสต์มาส 30 ใบ</p>', html)

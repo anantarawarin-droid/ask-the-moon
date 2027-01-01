@@ -53,9 +53,9 @@
     var idleWillow = state === "idle";
     if (!idleWillow || !billing.loaded) { cost.hidden = true; return; }
     if (billing.pendingDraw) { cost.hidden = true; return; }
-    if (!billing.loggedIn) cost.textContent = "เข้าสู่ระบบเพื่อเสี่ยงทาย · 1 เครดิต = 2 ครั้ง";
-    else if (billing.credits < 1) cost.textContent = "เครดิตของคุณหมดแล้ว · เติมเครดิตเพื่อเสี่ยงทายต่อ";
-    else cost.textContent = "เสี่ยงทาย 2 ครั้ง ใช้ 1 เครดิต";
+    if (!billing.loggedIn) cost.textContent = "เข้าสู่ระบบเพื่อเสี่ยงทาย · 1 คำถาม = 2 ครั้ง";
+    else if (billing.credits < 1) cost.textContent = "คำถามของคุณหมดแล้ว · ซื้อคำถามเพื่อเสี่ยงทายต่อ";
+    else cost.textContent = "เสี่ยงทาย 2 ครั้ง ใช้ 1 คำถาม";
     cost.hidden = false;
   }
 
