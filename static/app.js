@@ -227,7 +227,10 @@ const I18N = {
     followLabel: "คำถามต่อในเรื่องเดิม",
     followPh: "อยากถามต่อเรื่องนี้ว่าอะไร",
     followHint: "แตะไพ่คว่ำให้ครบจำนวนที่เลือก หรือเลือกไพ่จากสำรับคุณ แล้วกดถามต่อ",
-    followLimitHelp: "ถามต่อได้ 7 ครั้งต่อเรื่อง เพื่อให้คำทำนายต่อเนื่องและแม่นยำ",
+    followNoticeStart: "ถามต่อได้ 7 ครั้งต่อเรื่อง",
+    followReason: "เพื่อให้คำทำนายต่อเนื่องและแม่นยำ",
+    followRemaining: (n) => "เหลืออีก " + n + " ครั้ง",
+    followLast: "คำถามต่อสุดท้ายของเรื่องนี้",
     followLimit: "ครบ 7 คำถามต่อแล้ว เริ่มดูดวงเรื่องใหม่ได้เลย",
     followSend: "ถามต่อ",
     followCost: "คำถามนี้ใช้ 1 เครดิต",
@@ -582,7 +585,10 @@ const I18N = {
     followLabel: "Follow-up on this same reading",
     followPh: "What else do you want to ask about this?",
     followHint: "Tap face-down cards until you have the number you chose, or pick from your own deck, then ask.",
-    followLimitHelp: "You can ask up to 7 follow-up questions per reading, so every answer stays connected and accurate.",
+    followNoticeStart: "You can ask up to 7 follow-ups per reading",
+    followReason: "So every answer stays connected and accurate",
+    followRemaining: (n) => n + " left",
+    followLast: "Last follow-up for this reading",
     followLimit: "You've reached 7 follow-up questions. Start a new reading anytime.",
     followSend: "Ask follow-up",
     followCost: "This question uses 1 credit",
@@ -2041,7 +2047,17 @@ function renderFollowLimit() {
   const open = document.getElementById("follow-open");
   const form = document.getElementById("follow-form");
   const note = document.getElementById("follow-limit");
+  const notice = document.getElementById("follow-limit-help");
+  const count = document.getElementById("follow-notice-count");
   if (open) open.hidden = limited;
+  if (notice && count) {
+    const thread = loadThread();
+    const used = thread ? Math.max(thread.followCount || 0, Math.max(0, thread.turns.length - 1)) : 0;
+    const left = Math.max(0, THREAD_MAX_FOLLOWS - used);
+    const dict = t();
+    notice.hidden = limited;
+    count.textContent = used === 0 ? dict.followNoticeStart : left === 1 ? dict.followLast : dict.followRemaining(left);
+  }
   if (limited && form) form.hidden = true;
   if (note) {
     note.hidden = !limited;

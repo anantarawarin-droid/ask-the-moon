@@ -385,14 +385,63 @@ class FollowHttp(tcc.Http):
             self.assertEqual(llm.call_count, 8)
             self.assertEqual(app.SERVICE.balance(uid)["credits"], before)
 
-    def test_follow_up_helper_is_directly_below_input(self):
+    def test_follow_up_notice_appears_once_above_the_button(self):
         html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-        start = html.index('<form id="follow-form"')
-        form = html[start:html.index("</form>", start)]
-        self.assertLess(form.index('id="follow-question"'), form.index('id="follow-limit-help"'))
-        self.assertLess(form.index('id="follow-limit-help"'), form.index('id="follow-pick"'))
-        self.assertIn("ถามต่อได้ 7 ครั้งต่อเรื่อง เพื่อให้คำทำนายต่อเนื่องและแม่นยำ", form)
+        section = html[html.index('<div class="follow" id="follow"'):html.index('<div id="follow-status"')]
+        self.assertEqual(html.count('id="follow-limit-help"'), 1)
+        self.assertEqual(html.count("เพื่อให้คำทำนายต่อเนื่องและแม่นยำ"), 1)
+        self.assertLess(section.index('id="follow-limit-help"'), section.index('id="follow-open"'))
+        self.assertIn("ถามต่อได้ 7 ครั้งต่อเรื่อง", section)
+        form = html[html.index('<form id="follow-form"'):]
+        form = form[:form.index("</form>")]
+        self.assertNotIn('id="follow-limit-help"', form)
+        self.assertIn('id="follow-limit"', section)
 
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_follow_up_notice_counts_down_in_both_languages_for_all_reading_types(self):
+        script = r"""
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const src=fs.readFileSync(process.argv[1],'utf8');
+const store={},els={};
+for(const id of ['follow-open','follow-form','follow-limit','follow-limit-help','follow-notice-count','thread-panel','thread-turns','result'])
+ els[id]={hidden:false,textContent:'',innerHTML:''};
+const ctx={state:{lang:'th'},escapeHtml:String,
+ document:{getElementById:id=>els[id]||null},
+ localStorage:{getItem:k=>k in store?store[k]:null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}};
+vm.createContext(ctx);
+vm.runInContext(src.slice(0,src.indexOf('function visitorId()'))+'\n'+src.slice(src.indexOf('function t()'),src.indexOf('function applyLang()')),ctx);
+vm.runInContext(src.slice(src.indexOf('const THREAD_KEY ='),src.indexOf('function followSpend()')),ctx);
+const types=[
+ {cards:1,mode:'draw'}, {cards:1,mode:'own'}, {cards:10,mode:'draw'}, {cards:12,mode:'draw'}
+];
+for(const type of types){
+ for(let i=0;i<=7;i++){
+   const cards=Array.from({length:type.cards},()=>({nameTh:'ดวงดาว',nameEn:'The Star',reversed:false}));
+   ctx.rememberReading({deck:'tarot',mode:type.mode,question:'q'+i,reading:'a'+i,followCount:i,tarot:{cards}},i>0);
+   for(const lang of ['th','en']){
+     ctx.state.lang=lang;
+     ctx.renderThread();
+     if(i===7){
+       assert.strictEqual(els['follow-limit-help'].hidden,true);
+       assert.strictEqual(els['follow-open'].hidden,true);
+       assert.strictEqual(els['follow-limit'].hidden,false);
+       assert.strictEqual(els['follow-limit'].textContent,ctx.t().followLimit);
+     }else{
+       assert.strictEqual(els['follow-limit-help'].hidden,false);
+       assert.strictEqual(els['follow-open'].hidden,false);
+       assert.strictEqual(els['follow-limit'].hidden,true);
+       const left=7-i;
+       const expected=lang==='th'
+         ? (i===0?'ถามต่อได้ 7 ครั้งต่อเรื่อง':left===1?'คำถามต่อสุดท้ายของเรื่องนี้':'เหลืออีก '+left+' ครั้ง')
+         : (i===0?'You can ask up to 7 follow-ups per reading':left===1?'Last follow-up for this reading':left+' left');
+       assert.strictEqual(els['follow-notice-count'].textContent,expected);
+     }
+   }
+ }
+}
+"""
+        result = subprocess.run(["node", "-e", script, str(ROOT / "static" / "app.js")], text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_server_counts_follow_ups_when_old_client_sends_only_recent_turns(self):
         self.signup()
