@@ -1928,7 +1928,7 @@ const THREAD_MAX_FOLLOWS = 7;
 
 function threadLimitReached() {
   const thread = loadThread();
-  return !!thread && thread.turns.length >= 1 + THREAD_MAX_FOLLOWS;
+  return !!thread && (thread.turns.length >= 1 + THREAD_MAX_FOLLOWS || (thread.followCount || 0) >= THREAD_MAX_FOLLOWS);
 }
 
 function copyThreadTurns(turns) {
@@ -1943,21 +1943,41 @@ function copyThreadTurns(turns) {
   }));
 }
 
+let memoryThread = null;
+let threadStorageFailed = false;
+
 function loadThread() {
+  if (threadStorageFailed) return memoryThread ? { ...memoryThread, turns: [...memoryThread.turns] } : null;
   try {
     const raw = JSON.parse(localStorage.getItem(THREAD_KEY) || "null");
     if (!raw || !Array.isArray(raw.turns)) return null;
-    return { turns: raw.turns };
-  } catch (_) { return null; }
+    const thread = { turns: raw.turns };
+    if (Number.isInteger(raw.followCount) && raw.followCount >= 0) thread.followCount = raw.followCount;
+    return thread;
+  } catch (_) {
+    return memoryThread ? { ...memoryThread, turns: [...memoryThread.turns] } : null;
+  }
 }
 
 function saveThread(thread) {
-  try { localStorage.setItem(THREAD_KEY, JSON.stringify({ turns: copyThreadTurns(thread.turns || []) })); }
-  catch (_) { /* private mode: the thread simply is not kept */ }
+  const saved = { turns: copyThreadTurns(thread.turns || []) };
+  if (Number.isInteger(thread.followCount) && thread.followCount >= 0) saved.followCount = thread.followCount;
+  memoryThread = saved;
+  try {
+    localStorage.setItem(THREAD_KEY, JSON.stringify(saved));
+    threadStorageFailed = false;
+  } catch (_) {
+    // Keep counting in this page when browser storage is unavailable or full.
+    threadStorageFailed = true;
+  }
 }
 
 function clearThreadStore() {
-  try { localStorage.removeItem(THREAD_KEY); } catch (_) { /* already gone */ }
+  memoryThread = null;
+  threadStorageFailed = false;
+  try { localStorage.removeItem(THREAD_KEY); } catch (_) {
+    threadStorageFailed = true;
+  }
 }
 
 function cardShortName(card) {
@@ -1990,10 +2010,13 @@ function rememberReading(data, follow) {
   }
   if (follow) {
     const cur = loadThread() || { turns: [] };
+    const previous = Math.max(cur.followCount || 0, Math.max(0, cur.turns.length - 1));
     cur.turns = [...cur.turns, turnFromReading(data)];
+    const serverCount = Number.isInteger(data.followCount) && data.followCount >= 0 ? data.followCount : 0;
+    cur.followCount = Math.max(previous + 1, serverCount);
     saveThread(cur);
   } else {
-    saveThread({ turns: [turnFromReading(data, pendingOriginalDetails)] });
+    saveThread({ turns: [turnFromReading(data, pendingOriginalDetails)], followCount: 0 });
   }
   renderThread();
 }
@@ -2145,6 +2168,10 @@ function clearThisThread() {
 }
 
 function setupFollow() {
+  window.addEventListener("pageshow", () => renderFollowLimit());
+  window.addEventListener("storage", (event) => {
+    if (event.key === THREAD_KEY) renderFollowLimit();
+  });
   const open = document.getElementById("follow-open");
   const form = document.getElementById("follow-form");
   const clear = document.getElementById("thread-clear");
@@ -2229,6 +2256,10 @@ function renderResult(data) {
 async function onSubmit(event) {
   if (event) event.preventDefault();
   const follow = !!(event && event.target && event.target.id === "follow-form");
+  if (follow && threadLimitReached()) {
+    renderFollowLimit();
+    return;
+  }
   const dict = t();
   const error = document.getElementById("form-error");
   const ferr = document.getElementById("follow-error");
@@ -2266,10 +2297,6 @@ async function onSubmit(event) {
   }
   const ownMode = state.mode === "own";
   if (follow) {
-    if (threadLimitReached()) {
-      renderFollowLimit();
-      return;
-    }
     if (!question) {
       say(dict.followNeed);
       return;
@@ -2364,6 +2391,18 @@ async function onSubmit(event) {
       }
       if (response.status !== 202 && (!response.ok || !data.ok)) {
         setStoredJob(null);
+        if (follow && (data.error === t().followLimit || String(data.error || "").includes(I18N.th.followLimit))) {
+          const cur = loadThread();
+          if (cur) {
+            cur.followCount = THREAD_MAX_FOLLOWS;
+            saveThread(cur);
+          }
+          parkPickers(false);
+          renderCardCount();
+          renderPick();
+          renderFollowLimit();
+          return;
+        }
         throw new Error(data.error || "The stars flickered.");
       }
     }
