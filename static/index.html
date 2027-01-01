@@ -339,13 +339,13 @@
             <p class="source" id="source-note"></p>
             <button type="button" class="btn soft share-btn" id="share-btn" data-i18n="shareBtn">✦ แชร์ผลทำนายเป็นรูป</button>
             <div class="follow" id="follow" hidden>
-              <button type="button" class="btn soft" id="follow-open" data-i18n="followOpen">ถามต่อ</button>
+              <p class="follow-notice" id="follow-limit-help"><span class="follow-notice-count" id="follow-notice-count">ถามต่อได้ 7 ครั้งต่อเรื่อง</span><span class="follow-notice-reason" data-i18n="followReason">เพื่อให้คำทำนายต่อเนื่องและแม่นยำ</span></p>
+              <button aria-describedby="follow-limit-help" type="button" class="btn soft" id="follow-open" data-i18n="followOpen">ถามต่อ</button>
               <form id="follow-form" class="follow-form" hidden>
                 <label>
                   <span data-i18n="followLabel">คำถามต่อในเรื่องเดิม</span>
-                  <textarea id="follow-question" aria-describedby="follow-limit-help" rows="3" maxlength="280" data-i18n-placeholder="followPh" placeholder="อยากถามต่อเรื่องนี้ว่าอะไร"></textarea>
+                  <textarea id="follow-question" rows="3" maxlength="280" data-i18n-placeholder="followPh" placeholder="อยากถามต่อเรื่องนี้ว่าอะไร"></textarea>
                 </label>
-                <p class="follow-hint follow-limit-help" id="follow-limit-help" data-i18n="followLimitHelp">ถามต่อได้ 7 ครั้งต่อเรื่อง เพื่อให้คำทำนายต่อเนื่องและแม่นยำ</p>
                 <div id="follow-pick"></div>
                 <p class="follow-cost" id="follow-cost"></p>
                 <p class="follow-hint" data-i18n="followHint">แตะไพ่คว่ำให้ครบจำนวนที่เลือก หรือเลือกไพ่จากสำรับคุณ แล้วกดถามต่อ</p>
