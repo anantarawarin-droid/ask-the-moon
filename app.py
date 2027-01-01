@@ -438,6 +438,42 @@ def clean_prior(raw: Any) -> list[dict[str, Any]]:
     return turns
 
 
+def _names_rule(name: str, prior: list[dict[str, Any]] | None) -> str:
+    customer = _safe_untrusted(str(name or ""))
+    rule = (
+        "\n\nNames and personal details: Write a specific answer about the situation described by the customer, not a generic card reading. "
+        f"Address the customer by the name they gave ({customer}) at the start of the first sentence. "
+        "Use the specific names, nicknames, or pseudonyms the customer gave for other people, and the key details they provided "
+        "(people, relationships, events, places, and timing). Refer to those people by the names the customer used "
+        "instead of relying on vague terms such as เขา, เธอ, คนนั้น, อีกฝ่าย, he, she, or the other person. "
+    )
+    if prior:
+        rule += (
+            "Look through the entire conversation, especially the original question and the original background, "
+            "as well as every later question, even if the current follow-up question does not repeat those names or details. "
+            "Tie this answer to the same people and the same situation so it clearly reads as a continuation of the same story. "
+        )
+    rule += (
+        "Use only names and details actually provided by the customer. If no name was given for someone, "
+        "do not invent one; refer to that person by the relationship or role the customer described, "
+        "or use a natural pronoun. Do not overuse any name."
+        "\n\nAsker and subject: "
+        f"The customer's own name ({customer}), taken from the name field, identifies the person asking the question. "
+        "The asker and the subject of the question are not necessarily the same person. "
+        "Determine from the question, the background, and any earlier turns who or what the question is about. "
+        "If the customer asks about another person (for example, บีม asks \"ต้นจะได้งานไหม\"), "
+        "read the cards as being about that other person. Address the asker, and talk about the subject by the subject's own name. "
+        "Never merge the asker and the subject, and do not assume the reading is about the asker's own life when the subject is someone else. "
+        "If the question is about the relationship between the asker and another person, keep both roles distinct and describe each person correctly. "
+        "\n\nHonesty: Base the answer's direction only on the cards actually drawn for this reading. "
+        "Use the customer's information only to understand the situation. "
+        "Do not flatter the customer, sugar-coat the reading, or tell them what they may want to hear. "
+        "If the cards are negative, state that kindly but honestly and clearly. "
+        "Do not turn a negative reading into a positive one to please the customer."
+    )
+    return rule
+
+
 def prior_block(turns: list[dict[str, Any]] | None, keep_advice: bool = False) -> str:
     """Prompt text for a follow-up. Empty when this reading starts a new thread."""
     if not turns:
@@ -454,6 +490,10 @@ def prior_block(turns: list[dict[str, Any]] | None, keep_advice: bool = False) -
         "Take every prior question into account and stay consistent with all of them. "
         "Resolve references such as เขา, เธอ, ตอนนั้น, เรื่องเดิม, he, she, then, or the same matter "
         "from the earlier turns and the original background. "
+        "Use the specific names, nicknames, or pseudonyms and key details the customer gave anywhere earlier in this conversation, "
+        "especially in the original question and background. Refer to each named person by that given name "
+        "rather than vague pronouns or phrases such as เขา, คนนั้น, or อีกฝ่าย, and keep the answer tied to the same situation. "
+        "Never invent a name or detail the customer did not give. "
         "Do not contradict what was already said unless the new cards clearly change the direction; "
         "if the direction changes, explain that change briefly. "
         "Do not repeat those earlier readings. "
@@ -594,6 +634,7 @@ def build_prompt(name: str, topic: str, question: str, lang: str, cards: list[di
             "based only on the cards the person drew",
             "based on the cards the person drew for this follow-up, together with the earlier conversation",
         )
+    user += _names_rule(name, prior)
     return system, user
 
 
@@ -692,6 +733,7 @@ def build_own_prompt(name: str, topic: str, question: str, lang: str, cards: lis
             "based only on the cards the person drew",
             "based on the cards the person drew for this follow-up, together with the earlier conversation",
         )
+    user += _names_rule(name, prior)
     return system, user
 
 
@@ -864,6 +906,7 @@ def build_oracle_prompt(name: str, topic: str, question: str, lang: str, cards: 
             "based only on the cards the person drew",
             "based on the cards the person drew for this follow-up, together with the earlier conversation",
         )
+    user += _names_rule(name, prior)
     return system, user
 
 
@@ -963,7 +1006,7 @@ def build_deep_prompt(name: str, topic: str, question: str, lang: str, cards: li
         "Chinese zodiac, birth dates, birth times, or numerology. Be polite and kind, but do not sugarcoat or hedge: "
         "no phrases like 'it depends on you', 'anything is possible', 'only time will tell', 'ask your heart'. "
         "If the cards are negative, say so kindly but clearly; if they are mixed, say what is mixed and why. "
-        "Do not invent details the cards do not show (names, dates, events). "
+        "Do not invent details the cards do not show (names, dates, events); use the names and details the customer actually provided. "
         f"{certainty_rule(lean)}"
         "No generic filler, no long greeting, no closing blessing. "
         f"Length: {length}. No markdown, bullet symbols, numbered lists, or JSON. "
@@ -978,6 +1021,7 @@ def build_deep_prompt(name: str, topic: str, question: str, lang: str, cards: li
             "based only on the cards the person drew",
             "based on the cards the person drew for this follow-up, together with the earlier conversation",
         )
+    user += _names_rule(name, prior)
     return system, user
 
 

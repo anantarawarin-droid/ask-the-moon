@@ -557,5 +557,58 @@ function setup(failWrites){
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+    def test_all_prompts_use_names_given_by_customer_without_inventing_any(self):
+        cards = tarot.draw(3)
+        prior = [{
+            "question": "ต้นจะกลับมาคุยกับฉันไหม",
+            "details": "ต้นเป็นเพื่อนร่วมงานที่ร้านกาแฟ",
+            "answer": "ต้นยังลังเลค่ะ",
+            "cards": [],
+        }]
+        builders = [
+            (app.build_prompt, cards),
+            (app.build_own_prompt, cards[:1]),
+            (app.build_oracle_prompt, cards[:1]),
+            (app.build_deep_prompt, tarot.draw(12)),
+        ]
+        for builder, drawn in builders:
+            with self.subTest(builder=builder.__name__):
+                initial = builder("มิ้นท์", "", "ต้นจะกลับมาคุยกับฉันไหม", "th", drawn)[1]
+                self.assertIn("Address the customer by the name they gave (มิ้นท์)", initial)
+                self.assertIn("specific names, nicknames, or pseudonyms the customer gave", initial)
+                self.assertIn("If no name was given for someone, do not invent one", initial)
+
+                follow = builder("มิ้นท์", "", "แล้วเขาคิดอย่างไร", "th", drawn,
+                                 details=prior[0]["details"], prior=prior)[1]
+                self.assertIn("especially the original question and the original background", follow)
+                self.assertIn("rather than vague pronouns", follow)
+                self.assertIn("continuation of the same story", follow)
+                self.assertIn("Never invent a name or detail the customer did not give", follow)
+                self.assertIn("ต้นจะกลับมาคุยกับฉันไหม", follow)
+
+
+    def test_prompts_distinguish_asker_from_subject_and_require_honesty(self):
+        cards = tarot.draw(3)
+        prior = [{"question": "ต้นจะได้งานไหม", "answer": "ต้นยังต้องรอค่ะ", "cards": []}]
+        builders = [
+            (app.build_prompt, cards),
+            (app.build_own_prompt, cards[:1]),
+            (app.build_oracle_prompt, cards[:1]),
+            (app.build_deep_prompt, tarot.draw(12)),
+        ]
+        for builder, drawn in builders:
+            for history in (None, prior):
+                with self.subTest(builder=builder.__name__, follow=bool(history)):
+                    user = builder("บีม", "", "ต้นจะได้งานไหม", "th", drawn, prior=history)[1]
+                    self.assertIn("The customer's own name (บีม), taken from the name field, identifies the person asking", user)
+                    self.assertIn("read the cards as being about that other person", user)
+                    self.assertIn("Never merge the asker and the subject", user)
+                    self.assertIn("If the question is about the relationship between the asker and another person", user)
+                    self.assertIn("Base the answer's direction only on the cards actually drawn", user)
+                    self.assertIn("Do not flatter the customer, sugar-coat the reading, or tell them what they may want to hear", user)
+                    self.assertIn("If the cards are negative, state that kindly but honestly and clearly", user)
+                    self.assertIn("ต้นจะได้งานไหม", user)
+
+
 if __name__ == "__main__":
     unittest.main()
