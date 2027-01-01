@@ -394,5 +394,119 @@ class FollowHttp(tcc.Http):
         self.assertIn("ถามต่อได้ 7 ครั้งต่อเรื่อง เพื่อให้คำทำนายต่อเนื่องและแม่นยำ", form)
 
 
+    def test_server_counts_follow_ups_when_old_client_sends_only_recent_turns(self):
+        self.signup()
+        uid = self._wallet(200)
+        history = []
+        calls = []
+
+        def fake(*args, **kwargs):
+            calls.append(1)
+            return (f"คำตอบเฉพาะของครั้งที่ {len(calls)} " + "สิ่งดี ๆ กำลังจะมาถึง " * 80, {})
+
+        with mock.patch.object(app, "llm_generate", side_effect=fake):
+            for i in range(8):
+                body = {**tcc.BASE, "cardCount": 1, "question": f"คำถามเกี่ยวกับเรื่องนี้ {i}"}
+                path = "/api/reading"
+                if i:
+                    body["thread"] = [
+                        {"question": t["question"][:200], "answer": t["answer"][:400], "cards": t["cards"]}
+                        for t in history[-4:]
+                    ]
+                if i == 2:
+                    body["cardCount"] = 12
+                if i == 3:
+                    path = "/api/reading/own"
+                    body["cards"] = [{"id": "cups-01", "reversed": False}]
+                code, data, _ = self.req("POST", path, body)
+                self.assertEqual(code, 200, data)
+                self.assertEqual(data["followCount"], i)
+                history.append({
+                    "question": body["question"],
+                    "answer": data["reading"],
+                    "cards": [{"name": "ดวงดาว", "reversed": False}],
+                })
+
+            before = app.SERVICE.balance(uid)["credits"]
+            short = [dict(history[-1], answer=history[-1]["answer"][:400])]
+            for path, extra, thread in (
+                ("/api/reading", {"cardCount": 1}, short),
+                ("/api/reading", {"cardCount": 12}, [history[0]]),
+                ("/api/reading/own", {"cards": [{"id": "cups-01", "reversed": False}]}, short),
+                ("/api/reading", {"cardCount": 1, "jobId": "stale-client-job-123456789"}, short),
+            ):
+                code, data, _ = self.req("POST", path, {**tcc.BASE, **extra, "thread": thread})
+                self.assertEqual(code, 400, data)
+                self.assertIn("7 follow-up", data["error"])
+            self.assertEqual(len(calls), 8)
+            self.assertEqual(app.SERVICE.balance(uid)["credits"], before)
+
+            # A new reading starts a separate conversation.
+            code, data, _ = self.req("POST", "/api/reading", {**tcc.BASE, "cardCount": 1, "question": "เรื่องใหม่"})
+            self.assertEqual(code, 200, data)
+            self.assertEqual(data["followCount"], 0)
+
+    def test_failed_follow_up_does_not_consume_the_limit(self):
+        self.signup()
+        uid = self._wallet(10)
+        history = [{"question": f"q{i}", "answer": f"a{i}", "cards": []} for i in range(7)]
+        with mock.patch.object(app, "generate_reading", side_effect=RuntimeError("failed")):
+            with self.assertRaises(RuntimeError):
+                app.paid_reading({**tcc.BASE, "cardCount": 1, "thread": history}, uid)
+        with mock.patch.object(app, "llm_generate", return_value=("คำตอบใหม่", {})):
+            code, data, _ = self.req("POST", "/api/reading", {**tcc.BASE, "cardCount": 1, "thread": history})
+        self.assertEqual(code, 200, data)
+        self.assertEqual(data["followCount"], 7)
+
+    def test_index_uses_content_hashes_for_app_and_styles(self):
+        html = app.index_html().decode("utf-8")
+        for name in ("app.js", "styles.css"):
+            self.assertIn(f'/{name}?v={app.asset_version(name)}"', html)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_browser_limit_survives_failed_storage_and_restored_counts(self):
+        script = r"""
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const src=fs.readFileSync(process.argv[1],'utf8');
+function setup(failWrites){
+ const store={},els={};
+ for(const id of ['follow-open','follow-form','follow-limit','thread-panel','thread-turns','result'])
+   els[id]={hidden:false,textContent:'',innerHTML:''};
+ const ctx={state:{lang:'th'},escapeHtml:String,t:()=>({followLimit:'limit'}),
+ document:{getElementById:id=>els[id]||null},
+ localStorage:{getItem:k=>k in store?store[k]:null,
+ setItem:(k,v)=>{if(failWrites&&k in store)throw new Error('full');store[k]=String(v);},
+ removeItem:k=>delete store[k]}};
+ vm.createContext(ctx);
+ vm.runInContext(src.slice(src.indexOf('const THREAD_KEY ='),src.indexOf('function followSpend()')),ctx);
+ return {ctx,store,els};
+}
+{
+ const {ctx,store,els}=setup(false);
+ const turns=Array.from({length:7},(_,i)=>({question:'q'+i,answer:'a'+i,cards:[]}));
+ store['moon.thread']=JSON.stringify({turns});
+ ctx.renderThread();
+ assert.strictEqual(els['follow-open'].hidden,false);
+ ctx.rememberReading({deck:'tarot',mode:'own',question:'q7',reading:'a7',followCount:7,tarot:{cards:[]}},true);
+ assert.strictEqual(els['follow-open'].hidden,true);
+ assert.strictEqual(els['follow-form'].hidden,true);
+ vm.runInContext('memoryThread=null',ctx);
+ ctx.renderThread();
+ assert.strictEqual(els['follow-limit'].hidden,false);
+ store['moon.thread']=JSON.stringify({turns:turns.slice(-2),followCount:7});
+ ctx.renderThread();
+ assert.strictEqual(els['follow-open'].hidden,true);
+}
+{
+ const {ctx,els}=setup(true);
+ for(let i=0;i<=7;i++)ctx.rememberReading({deck:'tarot',question:'q'+i,reading:'a'+i,tarot:{cards:[]}},i>0);
+ assert.strictEqual(ctx.priorPayload().length,8);
+ assert.strictEqual(els['follow-open'].hidden,true);
+}
+"""
+        result = subprocess.run(["node", "-e", script, str(ROOT / "static" / "app.js")], text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

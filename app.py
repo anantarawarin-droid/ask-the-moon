@@ -25,6 +25,7 @@ import urllib.request
 import hmac
 import secrets
 import hashlib
+from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 from http.cookies import SimpleCookie
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -1229,6 +1230,115 @@ LOCKED_PREMIUM = {
 }
 
 
+# Temporary server-side counts. Only keyed hashes and counters are kept in memory, never conversation text.
+FOLLOW_LOCK = threading.RLock()
+FOLLOW_INDEX: OrderedDict[tuple[str, bytes], list[dict[str, Any]]] = OrderedDict()
+FOLLOW_SALT = secrets.token_bytes(32)
+FOLLOW_TTL = 7 * 24 * 3600
+FOLLOW_MAX_INDEX = 20000
+FOLLOW_LIMIT_ERROR = "ครบ 7 คำถามต่อแล้ว เริ่มดูดวงเรื่องใหม่ได้เลย · You've reached 7 follow-up questions. Start a new reading anytime."
+
+
+def _follow_key(visitor_id: Any, question: Any, answer: Any) -> tuple[str, bytes]:
+    # Older pages send only the beginning of each question and answer.
+    q = " ".join(_safe_untrusted(str(question or "")).split())[:80]
+    a = " ".join(_safe_untrusted(str(answer or "")).split())[:80]
+    digest = hmac.new(FOLLOW_SALT, json.dumps([q, a], ensure_ascii=False).encode("utf-8"), hashlib.sha256).digest()
+    return str(visitor_id), digest
+
+
+def _find_follow_conversation(visitor_id: Any, prior: list[dict[str, Any]]) -> dict[str, Any] | None:
+    now = time.time()
+    while FOLLOW_INDEX:
+        first = next(iter(FOLLOW_INDEX))
+        entries = [c for c in FOLLOW_INDEX[first] if now - c["seen"] <= FOLLOW_TTL or c["pending"]]
+        if entries:
+            FOLLOW_INDEX[first] = entries
+            break
+        FOLLOW_INDEX.pop(first)
+    scores: dict[int, list[Any]] = {}
+    for pos, turn in enumerate(prior):
+        key = _follow_key(visitor_id, turn.get("question"), turn.get("answer"))
+        for c in FOLLOW_INDEX.get(key, []):
+            if now - c["seen"] > FOLLOW_TTL and not c["pending"]:
+                continue
+            item = scores.setdefault(id(c), [0, c, -1])
+            item[0] += 1
+            item[1] = c
+            # Prefer a conversation whose recorded position matches this turn.
+            positions = c["positions"].get(key, [])
+            item[2] = max(item[2], 1 if pos in positions else 0)
+    if not scores:
+        return None
+    best = max(scores.values(), key=lambda x: (x[0], x[2], x[1]["seen"]))
+    return best[1]
+
+
+def _check_follow_conversation(visitor_id: Any, params: dict[str, Any]) -> None:
+    prior = params.get("prior") or []
+    if not prior:
+        return
+    with FOLLOW_LOCK:
+        c = _find_follow_conversation(visitor_id, prior)
+        used = len(prior) - 1
+        pending = 0
+        if c is not None:
+            used = max(used, c["used"])
+            pending = c["pending"]
+        if used + pending >= 7:
+            raise ValueError(FOLLOW_LIMIT_ERROR)
+
+
+def _tracked_reading(visitor_id: Any, params: dict[str, Any], generate: Any) -> dict[str, Any]:
+    prior = params.get("prior") or []
+    if params.get("deck") == "oracle":
+        return generate(params)
+    with FOLLOW_LOCK:
+        c = _find_follow_conversation(visitor_id, prior) if prior else None
+        if c is None:
+            c = {"used": max(0, len(prior) - 1), "pending": 0, "seen": time.time(), "positions": {}}
+        if prior:
+            c["used"] = max(c["used"], len(prior) - 1)
+            if c["used"] + c["pending"] >= 7:
+                raise ValueError(FOLLOW_LIMIT_ERROR)
+            c["pending"] += 1
+        c["seen"] = time.time()
+    try:
+        result = generate(params)
+    except BaseException:
+        if prior:
+            with FOLLOW_LOCK:
+                c["pending"] -= 1
+        raise
+    with FOLLOW_LOCK:
+        if prior:
+            c["pending"] -= 1
+            c["used"] += 1
+        c["seen"] = time.time()
+        count = c["used"] if prior else 0
+
+        def remember(question: Any, answer: Any, position: int) -> None:
+            key = _follow_key(visitor_id, question, answer)
+            entries = FOLLOW_INDEX.get(key)
+            if entries is None:
+                entries = []
+                FOLLOW_INDEX[key] = entries
+            if not any(x is c for x in entries):
+                entries.append(c)
+            positions = c["positions"].setdefault(key, [])
+            if position not in positions:
+                positions.append(position)
+            FOLLOW_INDEX.move_to_end(key)
+
+        for pos, turn in enumerate(prior):
+            remember(turn.get("question"), turn.get("answer"), pos)
+        remember(result.get("question"), result.get("reading"), count)
+        while len(FOLLOW_INDEX) > FOLLOW_MAX_INDEX:
+            FOLLOW_INDEX.popitem(last=False)
+        result["followCount"] = count
+    return result
+
+
 def paid_reading(body: dict[str, Any], visitor_id: Any, own: bool = False) -> dict[str, Any]:
     """Validate, reserve one credit (or the one free preview; 20 credits for a 12-card deep reading) atomically,
     generate, and only keep the charge when the AI wrote the reading.
@@ -1271,7 +1381,13 @@ def _reading_plan(body: dict[str, Any], visitor_id: Any, own: bool) -> tuple[dic
     if own:
         params["deck"] = "tarot"
     n_cards = len(params["cards"]) if own else params["cardCount"]
-    return params, (generate_own_reading if own else generate_reading), reading_cost(n_cards)
+    _check_follow_conversation(visitor_id, params)
+    generate = generate_own_reading if own else generate_reading
+
+    def tracked(p: dict[str, Any]) -> dict[str, Any]:
+        return _tracked_reading(visitor_id, p, generate)
+
+    return params, tracked, reading_cost(n_cards)
 
 
 # -- Reading jobs ---------------------------------------------------------------------------------
